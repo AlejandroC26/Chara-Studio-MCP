@@ -36,10 +36,12 @@ def sunk(cloth, top):
 
 
 class Fall:
-    """Caída de las tiras de los lados: cada tramo cuelga cuanto puede hasta apoyarse en la cadera, el muslo o el asiento."""
+    """Caída de las tiras: cada tramo cuelga cuanto puede hasta apoyarse en la cadera, el muslo o el asiento."""
 
     ROWS = 5
-    STRIPS = {1: (0, 2), 7: (0, 6), 2: (1,), 6: (7,)}  # tira: vecinas. La de delante la pone poses.skirt, que es la que tapa
+    STRIPS = {1: (0, 2), 7: (0, 6), 2: (1,), 6: (7,)}  # tira: vecinas. En una corta, la de delante la pone poses.skirt, que es la que tapa
+    # Costados de una larga, de más recogido a más abierto: bajan por la cadera y se meten bajo el muslo.
+    TUCKS = ((64, -74, -56, -23, -11), (72, -15, -50, -40, -40), (72, -15, -35, -90, -40), (80, -15, -20, -90, -40))
 
     def __init__(self, skin, cloth):
         """skin: comando «skin» desde la cadera. cloth: comando «skirt»."""
@@ -51,18 +53,19 @@ class Fall:
         ahead = sub(self.middle, bones["04_00"]["position"])
         self.ahead = unit((ahead[0], 0, ahead[2]))
         self.aside = (self.ahead[2], 0, -self.ahead[0])
-        self.crests, low = ({}, {}), []  # lo más alto de cada muslo, cada 2 cm hacia delante: (altura, posición a lo ancho)
+        self.crests, low, reach = ({}, {}), [], [0]  # lo más alto de cada muslo, cada 2 cm hacia delante: (altura, posición a lo ancho)
         for v, j in zip(skin["verts"], skin["joints"]):
             name = skin["bones"][j]
             if name not in names: continue
             u, w = self._flat(v)
             if u < .05: low.append(v[1])
+            if (part_of(name) or "").endswith("thigh"): reach.append(u)
             if name.endswith(("_L", "_R")) and u > -.02:
                 crest, k = self.crests[name.endswith("_R")], round(u / .02)
                 if v[1] > crest.get(k, (-9,))[0]: crest[k] = (v[1], w)
-        self.seat, self.knee = min(low), .02 * max((k for c in self.crests for k in c), default=0)
+        self.seat, self.knee = min(low), max(reach)  # la rodilla, no el pie: con las piernas estiradas el pie va más allá
         self.strips = {}
-        for s in self.STRIPS:
+        for s in (0, *self.STRIPS):
             chain = [bones[f"0{s}_0{r}"] for r in range(self.ROWS + 1)]
             steps = [apply(flip(matrix(a["rotation"])), sub(b["position"], a["position"])) for a, b in zip(chain, chain[1:])]
             self.strips[s] = tuple(chain[0]["position"]), mul(matrix(chain[0]["rotation"]), flip(matrix(chain[0]["local"]))), steps
@@ -74,23 +77,27 @@ class Fall:
     def room(self, p):
         """Metros libres en un punto: negativo dentro del cuerpo, bajo el asiento o por debajo de la tela tensa entre los dos muslos."""
         free, (u, w) = self.body.exact(p), self._flat(p)
-        if u < self.knee - .12: free = min(free, p[1] - self.seat)
+        if u < self.knee - .07: free = min(free, p[1] - self.seat)
         a, b = (c.get(round(u / .02)) for c in self.crests)
         if a and b and min(a[1], b[1]) < w < max(a[1], b[1]):
             free = min(free, p[1] - (a[0] + (b[0] - a[0]) * (w - a[1]) / (b[1] - a[1])))
         return free
 
-    def angles(self, strip, clear):
-        """Giros en X de los tramos de una tira, a clear metros de lo que haya debajo."""
+    def angles(self, strip, clear, yaw=0, long=False, level=()):
+        """Giros en X de los tramos de una tira, a clear metros de lo que haya debajo. yaw: grados que gira la tira entera hacia delante o atrás.
+        level: altura a la que deben acabar los primeros tramos, en vez de caer."""
         p, turned, steps = self.strips[strip]
+        turned = mul(turned, turn((0, 1, 0), yaw))
         out = []
         for r, step in enumerate(steps):
             options = []
-            for a in range(-5, 96, 3) if r == 0 else range(-40, 31, 3):
+            for a in range(-5, 96, 3) if r == 0 else range(-80 if long else -40, 31, 3):
+                if long and r and sum(out) + a < -10: continue  # la tela cuelga; no se mete hacia dentro más allá de la vertical
                 m = mul(turned, turn((1, 0, 0), a))
                 ray = apply(m, step)
-                free = min(self.room(add(p, scale(ray, t))) for t in ((.5, .75, 1) if r == 0 else (.35, .7, 1)))
-                options.append((round(max(0, clear - free), 3), unit(ray)[1], a, m, ray))  # libre y, a igualdad, lo más caído
+                free = min(self.room(add(p, scale(ray, t))) for t in ((.5, .75, 1) if r == 0 else (.2, .4, .6, .8, 1) if long else (.35, .7, 1)))
+                aim = abs(p[1] + ray[1] - level[r]) if r < len(level) else unit(ray)[1]
+                options.append((round(max(0, (.004 if r < len(level) else clear) - free), 3), aim, a, m, ray))  # libre y, a igualdad, lo más caído
             _, _, a, turned, ray = min(options)
             p = add(p, ray)
             out.append(a)
@@ -119,3 +126,44 @@ class Fall:
             if not any(d > .004 for s, d in deep.items() if s): return
             for s, near in self.STRIPS.items():
                 clear[s] = min(.09, clear[s] + .7 * max(deep.get(s, 0), .6 * max(deep.get(n, 0) for n in near)))
+
+    def heights(self, strip, angles):
+        """Altura en la que acaba cada tramo de una tira con esos giros."""
+        p, turned, steps = self.strips[strip]
+        out = []
+        for a, step in zip(angles, steps):
+            turned = mul(turned, turn((1, 0, 0), a))
+            p = add(p, apply(turned, step))
+            out.append(p[1])
+        return out
+
+    def long(self, gather, middle, lift, right=0, left=0):
+        """Giros de una falda larga: apoyada en los muslos y doblada en la rodilla. gather: grados que se recogen las tiras diagonales
+        hacia las piernas. middle: metros de la tira central sobre la piel; las diagonales la acompañan sobre los muslos, lift metros
+        más altas: si quedan por debajo, el centro forma un bulto. right, left: qué TUCKS lleva cada costado (tiras 2 y 6)."""
+        shape = {f"cf_j_sk_0{s}_0{r}": [0, 0, 0] for s in range(8) for r in range(6)}
+        centre = self.angles(0, middle, long=True)
+        level = [y + lift for y in self.heights(0, centre)[:3]]
+        centre = self.ease(centre)
+        for s, yaw in ((0, 0), (1, -gather), (7, gather)):
+            for r, a in enumerate(self.angles(s, .065, yaw, True, level) if s else centre): shape[f"cf_j_sk_0{s}_0{r}"] = [a, 0 if r else yaw, 0]
+        for s, yaw, tuck in ((2, -20, right), (6, 20, left)):
+            for r, a in enumerate(self.TUCKS[tuck]): shape[f"cf_j_sk_0{s}_0{r}"] = [a, 0 if r else yaw, 0]
+        return shape
+
+    @staticmethod
+    def ease(angles):
+        """Los mismos giros sin cresta: si la tela se tiende y luego vuelve a bajar, marca un arco bajo la cintura. Cada tramo, más tendido que el anterior."""
+        a, b, c, *rest = angles
+        k = 0
+        while max(a - k, a + b - 2 * k) > a + b + c - 11: k += 1
+        return [a - k, b - k, c + 2 * k, *rest]
+
+    def hem(self, cloth):
+        """Bajo de las tres tiras de delante: desnivel entre sus puntas y cuánto se abre la que más, en metros, y lo lejos que está
+        el último tramo de colgar vertical (0 cuelga, 1 horizontal), y metros que sobresale el centro entre las otras dos."""
+        at = {b["name"][-5:]: b["position"] for b in cloth["bones"]}
+        ends = [at[f"0{s}_05"] for s in "017"]
+        bump = max(at[f"00_0{r}"][1] - (at[f"01_0{r}"][1] + at[f"07_0{r}"][1]) / 2 for r in (1, 2, 3))
+        hang = max(1 + unit(sub(at[f"0{s}_05"], at[f"0{s}_04"]))[1] for s in "017")
+        return max(p[1] for p in ends) - min(p[1] for p in ends), max(abs(self._flat(p)[1]) for p in ends), hang, bump

@@ -1230,7 +1230,8 @@ def drape_skirt(id: int, length: Literal["short", "long"] = "short", front: Anno
     """Coloca la falda de un personaje SENTADO sobre sus muslos, para que no se levante ni la atraviesen las piernas.
 
     short: hasta la rodilla o menos. long: pasa de las rodillas y cae por delante de las piernas (mejor con las rodillas juntas).
-    front: grados que sube la parte de delante. bend: grados que cuelga el bajo de una corta. Sin ellos prueba varios y mide cada uno: tela por
+    Una larga se apoya en los muslos, dobla en la rodilla, se recoge hacia las piernas y abre cada costado solo si hace falta para tapar.
+    front: grados que sube la parte de delante (en una larga, usa la forma fija antigua). bend: grados que cuelga el bajo de una corta. Sin ellos prueba varios y mide cada uno: tela por
     encima de los muslos y sin ropa interior a la vista desde la cámara actual.
     Los lados de una corta caen por la cadera hasta apoyarse en el muslo o el asiento, según la postura.
     sunk_mm: cuánto queda la tela por debajo de los muslos, de media, antes y después; por encima de 2 los muslos asoman a través de ella.
@@ -1250,6 +1251,28 @@ def drape_skirt(id: int, length: Literal["short", "long"] = "short", front: Anno
         def put(angles):
             call("set_fk", id=id, continued=True, targets=";".join(f"{k}:{vec(v)}" for k, v in angles.items()))
             return call("skirt", id=id)
+
+        if long and front is None:
+            fall, tries = skirt.Fall(skin, call("skirt", id=id)), []
+
+            def score(angles):
+                cloth = put(angles)
+                uneven, wide, hang, bump = fall.hem(cloth)
+                return 100 * sum(fall.touching(cloth).values()) + skirt.sunk(cloth, top)[0] / 4 + 100 * uneven + 30 * wide + 10 * hang + 100 * max(0, bump)
+            for gather in (0, 11, 22):
+                for middle in (.065, .08):
+                    for lift in (0, .02, .035): tries.append((score(fall.long(gather, middle, lift)), gather, middle, lift))
+            base = min(tries)[1:]
+            for right in range(len(fall.TUCKS)):  # abre cada costado solo lo que haga falta para no destapar a nadie
+                for left in range(len(fall.TUCKS)):
+                    if max(right, left) > 1 and min(right, left) > 0: continue
+                    much = score(fall.long(*base, right, left))
+                    shown = sum(e["pixels"] for e in call("exposed"))
+                    seen.append((shown, much + right + left, right, left))
+            shown, _, right, left = min(seen)
+            mean, _, loose = skirt.sunk(put(fall.long(*base, right, left)), top)
+            return {"gather": base[0], "sides": [right, left], "sunk_mm": [round(before[0], 1), round(mean, 1)],
+                    "loose_mm": [round(before[2]), round(loose)], "covered": not call("exposed", id=id)}
 
         def test(*shape):
             mean, worst, loose = skirt.sunk(put(poses.skirt(length, *shape)), top)

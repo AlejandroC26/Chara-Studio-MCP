@@ -404,6 +404,10 @@ def test_avisos(a, b):
             deep = skirt_depth(a, cloth)
             assert max((d for strip, d in deep.items() if strip), default=0) < .04, deep  # los lados no atraviesan el muslo
         assert abs(sunk() - left[-1]) < .1, (sunk(), r)  # deja puesta la que ha elegido
+        if length == "long":
+            cloth = s.call("skirt", id=a)
+            uneven, wide, hang, bump = s.skirt.Fall(s.call("skin", id=a, bone="cf_j_hips"), cloth).hem(cloth)
+            assert hang < .5 and uneven < .2 and wide < .4 and bump < .01, (r, uneven, wide, hang, bump)  # cuelga pareja, no se abre ni hace bulto en medio
         assert r["covered"] == (not s.call("exposed", id=a)), r
         assert far(before, bones(a)) < .003  # la falda no mueve el cuerpo
     assert left[0] < 4 and abs(loose[0] - loose[1]) < 1 and loose[0] < 75, (left, loose)  # la falda de prueba es corta: ni atravesada ni inflada
