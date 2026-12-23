@@ -219,7 +219,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     static readonly string[] Mutating = { "add_character", "add_item", "transform", "remove", "load_pose", "set_ik",
         "set_fk", "posture", "plant", "reach", "look_at", "place_relative", "sit_on", "refresh_contacts",
-        "face", "hand", "attach", "detach", "add_light", "set_light", "set_map", "apply_scene" };
+        "face", "hand", "attach", "detach", "drop", "effects", "set_clothes", "add_light", "set_light", "set_map", "apply_scene" };
 
     object Run(string cmd, Args a)
     {
@@ -250,6 +250,12 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "set_ik": return SetIk(a);
             case "set_fk": return SetFk(a);
             case "posture": return Posture(a);
+            case "drop": return Drop(a);
+            case "effects": return Effects(a);
+            case "get_effects": return ReadEffects();
+            case "filters": return Filters();
+            case "shot": return Shot(a);
+            case "set_clothes": return SetClothes(a);
             case "plant": return Plant(a);
             case "reach": return Reach(a);
             case "look_at": return LookAt(a);
@@ -537,6 +543,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         public readonly List<ObjectCtrlInfo> Objects = new List<ObjectCtrlInfo>();
         readonly List<Action> restore = new List<Action>();
         readonly List<Contact> savedContacts = new List<Contact>(contacts);
+        readonly Obj effects = ReadEffects();
         readonly int map = St.sceneInfo.map;
         readonly Vector3 mapPos = St.sceneInfo.caMap.pos, mapRot = St.sceneInfo.caMap.rot;
 
@@ -566,6 +573,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         {
             foreach (Action a in restore) a();
             if (St.sceneInfo.map != map) St.AddMap(map, true, true, true);
+            if (Json(ReadEffects()) != Json(effects)) WriteEffects(effects);
             contacts.Clear();
             foreach (Contact k in savedContacts) if (k.Valid) contacts.Add(k);
         }
@@ -628,9 +636,22 @@ public class CharaStudioMcpBridge : MonoBehaviour
             };
         }
 
+        static Action SaveClothes(OCIChar c)
+        {
+            Obj was = Clothes(c);
+            Args a = new Args();
+            foreach (KeyValuePair<string, object> kv in was)
+            {
+                List<object> l = kv.Value as List<object>;
+                a[kv.Key] = l == null ? kv.Value.ToString() : string.Join(",", l.ConvertAll<string>(delegate(object x) { return x.ToString(); }).ToArray());
+            }
+            string before = Json(was);
+            return delegate { if (Json(Clothes(c)) != before) ApplyClothes(c, a); };
+        }
+
         static Action SavePose(OCIChar c)
         {
-            Action face = SaveFace(c);
+            Action face = SaveFace(c), clothes = SaveClothes(c);
             OICharInfo info = c.oiCharInfo;
             bool fk = info.enableFK, ik = info.enableIK;
             bool[] aFk = (bool[])info.activeFK.Clone(), aIk = (bool[])info.activeIK.Clone(), expr = (bool[])info.expression.Clone();
@@ -666,6 +687,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 foreach (Action a in values) a();
                 c.animeSpeed = speed;
                 face();
+                clothes();
                 if (c.charFileStatus.eyesLookPtn != eyes) c.ChangeLookEyesPtn(eyes, false);
             };
         }
@@ -1922,6 +1944,324 @@ public class CharaStudioMcpBridge : MonoBehaviour
         return ApplyLight((OCILight)St.dicObjectCtrl[(int)d["id"]], a);
     }
 
+    static readonly string[] EffectFields = { "aceNo", "aceBlend", "enableAOE", "aoeColor", "aoeRadius", "enableBloom", "bloomIntensity",
+        "bloomBlur", "bloomThreshold", "enableDepth", "depthFocalSize", "depthAperture", "enableVignette", "enableFog", "fogColor",
+        "fogHeight", "fogStartDistance", "enableSunShafts", "sunThresholdColor", "sunColor", "enableShadow", "faceNormal", "faceShadow",
+        "lineColorG", "ambientShadow", "lineWidthG", "rampG", "ambientShadowG" };
+
+    static FieldInfo Field(Type type, string name)
+    {
+        return type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+    }
+
+    // Efectos de la escena y luz de camara (key_*), que en el Studio sigue a la camara.
+    static Obj ReadEffects()
+    {
+        Obj o = new Obj();
+        foreach (string n in EffectFields)
+        {
+            object v = Field(typeof(SceneInfo), n).GetValue(St.sceneInfo);
+            if (v is Color) { Color c = (Color)v; v = new Vector3(c.r, c.g, c.b); }
+            o[n] = v;
+        }
+        CameraLightCtrl.LightInfo l = St.sceneInfo.charaLight;
+        o["key_color"] = new Vector3(l.color.r, l.color.g, l.color.b);
+        o["key_intensity"] = l.intensity;
+        o["key_rotation"] = new Vector3(l.rot[0], l.rot[1], 0f);
+        o["key_shadow"] = l.shadow;
+        o["grade"] = Grade.Read();
+        o["time"] = St.sceneInfo.sunLightType; // 0 dia, 1 tarde, 2 noche; solo en mapas que lo traen
+        return o;
+    }
+
+    // Correccion de color de toda la imagen: exposicion contraste saturacion r g b. La fuente de verdad es una carpeta
+    // del Studio llamada "mcp:color ...": se guarda con la escena y borrarla quita el efecto.
+    static class Grade
+    {
+        const string Prefix = "mcp:color ";
+        static Texture2D lut;
+        const string LutName = "mcp:lut";
+        static string shown = "";
+
+        static OCIFolder Folder()
+        {
+            foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+                if (kv.Value is OCIFolder && kv.Value.treeNodeObject != null && ((OCIFolder)kv.Value).name.StartsWith(Prefix)) return (OCIFolder)kv.Value;
+            return null;
+        }
+
+        public static string Read()
+        {
+            OCIFolder f = Folder();
+            return f == null ? "" : f.name.Substring(Prefix.Length);
+        }
+
+        public static void Write(string value)
+        {
+            OCIFolder f = Folder();
+            if (value == "") { if (f != null) St.treeNodeCtrl.DeleteNode(f.treeNodeObject); return; }
+            string[] parts = value.Split(' ');
+            if (parts.Length != 6) throw new ArgumentException("grade: exposicion contraste saturacion r g b");
+            foreach (string s in parts) Num(s);
+            if (f == null) f = AddObjectFolder.Add();
+            f.name = Prefix + value;
+        }
+
+        static AmplifyColorEffect Effect()
+        {
+            return (AmplifyColorEffect)Field(typeof(SystemButtonCtrl), "amplifyColorEffect").GetValue(St.systemButtonCtrl);
+        }
+
+        // Cada pocos cuadros (force = false) basta comparar el nombre de la carpeta.
+        public static void Apply(bool force)
+        {
+            string want = Read();
+            AmplifyColorEffect e = Effect();
+            if (e == null) return;
+            bool mine = e.LutTexture != null && e.LutTexture.name == LutName;
+            if (!force && want == shown && mine == (want != "")) return;
+            if (mine) St.systemButtonCtrl.SetACE(St.sceneInfo.aceNo); // vuelve al filtro de la escena
+            shown = want;
+            e.BlendAmount = St.sceneInfo.aceBlend;
+            if (want == "" || e.LutTexture == null) return;
+            Build(want, e.LutTexture);
+            e.LutTexture = lut;
+            e.BlendAmount = 0f;
+        }
+
+        // Corrige los colores que produce el filtro activo, asi se conserva su aspecto.
+        static void Build(string value, Texture filter)
+        {
+            string[] p = value.Split(' ');
+            float ex = Num(p[0]), contrast = Num(p[1]), sat = Num(p[2]);
+            float[] tint = { Num(p[3]), Num(p[4]), Num(p[5]) };
+            RenderTexture rt = RenderTexture.GetTemporary(filter.width, filter.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear), old = RenderTexture.active;
+            Graphics.Blit(filter, rt);
+            RenderTexture.active = rt;
+            if (lut != null) Destroy(lut);
+            lut = new Texture2D(filter.width, filter.height, TextureFormat.RGB24, false, true);
+            lut.name = LutName;
+            lut.wrapMode = TextureWrapMode.Clamp;
+            lut.filterMode = filter.filterMode;
+            lut.anisoLevel = 0;
+            lut.ReadPixels(new Rect(0, 0, filter.width, filter.height), 0, 0);
+            RenderTexture.active = old;
+            RenderTexture.ReleaseTemporary(rt);
+            Color[] px = lut.GetPixels();
+            float pivot = 0.5f * Mathf.Min(ex, 1f);
+            for (int n = 0; n < px.Length; n++)
+            {
+                float[] c = { px[n].r * ex * tint[0], px[n].g * ex * tint[1], px[n].b * ex * tint[2] };
+                float grey = c[0] * 0.3f + c[1] * 0.59f + c[2] * 0.11f;
+                for (int i = 0; i < 3; i++)
+                {
+                    float v = grey + (c[i] - grey) * sat;
+                    // El contraste se apaga hacia el negro para no hundir las sombras.
+                    c[i] = Mathf.Clamp01(v + (v - pivot) * (contrast - 1f) * Mathf.Clamp01(v / pivot));
+                }
+                px[n] = new Color(c[0], c[1], c[2]);
+            }
+            lut.SetPixels(px);
+            lut.Apply();
+        }
+    }
+
+    static void SetTime(int time)
+    {
+        St.sceneInfo.sunLightType = time;
+        Studio.Map m = Singleton<Studio.Map>.Instance;
+        if (m.isSunLightInfo) m.sunType = (SunLightInfo.Info.Type)time;
+    }
+
+    static void WriteEffects(Obj values)
+    {
+        SceneInfo info = St.sceneInfo;
+        CameraLightCtrl.LightInfo l = info.charaLight;
+        foreach (KeyValuePair<string, object> kv in values)
+        {
+            object v = kv.Value;
+            if (kv.Key == "key_color") { Vector3 c = (Vector3)v; l.color = new Color(c.x, c.y, c.z); }
+            else if (kv.Key == "key_intensity") l.intensity = (float)v;
+            else if (kv.Key == "key_rotation") { Vector3 e = (Vector3)v; l.rot[0] = e.x; l.rot[1] = e.y; }
+            else if (kv.Key == "key_shadow") l.shadow = (bool)v;
+            else if (kv.Key == "time") SetTime((int)v);
+            else if (kv.Key == "grade") Grade.Write((string)v);
+            else
+            {
+                FieldInfo f = Field(typeof(SceneInfo), kv.Key);
+                if (f.FieldType == typeof(Color)) { Vector3 c = (Vector3)v; v = new Color(c.x, c.y, c.z, ((Color)f.GetValue(info)).a); }
+                f.SetValue(info, v);
+            }
+        }
+        if (values.ContainsKey("aceNo")) St.systemButtonCtrl.SetACE(info.aceNo); // carga la tabla de color
+        St.systemButtonCtrl.UpdateInfo();
+        Grade.Apply(true);
+        ((CameraLightCtrl)Field(typeof(Studio.Studio), "m_CameraLightCtrl").GetValue(St)).Reflect();
+    }
+
+    // Deja caer un item sobre lo que haya debajo (otro item o el mapa hecho de items); si no hay nada, al suelo Y = 0.
+    static object Drop(Args a)
+    {
+        ObjectCtrlInfo o = GetObj(a);
+        Bounds b;
+        if (!(o is OCIItem) || !WorldBounds(o, out b)) throw new ArgumentException("ese objeto no es un item con geometria");
+        float from = a.ContainsKey("from_height") ? Num(a["from_height"]) : b.max.y + 0.05f, best = float.MaxValue;
+        string on = null;
+        Vector3 start = new Vector3(b.center.x, from, b.center.z);
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+        {
+            float dist;
+            if (kv.Value == o || !(kv.Value is OCIItem) || Dead(kv.Value) || !kv.Value.treeNodeObject.visible) continue;
+            if (RayObject(kv.Value, start, Vector3.down, from + 0.5f, out dist) && dist < best) { best = dist; on = kv.Value.treeNodeObject.textName; }
+        }
+        float height = on != null ? from - best : 0f;
+        Vector3 p = o.guideObject.transformTarget.position;
+        SetWorldPos(o.guideObject, o.objectInfo.changeAmount, new Vector3(p.x, p.y + height - b.min.y, p.z));
+        Obj r = new Obj();
+        r["on"] = on;
+        r["height"] = height;
+        r["size"] = b.size;
+        return r;
+    }
+
+    static object Filters()
+    {
+        Obj o = new Obj();
+        object dic = null;
+        foreach (string n in new string[] { "dicFilterLoadInfo", "<dicFilterLoadInfo>k__BackingField" })
+            if (dic == null && Field(typeof(Info), n) != null) dic = Field(typeof(Info), n).GetValue(Singleton<Info>.Instance);
+        if (dic == null) throw new ArgumentException("no se encontro la lista de filtros");
+        foreach (System.Collections.DictionaryEntry e in (System.Collections.IDictionary)dic)
+            o[e.Key.ToString()] = ((Info.LoadCommonInfo)e.Value).name;
+        return o;
+    }
+
+    // Donde cae cada personaje en el cuadro (0..1, y hacia arriba) y que le tapa la cara.
+    static object Shot(Args a)
+    {
+        Camera cam = Camera.main;
+        float oldAspect = cam.aspect;
+        cam.aspect = a.ContainsKey("aspect") ? Num(a["aspect"]) : 16f / 9f;
+        List<object> l = new List<object>();
+        List<OCIChar> chars = new List<OCIChar>();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+            if (kv.Value is OCIChar && !Dead(kv.Value) && kv.Value.treeNodeObject.visible) chars.Add((OCIChar)kv.Value);
+        foreach (OCIChar c in chars)
+        {
+            float k = c.guideObject.transformTarget.lossyScale.y;
+            Transform head = Bone(c, "cf_j_head");
+            Vector3 face = Face(c), eye = cam.transform.position;
+            Obj o = new Obj();
+            o["id"] = c.objectInfo.dicKey;
+            Obj world = new Obj(), view = new Obj();
+            world["top"] = head.position + head.up * 0.24f * k;
+            world["face"] = face;
+            world["chin"] = head.position + head.up * 0.01f * k;
+            world["chest"] = Bone(c, "cf_j_spine03").position;
+            world["hips"] = HipCenter(c);
+            foreach (string s in new string[] { "_L", "_R" })
+            {
+                world["shoulder" + s] = Bone(c, "cf_j_arm00" + s).position;
+                world["elbow" + s] = Bone(c, "cf_j_forearm01" + s).position;
+                world["hand" + s] = Bone(c, "cf_j_middle01" + s).position;
+                world["knee" + s] = Bone(c, "cf_j_leg01" + s).position;
+                world["foot" + s] = Bone(c, "cf_j_leg03" + s).position + Vector3.down * 0.08f * k;
+            }
+            foreach (KeyValuePair<string, object> kv in world) view[kv.Key] = cam.WorldToViewportPoint((Vector3)kv.Value);
+            o["world"] = world;
+            o["view"] = view;
+            o["forward"] = head.forward;
+            o["body_forward"] = Vector3.ProjectOnPlane(Bone(c, "cf_j_spine03").forward, Vector3.up).normalized;
+            o["face_angle"] = Vector3.Angle(head.forward, eye - face);
+            Vector3 to = face - eye;
+            float len = to.magnitude - 0.13f * k, dist;
+            List<object> blocked = new List<object>();
+            if (len > 0.01f)
+            {
+                foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+                    if (kv.Value is OCIItem && !Dead(kv.Value) && kv.Value.treeNodeObject.visible && RayObject(kv.Value, eye, to.normalized, len, out dist))
+                        blocked.Add(kv.Value.treeNodeObject.textName);
+                foreach (OCIChar other in chars)
+                {
+                    if (other == c) continue;
+                    foreach (Part p in Parts(other))
+                        if (SegmentDistance(eye, eye + to.normalized * len, p.A, p.B) < p.R) { blocked.Add(other.treeNodeObject.textName + ": " + p.Name); break; }
+                }
+            }
+            o["face_blocked_by"] = blocked;
+            l.Add(o);
+        }
+        cam.aspect = oldAspect;
+        cam.ResetAspect();
+        return l;
+    }
+
+    // Ropa: conjunto (0-6), estado de cada prenda (0 puesta, 1-2 a medias, 3 quitada), zapatos y accesorios visibles.
+    static Obj Clothes(OCIChar c)
+    {
+        ChaFileStatus f = c.charFileStatus;
+        Obj o = new Obj();
+        List<object> parts = new List<object>(), acc = new List<object>();
+        foreach (byte b in f.clothesState) parts.Add((int)b);
+        foreach (bool b in f.showAccessory) acc.Add(b ? 1 : 0);
+        o["outfit"] = f.coordinateType;
+        o["shoes"] = (int)f.shoesType;
+        o["parts"] = parts;
+        o["accessories"] = acc;
+        return o;
+    }
+
+    static object SetClothes(Args a)
+    {
+        OCIChar c = GetChar(a);
+        ApplyClothes(c, a);
+        return "ok";
+    }
+
+    static void ApplyClothes(OCIChar c, Args a)
+    {
+        ChaFileStatus f = c.charFileStatus;
+        if (a.ContainsKey("outfit") && Int(a, "outfit") != f.coordinateType)
+            c.SetCoordinateInfo((ChaFileDefine.CoordinateType)Int(a, "outfit"), false);
+        if (a.ContainsKey("shoes") && Int(a, "shoes") != f.shoesType) c.SetShoesType(Int(a, "shoes"));
+        if (a.ContainsKey("parts"))
+        {
+            string[] p = a["parts"].Split(',');
+            for (int i = 0; i < p.Length && i < f.clothesState.Length; i++)
+                if (f.clothesState[i] != (int)Num(p[i])) c.SetClothesState(i, (byte)Num(p[i]));
+        }
+        if (a.ContainsKey("accessories"))
+        {
+            string[] p = a["accessories"].Split(',');
+            for (int i = 0; i < p.Length && i < f.showAccessory.Length; i++)
+                if (f.showAccessory[i] != (p[i][0] == '1')) c.ShowAccessory(i, p[i][0] == '1');
+        }
+    }
+
+    static object Effects(Args a)
+    {
+        Obj now = ReadEffects(), change = new Obj();
+        foreach (KeyValuePair<string, string> kv in a)
+        {
+            if (kv.Key == "continued") continue;
+            if (!now.ContainsKey(kv.Key)) throw new ArgumentException("efecto desconocido: " + kv.Key);
+            object was = now[kv.Key];
+            if (was is bool) change[kv.Key] = kv.Value == "1";
+            else if (was is int) change[kv.Key] = (int)Num(kv.Value);
+            else if (was is float) change[kv.Key] = Num(kv.Value);
+            else if (was is string) change[kv.Key] = kv.Value;
+            else change[kv.Key] = Vec(kv.Value);
+        }
+        WriteEffects(change);
+        Work after = delegate
+        {
+            Obj r = ReadEffects();
+            r["map_has_time"] = Singleton<Studio.Map>.Instance.isSunLightInfo;
+            return r;
+        };
+        return after;
+    }
+
     static object SetLight(Args a)
     {
         OCILight l = GetObj(a) as OCILight;
@@ -2064,6 +2404,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 ik[i.boneObject.name] = new object[] { i.targetInfo.changeAmount.pos, i.targetInfo.changeAmount.rot };
             d["raw_fk"] = raw;
             d["raw_ik"] = ik;
+            d["clothes"] = Clothes(c);
             string on = "";
             foreach (bool b in info.activeIK) on += b ? "1" : "0";
             d["active_ik"] = info.enableIK ? on : "";
@@ -2460,6 +2801,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         // Las pistas del MCP en columna u hombros necesitan BodyFk, que no se guarda con la escena.
         public static void HookBodies()
         {
+            Grade.Apply(false);
             if (!Available) return;
             foreach (object o in Tracks())
             {

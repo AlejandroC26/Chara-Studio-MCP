@@ -38,6 +38,11 @@ Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
 | `save_studio_scene` | Guardar la escena como archivo propio de CharaStudio |
 | `export_image` | Exportar a WebP en la carpeta de imágenes de Wired Dreams, con fondo o transparente |
 | `undo` | Deshacer hasta 30 cambios del MCP |
+| `frame_shot` | Encuadre calculado: primer plano, medio, entero, dos personajes, sobre el hombro, primera persona. `options` devuelve seis tomas para elegir |
+| `apply_look` | Estilo de luz completo según personaje y cámara; con `dust`, motas de luz |
+| `set_effects`, `list_filters` | Efectos sueltos: corrección de color, línea, sombras, bloom, niebla, desenfoque... |
+| `add_props`, `drop_item` | Vestir una mesa con objetos; apoyar un ítem en lo que tenga debajo |
+| `set_clothes` | Conjunto, calzado y accesorios |
 | `set_camera`, `capture` | Encuadrar y ver el resultado |
 | `capture_views` | Frente, lado, atrás y arriba en una sola imagen |
 
@@ -47,8 +52,8 @@ Orden recomendado: pose, colocación, contactos, miradas y revisión con `check_
 
 - El plugin escucha solo en 127.0.0.1, con puerto y token nuevos en cada carga
   (`BepInEx/config/CharaStudioMcp.endpoint`).
-- Las escenas de `save_scene` son JSON en `scenes/` (cambia la carpeta con `SCENES_DIR`). No guardan ropa cambiada
-  en el Studio, carpetas, animación de ítems ni efectos; `save_studio_scene` sí guarda todo.
+- Las escenas de `save_scene` son JSON en `scenes/` (cambia la carpeta con `SCENES_DIR`). Guardan también ropa y
+  efectos, pero no carpetas ni animación de ítems; `save_studio_scene` sí guarda todo.
 - CharaStudio olvida la tarjeta de cada personaje al reabrir una escena suya: pásalas a `save_scene` en `cards`.
 - `export_image` nunca sobrescribe. La carpeta se cambia con `EXPORT_DIR`.
 - `remove_object` olvida lo que agregó si el plugin se recarga.
@@ -77,6 +82,18 @@ Orden recomendado: `find_poses` → `load_pose` o `blend_pose` → `sit_on` → 
 `catalog_build.py` (captura y mide; se puede interrumpir y seguir), anótalas en `catalog_tag.py` y ejecuta ambos.
 `needs: pared` marca las que se caerían sin apoyo. Las actitudes y los dedos en reposo están en `poses.py`.
 
+## Luz y encuadre
+
+Encuadra primero (`frame_shot`) y aplica el estilo después (`apply_look`): las luces dependen de la cámara. Los estilos,
+los encuadres y los conjuntos de objetos están en `looks.py`; sus valores base salen de escenas reales del usuario
+(sin bloom, línea marcada, sombra nítida).
+
+Las luces del Studio no afectan a los mapas, así que la tarde y la noche se logran corrigiendo el color de toda la imagen
+(`grade`), encima del filtro activo. Se guarda en la escena como una carpeta llamada `mcp:color ...`: bórrala para quitarla.
+Sin este plugin la escena abre igual, pero sin esa corrección.
+
+El aviso de cara tapada no ve el pelo, y el de fondo vacío es una estimación: mira siempre la captura.
+
 ## Animación (en desarrollo)
 
 `animation.py` escribe pistas normales de Timeline, con alias `mcp:...`; las tuyas nunca se tocan. Pistas probadas:
@@ -85,8 +102,9 @@ El comando interno `record` graba cuadro a cuadro con reloj fijo, y `ffmpeg` lo 
 
 ## Pruebas
 
-`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos dos minutos y medio). Trabajan en una escena
+`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos cinco minutos; ejecuta una por nombre para ir más rápido). Trabajan en una escena
 nueva; la que tengas abierta se guarda antes en `UserData/studio/scene/_mcp_copias`.
 `tests/baseline.py` monta las tres escenas de comparación; `tests/before/` guarda cómo se veían antes de mejorar.
 `tests/improved.py` las monta con las herramientas de naturalidad.
+`tests/finished.py` les da luz y encuadre.
 `references.json` lista las capturas que marcan la calidad buscada.

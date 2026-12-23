@@ -17,6 +17,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from PIL import Image as Picture, ImageMath
 from pydantic import BaseModel, Field
 
+import looks
 import poses
 
 KOIKATSU_DIR = Path(os.environ.get("KOIKATSU_DIR", r"D:\Juegos\Koikatsu"))
@@ -34,7 +35,7 @@ mcp = MCPServer(
         "Controla la escena abierta en CharaStudio (Koikatsu). Ejes de Unity: Y arriba, "
         "rotaciones en grados, distancias en metros. Orden para escenas con varios personajes: "
         "1) load_pose, 2) place_relative o sit_on, 3) reach para los contactos, 4) look_at, "
-        "5) set_expression, set_hand y attach para los detalles, 6) check_scene y capture_views para revisar y corregir; undo si algo empeora. Flujo para poses: busca una pose guardada parecida, cárgala, "
+        "5) set_expression, set_hand y attach para los detalles, 6) check_scene y capture_views para revisar y corregir; undo si algo empeora, 7) add_props para dar vida al fondo, frame_shot para encuadrar y, al final, apply_look para la luz. Flujo para poses: busca una pose guardada parecida, cárgala, "
         "ajústala con set_ik (manos, pies, cuerpo) o set_fk (rotación de huesos) y revisa cada "
         "cambio con capture. Usa get_rig para conocer los nombres de los huesos y sus valores."
     ),
@@ -184,6 +185,31 @@ def add_item(
     """Agrega un ítem usando group, category y no tal como los devuelve find_items."""
     return dump(call("add_item", group=group, category=category, no=no,
                      position=position, rotation=rotation, scale=scale))
+
+
+@mcp.tool()
+def drop_item(id: int, from_height: float | None = None) -> str:
+    """Apoya un ítem sobre lo que tenga debajo (mesa, estante, suelo). from_height: altura desde la que cae, si está hundido."""
+    return dump(call("drop", id=id, from_height=from_height))
+
+
+@mcp.tool()
+def add_props(
+    name: Literal[*looks.PROPS], center: Vec3, yaw: float = 0.0, spread: Annotated[float, Field(ge=.5, le=2)] = 1.0,
+) -> str:
+    """Viste una superficie con objetos cotidianos, apoyados sobre lo que haya bajo center (pon Y algo por encima).
+
+    yaw: giro del conjunto; su frente (+Z) es el lado de quien los usa. Todo se deshace con un undo. Los fondos con objetos
+    dan vida: para conjuntos propios usa save_scene(ids=...) y apply_scene(move=..., yaw=...).
+    """
+    out, (r, _, f) = [], looks.axes(0, yaw)
+    for group, category, no, x, z, turn, size in looks.PROPS[name]:
+        where = looks.add(looks.add(center, r, x * spread), f, z * spread)
+        id = call("add_item", group=group, category=category, no=no, position=where, rotation=[0, yaw + turn, 0],
+                  scale=[size] * 3, continued=bool(out))["id"]
+        done = call("drop", id=id, from_height=center[1] + .02, continued=True)
+        out.append({"id": id, "on": done["on"], "size": done["size"]})
+    return dump(out)
 
 
 @mcp.tool()
@@ -449,6 +475,108 @@ def set_light(
 
 
 @mcp.tool()
+def set_effects(
+    filter_no: int | None = None, filter_strength: Annotated[float, Field(ge=0, le=1)] | None = None,
+    grade: list[float] | None = None, time: Literal["day", "evening", "night"] | None = None, bloom: bool | None = None,
+    bloom_intensity: float | None = None, bloom_threshold: float | None = None, depth_of_field: bool | None = None,
+    focal_size: float | None = None, aperture: float | None = None, vignette: bool | None = None,
+    occlusion: bool | None = None, occlusion_color: Color = None, fog: bool | None = None, fog_color: Color = None,
+    fog_height: float | None = None, fog_start: float | None = None, sun_shafts: bool | None = None,
+    line_width: float | None = None, line_darkness: float | None = None, shadow_color: Color = None,
+    shadow_density: float | None = None, key_color: Color = None, key_intensity: float | None = None,
+    key_rotation: Vec3 | None = None, key_shadow: bool | None = None,
+) -> str:
+    """Ajusta efectos y la luz principal (key_*, que sigue a la cámara; key_rotation = altura y lado). Devuelve todos.
+
+    Sin argumentos solo los lee. Para un resultado completo usa apply_look y afina con esto. filter_no: de list_filters.
+    grade: corrección de toda la imagen [exposición, contraste, saturación, r, g, b]; [] la quita, y sustituye al filtro.
+    En el Studio es la carpeta "mcp:color ...": necesita este plugin para verse. time: solo cambia mapas que lo admiten.
+    El desenfoque enfoca el target de la cámara; frame_shot lo pone en la cara.
+    """
+    names = dict(aceNo=filter_no, aceBlend=None if filter_strength is None else 1 - filter_strength,
+                 grade=looks.grade(grade) if grade is not None else None,
+                 time=None if time is None else ("day", "evening", "night").index(time), enableBloom=bloom, bloomIntensity=bloom_intensity,
+                 bloomThreshold=bloom_threshold, enableDepth=depth_of_field, depthFocalSize=focal_size, depthAperture=aperture,
+                 enableVignette=vignette, enableAOE=occlusion, aoeColor=occlusion_color, enableFog=fog, fogColor=fog_color,
+                 fogHeight=fog_height, fogStartDistance=fog_start, enableSunShafts=sun_shafts, lineWidthG=line_width,
+                 lineColorG=line_darkness, ambientShadow=shadow_color, ambientShadowG=shadow_density, key_color=key_color,
+                 key_intensity=key_intensity, key_rotation=key_rotation, key_shadow=key_shadow)
+    if grade and len(grade) != 6:
+        raise ToolError("grade lleva 6 números, o ninguno para quitarla.")
+    changes = {k: v for k, v in names.items() if v is not None}
+    return dump(call("effects", **changes) if changes else call("get_effects"))
+
+
+@mcp.tool()
+def list_filters() -> str:
+    """Filtros de color disponibles (número y nombre) para set_effects."""
+    return dump(call("filters"))
+
+
+look_lights: dict[int, list] = {}  # id -> posición: si no coincide, ese id ya es de otro objeto
+
+
+@mcp.tool()
+def apply_look(
+    name: Literal[*looks.LOOKS], subject_id: int | None = None, strength: Annotated[float, Field(ge=0, le=1)] = 1.0,
+    side: Literal["auto", "left", "right"] = "auto", dust: bool = False,
+) -> str:
+    """Aplica un estilo completo de luz y acabado. Encuadra ANTES (frame_shot): las luces se colocan según la cámara.
+
+    side: lado del cuadro por el que entra la luz principal. strength: fuerza de la corrección de color y las luces extra.
+    dust: motas de luz flotando alrededor del sujeto; sutil, va bien a contraluz y de noche.
+    Repetirlo reemplaza el estilo anterior. Todo se deshace con un solo undo.
+    """
+    look, scene = looks.LOOKS[name], call("scene")
+    cam, chars = scene["camera"], call("shot")
+    if not chars:
+        raise ToolError("No hay personajes a los que iluminar.")
+    subject = next((c for c in chars if c["id"] == subject_id), None) if subject_id is not None else chars[0]
+    if subject is None:
+        raise ToolError("subject_id no es un personaje visible.")
+    pitch, lateral = look["key"]
+    flip = side != "auto" and (lateral > 0) != (side == "right")
+    fx = looks.BASE | look["fx"]
+    call("effects", **fx, grade=looks.grade(look.get("grade"), strength), key_rotation=[pitch, -lateral if flip else lateral, 0])
+    here = {o["id"]: o["world_position"] for o in call("dump")["objects"]}
+    for old, at in look_lights.items():
+        if old in here and math.dist(here[old], at) < .001:
+            call("remove", id=old, continued=True)
+    look_lights.clear()
+    yaw = cam["rotation"][1]
+    for kind, around, up, away, color, intensity, reach_ in look["lights"]:
+        _, _, f = looks.axes(up, yaw + (around if flip else -around))
+        where = looks.add(subject["world"]["face"], f, -away)
+        id = call("add_light", continued=True, no={"directional": 0, "point": 1, "spot": 2}[kind], position=where,
+                  rotation=[up, yaw + (around if flip else -around), 0], color=color, intensity=intensity * strength,
+                  range=reach_, shadow=False)["id"]
+        look_lights[id] = where
+    if dust:
+        where = looks.add(subject["world"]["chest"], looks.axes(0, yaw)[2], .15)
+        group, category, no = looks.DUST
+        look_lights[call("add_item", continued=True, group=group, category=category, no=no, position=where)["id"]] = where
+    return dump({"look": name, "added": list(look_lights)})
+
+
+@mcp.tool()
+def set_clothes(
+    id: int, outfit: Annotated[int, Field(ge=0, le=6)] | None = None, indoor_shoes: bool | None = None,
+    accessories: dict[int, bool] = {},
+) -> str:
+    """Cambia el conjunto de la tarjeta (0 a 6), el calzado (interior o exterior) y muestra u oculta accesorios por ranura."""
+    now = next((o for o in call("dump")["objects"] if o["id"] == id and o["kind"] == "character"), None)
+    if now is None:
+        raise ToolError("Ese id no es un personaje.")
+    slots = now["clothes"]["accessories"]
+    for slot, on in accessories.items():
+        if not 0 <= slot < len(slots):
+            raise ToolError(f"No existe la ranura {slot}.")
+        slots[slot] = int(on)
+    return dump(call("set_clothes", id=id, outfit=outfit, shoes=None if indoor_shoes is None else int(not indoor_shoes),
+                     accessories=",".join(map(str, slots)) if accessories else None))
+
+
+@mcp.tool()
 def find_maps(query: str = "", offset: int = 0, limit: int = 40) -> str:
     """Busca mapas (escenarios) por nombre, incluidos los de mods."""
     return dump(call("options", kind="maps", query=query or None, offset=offset, limit=limit))
@@ -475,14 +603,22 @@ def refresh(first_continued: bool = False) -> str:
     return dump(best)
 
 
+def framing(chars: list[dict], ids: list[int] | None = None) -> list[str]:
+    small = Picture.open(io.BytesIO(base64.b64decode(call("capture", width=320, height=180)))).convert("L")
+    return looks.warnings(chars, ids) + ["fondo casi vacío: acerca la cámara, cambia el ángulo o añade objetos"] * looks.empty_background(small, chars)
+
+
 @mcp.tool()
 def check_scene(floor: float | None = 0.0) -> str:
     """Busca problemas: cuerpos que se atraviesan, huesos que cruzan ítems, contactos perdidos, codos,
     rodillas o muñecas forzados, falta de equilibrio, rigidez, ojos forzados y pies que flotan o se hunden (floor es la altura del suelo; null lo omite).
 
     Los cuerpos se aproximan con cápsulas: no ve ropa, pelo ni dedos. Confirma con capture_views.
+    framing: defectos del encuadre actual (cabezas cortadas, caras tapadas o de espaldas).
     """
-    return dump(call("check", floor=floor))
+    found = call("check", floor=floor)
+    found["framing"] = framing(call("shot"))
+    return dump(found)
 
 
 @mcp.tool()
@@ -519,6 +655,83 @@ def set_camera(
 
 
 @mcp.tool()
+def frame_shot(
+    kind: Literal[*looks.SHOTS], subject_id: int, other_id: int | None = None, angle: float | None = None,
+    pitch: float | None = None, fov: Annotated[float, Field(ge=10, le=60)] = 23, tightness: Annotated[float, Field(ge=.5, le=2)] = 1.0,
+    blur_background: bool = False, options: bool = False,
+):
+    """Encuadra a un personaje: calcula distancia, aire sobre la cabeza y espacio hacia donde mira. Avisa de defectos.
+
+    other_id: segundo personaje en dos_personajes; quien mira en sobre_hombro y primera_persona.
+    angle: grados alrededor del sujeto (0 = de frente, positivo a su izquierda). Sin angle prueba varios y elige el
+    mejor (caras visibles y sin tapar). options=True devuelve además una hoja con las 6 mejores tomas para comparar.
+    tightness > 1 acerca. blur_background desenfoca el fondo, con el foco en la cara.
+    """
+    chars = {c["id"]: c for c in call("shot")}
+    ids = [subject_id] + ([other_id] if other_id is not None else [])
+    if any(i not in chars for i in ids):
+        raise ToolError("subject_id y other_id deben ser personajes visibles.")
+    if other_id is None and kind in ("dos_personajes", "sobre_hombro", "primera_persona"):
+        raise ToolError(f"{kind} necesita other_id.")
+    me, other = chars[subject_id], chars.get(other_id)
+    face, seen, tries = me["world"]["face"], ids, []
+    if kind in ("sobre_hombro", "primera_persona"):
+        seen = [subject_id]
+        eye = other["world"]["face"]
+        gap = looks.add(face, eye, -1)
+        yaw = looks.yaw_of(gap)
+        flat = math.hypot(gap[0], gap[2])
+        for side in ((1, -1) if kind == "sobre_hombro" else (0,)):
+            r, u, f = looks.axes(0, yaw)
+            # Detrás y a un lado de la cabeza de quien mira, o en sus ojos.
+            at = looks.add(looks.add(looks.add(eye, f, -.7), r, .42 * side), u, .1) if side else looks.add(eye, f, .1)
+            to = looks.add(looks.add(face, r, -.12 * side), [0, 1, 0], -.12)
+            d = looks.add(to, at, -1)
+            dist = math.sqrt(looks.dot(d, d))
+            tries.append({"target": to, "rotation": [math.degrees(math.asin(-d[1] / dist)), looks.yaw_of(d), 0], "distance": dist,
+                          "fov": max(fov, 30) if side else max(fov, min(50, math.degrees(2 * math.atan(.42 / flat))))})
+    else:
+        if other and kind == "dos_personajes":
+            # De lado a la línea que los une, por el lado al que abren el cuerpo.
+            line = looks.yaw_of(looks.add(other["world"]["face"], face, -1))
+            open_ = looks.add(me["body_forward"], other["body_forward"])
+            front = min((line + 90, line - 90), key=lambda y: -looks.dot(looks.axes(0, y)[2], open_))
+        else:
+            front = looks.yaw_of(me["forward"]) * .5 + looks.yaw_of(me["body_forward"]) * .5
+            if abs(looks.yaw_of(me["forward"]) - looks.yaw_of(me["body_forward"])) > 180:
+                front += 180
+        pts = [p for i in ids for p in looks.points(chars[i], kind)]
+        middle = [sum(chars[i]["world"]["face"][k] for i in ids) / len(ids) for k in range(3)]
+        for a in ([angle] if angle is not None else (0, 20, -20, 38, -38, 55, -55)):
+            for p in ([pitch] if pitch is not None else (3, 9)):
+                shot = looks.fit(pts, middle, me["forward"] if len(ids) == 1 else None, p, front + 180 + a, fov, 16 / 9)
+                shot["distance"] /= tightness
+                tries.append(shot)
+    ranked = []
+    for shot in tries:
+        call("camera", **shot)
+        info = call("shot")
+        ranked.append((looks.score(info, seen), shot, info))
+    ranked.sort(key=lambda x: -x[0])
+    sheet = None
+    if options:
+        page = Picture.new("RGB", (1440, 540 if len(ranked) > 3 else 270))
+        for i, (_, shot, _) in enumerate(ranked[:6]):
+            call("camera", **shot)
+            page.paste(Picture.open(io.BytesIO(base64.b64decode(call("capture", width=480, height=270)))), (i % 3 * 480, i // 3 * 270))
+        data = io.BytesIO()
+        page.save(data, "JPEG", quality=88)
+        sheet = Image(data=data.getvalue(), format="jpeg")
+    _, shot, info = ranked[0]
+    call("camera", **shot)
+    if blur_background != call("get_effects")["enableDepth"]:
+        call("effects", enableDepth=blur_background, depthFocalSize=.3, depthAperture=.6)
+    text = dump({"camera": shot, "warnings": framing(info, seen),
+                 **({"options": [{k: s[k] for k in ("target", "rotation", "distance", "fov")} for _, s, _ in ranked[:6]]} if options else {})})
+    return [sheet, text] if sheet else text
+
+
+@mcp.tool()
 def capture(
     width: Annotated[int, Field(ge=64, le=1920)] = 960,
     height: Annotated[int, Field(ge=64, le=1920)] = 720,
@@ -552,8 +765,8 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
     Sirve también como biblioteca de poses: guarda solo los personajes, por ejemplo tags=["pareja", "abrazo"].
     CharaStudio olvida la tarjeta de los personajes al reabrir una escena suya; si notes avisa de ello, repite con
     cards={id: "female/X.png"} (búscala con find_files).
-    Guarda personajes, poses, contactos, caras, manos, ítems, luces, mapa y cámara. No guarda ropa cambiada en el
-    Studio, carpetas, animación de ítems ni efectos: para eso usa save_studio_scene.
+    Guarda personajes, ropa visible, poses, contactos, caras, manos, ítems, luces, efectos, mapa y cámara. No guarda
+    carpetas ni animación de ítems: para eso usa save_studio_scene.
     """
     path = scene_file(name)
     if path.exists() and not overwrite:
@@ -588,7 +801,7 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
             if not entry["card"]:
                 notes.append(f"{entry['alias']} ({o['name']}): tarjeta no encontrada; indícala con cards y overwrite=True, o con cast al aplicar")
             keys = ("anime", "anime_time", "fk", "hip", "ankle", "upright", "eyes_look", "eyes_target", "face", "hands",
-                    "raw_fk", "raw_ik", "active_ik", "size")
+                    "raw_fk", "raw_ik", "active_ik", "size", "clothes")
         elif o["kind"] == "item":
             keys = ("item", "colors")
         else:
@@ -602,6 +815,7 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
     scene = {"version": 1, "name": name, "description": description, "tags": tags, "objects": out, "contacts": contacts}
     if ids is None:
         scene |= {k: state[k] for k in ("map", "map_position", "map_rotation", "camera")}
+        scene["effects"] = call("get_effects")
     SCENES.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(scene, ensure_ascii=False, indent=1), encoding="utf-8")
     path.with_suffix(".jpg").write_bytes(base64.b64decode(call("capture", width=640, height=360)))
@@ -688,6 +902,8 @@ def apply_scene(
             cam = scene["camera"]
             target, rot = place(cam["target"], cam["rotation"], origin, yaw, to)
             call("camera", target=target, rotation=rot, distance=cam["distance"], fov=cam["fov"])
+            if "effects" in scene:
+                call("effects", continued=True, **scene["effects"])
     except ToolError as e:
         call("undo", steps=1)
         raise ToolError(f"No se aplicó la escena y se deshizo lo hecho: {e}")
@@ -708,6 +924,10 @@ def add_saved(o: dict, ids: dict, cast: dict, origin: list, yaw: float, to: list
              **({"raw_fk": ";".join(f"{b}:{vec(r)}" for b, r in o["raw_fk"].items()),
                  "raw_ik": ";".join(f"{b}:{vec(p)}:{vec(r)}" for b, (p, r) in o["raw_ik"].items()),
                  "active_ik": o["active_ik"], "size": vec(o["size"])} if "raw_fk" in o else {}))
+        if "clothes" in o and not isinstance(who, int):
+            c = o["clothes"]
+            call("set_clothes", continued=True, id=id, outfit=c["outfit"], shoes=c["shoes"],
+                 parts=",".join(map(str, c["parts"])), accessories=",".join(map(str, c["accessories"])))
         call("face", continued=True, id=id, **o["face"])
         for side, pattern in zip(("left", "right"), o["hands"]):
             if pattern:

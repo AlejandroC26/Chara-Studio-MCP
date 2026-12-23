@@ -106,8 +106,11 @@ def reopen():
 
 def test_reabrir_torso(a, b):
     s.set_fk(a, [s.FkTarget(bone="cf_j_spine02", rotation=[12, 0, 0])], relative=True)
-    p = bones(a); reopen()
+    s.set_effects(grade=[.7, 1.1, 1, 1, 1, .9]); shot = lambda: s.call("render", width=320, height=180)
+    p, g, before = bones(a), s.call("get_effects")["grade"], shot(); reopen()
     q = bones(a)
+    assert s.call("get_effects")["grade"] == g
+    s.set_effects(grade=[]); assert shot() != before  # se veía, y se puede quitar tras reabrir
     assert far(p, q) < .005, {k: round(math.dist(p[k], q[k]), 4) for k in p if math.dist(p[k], q[k]) > .002}
 
 
@@ -173,6 +176,32 @@ def test_naturalidad(a, b):
     p = bones(a)["cf_j_arm00_R"]
     r = J(s.reach(a, "right_hand", point=[p[0] - .1, p[1] - .15, p[2] + .55], side="front"))
     assert r["body_lean"] > 0 and r["miss_distance"] < .02, r
+
+
+def test_acabado(a, b):
+    fx = lambda: {k: v for k, v in s.call("get_effects").items() if k != "map_has_time"}
+    count = lambda: len(s.call("scene")["objects"])
+    fx0, n0, wear0 = fx(), count(), dump(a)["clothes"]
+    s.set_effects(grade=[.6, 1.2, .9, 1, .9, .8], line_width=.31)
+    assert fx()["grade"].startswith("0.600") and fx() != fx0
+    s.undo(); same(fx0, fx()); assert count() == n0
+    s.frame_shot("dos_personajes", a, b)
+    s.apply_look("noche_luna", a, dust=True)
+    night, n1 = fx(), count()
+    assert n1 > n0 and night["grade"]
+    s.apply_look("noche_luna", a, dust=True); assert count() == n1  # repetir reemplaza, no acumula
+    slot = next((i for i, x in enumerate(wear0["accessories"]) if x), None)
+    s.set_clothes(a, indoor_shoes=not wear0["shoes"] == 0, accessories={slot: False} if slot is not None else {})
+    wear1 = dump(a)["clothes"]; assert wear1 != wear0
+    s.save_scene("acabado")
+    s.undo(); assert dump(a)["clothes"] == wear0
+    s.undo(2); same(fx0, fx()); assert count() == n0
+    ids = J(s.apply_scene("acabado", move=[4, 0, 0]))["ids"]
+    same(night, fx()); assert dump(ids["char1"])["clothes"] == wear1
+    s.undo(); same(fx0, fx()); assert count() == n0
+    for kind in ("primer_plano", "medio", "entero"):
+        w = J(s.frame_shot(kind, a))["warnings"]
+        assert not [x for x in w if "cortada" in x or "fuera" in x], (kind, w)
 
 
 if __name__ == "__main__":
