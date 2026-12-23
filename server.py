@@ -25,6 +25,8 @@ from pydantic import BaseModel, Field
 
 import animation as an
 import contact
+import faces
+import physics
 import gestures as ge
 import idle
 import looks
@@ -50,7 +52,7 @@ mcp = MCPServer(
         "rotaciones en grados, distancias en metros.\n"
         "ESCENA: 0) list_scene; si hay algo del usuario, no lo quites: new_scene guarda copia, pero avisa antes. "
         "1) add_character y find_poses → load_pose o blend_pose, 2) place_relative o sit_on, 3) relax_pose, "
-        "4) reach para los contactos, 5) look_at, 6) set_expression, set_hand y attach, 7) add_props y set_map, 8) frame_shot para encuadrar y, "
+        "4) reach para los contactos, 5) look_at, 6) set_expression (detail_face para matices y mezclas), set_hand y attach, 7) add_props y set_map, 8) frame_shot para encuadrar y, "
         "después, apply_look para la luz, 9) check_scene y capture_views; mira siempre la imagen y usa undo si algo empeora. 10) con el encuadre final puesto, save_studio_scene: deja la cámara original en la cámara 1.\n"
         "COPIAR UNA REFERENCIA: antes de tocar nada escribe una ficha por personaje: posición (x, y de la cara en la imagen, de 0 a 1), "
         "inclinación del tronco, qué pierna cruza y hacia dónde apuntan rodillas y pies, dónde está cada mano, giro y ladeo de la cabeza, y adónde "
@@ -59,7 +61,9 @@ mcp = MCPServer(
         "se parezca. Si una pose base no encaja, cámbiala antes de retocar brazos. Mano en la mejilla: rest_cheek, no reach. Un contacto se juzga con medidas y desde dos ángulos, no con una foto de frente.\n"
         "MAPA: set_map → find_map_parts (resumen) y find_map_parts(in_view=True) o pick_map_parts para saber qué pieza es cada cosa → "
         "edit_map_parts (mover, girar, escalar, ocultar) y copy_map_part. Son piezas del mapa, no ítems: no salen en list_scene.\n"
-        "BUCLE: escena lista → add_idle por personaje → check_motion → export_video.\n"
+        "BUCLE: escena lista → add_idle por personaje → set_wind(animate=True) si hay aire → check_motion → export_video.\n"
+        "KKPE: set_wind y set_physics (pelo, colgantes, ropa suelta), fix_joints si la cadera o el tobillo se deforman, get_kkpe_rig → set_kkpe_rig o "
+        "animate_kkpe_rig para cualquier hueso o blend shape, también de ítems.\n"
         "GESTO O DIÁLOGO: con el bucle ya exportado y sin quitar add_idle → animate_face → add_speech y add_gesture → check_motion y "
         "capture_motion → export_video(loop=False, after=bucle, before=bucle).\n"
         "CAMBIO DE POSTURA: en cada postura, add_idle, mark_posture, export_video y clear_tracks; al final transition(id, a, b) y "
@@ -660,7 +664,8 @@ def set_expression(
 ) -> str:
     """Cambia la cara: parte de expression (si se da) y ajusta encima lo demás. Lo omitido queda igual.
 
-    La boca clenched_teeth, shout, laugh, etc. solo se nota con mouth_open mayor que 0.
+    La boca clenched_teeth, shout, laugh, etc. solo se nota con mouth_open mayor que 0. Para mezclas y matices, detail_face.
+    expression quita los matices de detail_face; cambiar solo ojos, cejas o boca quita la mezcla de esa parte.
     """
     values = dict(EXPRESSIONS[expression]) if expression else {}
     values |= {k: v for k, v in dict(eyebrows=eyebrows, eyes=eyes, mouth=mouth, eyes_open=eyes_open,
@@ -671,6 +676,326 @@ def set_expression(
         if key in values:
             values[key] = table[values[key]]
     call("face", id=id, **values)
+    if expression and (now := managed(id)):
+        call("set_bones", continued=True, id=id, reset=",".join(now))
+    return "ok"
+
+
+def managed(id: int) -> list[str]:
+    """Huesos de los controles de detail_face que ahora están cambiados."""
+    return [b for b in (path.rsplit("/", 1)[-1] for path in character(id).get("bone_edits", {})) if b in faces.BONES]
+
+
+Weights = dict[str, Annotated[float, Field(ge=0, le=1)]]
+Adjust = dict[Literal[*faces.SLIDERS], Annotated[float, Field(ge=-1.5, le=1.5)]]
+
+
+def shares(part: str, table: dict[str, int], weights: dict[str, float]) -> str:
+    """Pesos que suman 1: si no llegan, el resto es neutral; si se pasan, se reparten."""
+    if unknown := set(weights) - set(table):
+        raise ToolError(f"{part} no tiene: {', '.join(sorted(unknown))}. Opciones: {', '.join(table)}")
+    mix = {table[k]: v for k, v in weights.items() if v > 0}
+    total = sum(mix.values())
+    if total < 1: mix[table["neutral"]] = mix.get(table["neutral"], 0) + 1 - total
+    return ";".join(f"{n},{v / max(total, 1):.4f}" for n, v in mix.items() if v > 1e-4)
+
+
+@mcp.tool()
+def detail_face(
+    id: int, nuance: Literal[*faces.NUANCES] | None = None,
+    eyes: Weights | None = None, eyebrows: Weights | None = None, mouth: Weights | None = None,
+    eyes_open: Rate = None, mouth_open: Rate = None, blush: Rate = None, tears: Annotated[int, Field(ge=0, le=3)] | None = None,
+    adjust: Adjust | None = None, live: bool = False,
+) -> str:
+    """Expresión detallada: mezcla varias a la vez y afina cejas, párpados, iris y labios, cada lado por separado (con KKPE).
+
+    nuance: matiz ya hecho; lo demás lo cambia encima. eyes, eyebrows y mouth: pesos con los nombres de set_expression, p. ej.
+    eyebrows={"sad": .6, "angry": .3}; lo que falte hasta 1 es neutral. Lo omitido queda igual.
+    adjust: controles de -1 a 1, solos o con _left / _right (lados del personaje): brow_height, brow_inner, brow_outer, brow_together,
+    upper_lid (+ abre), lower_lid (+ entorna), iris_size, mouth_corner (+ sonríe), mouth_width; y upper_lip, lower_lip (+ sube),
+    mouth_shift (+ a su izquierda), mouth_tilt. Cada llamada con adjust sustituye a los anteriores; {} los quita. ±0.3 a 0.6 es natural.
+    La mezcla queda fija y se guarda con la escena. live=True la deja viva para que parpadee y hable, pero se pierde al reabrir;
+    add_idle y add_speech la sueltan solos. Mira el resultado con frame_shot de primer plano. Un solo undo.
+    """
+    base = dict(faces.NUANCES[nuance]) if nuance else {}
+    given = dict(eyes=eyes, eyebrows=eyebrows, mouth=mouth, eyes_open=eyes_open, mouth_open=mouth_open, blush=blush, tears=tears)
+    if nuance: base = {"eyes": {}, "eyebrows": {}, "mouth": {}, "eyes_open": 1.0, "mouth_open": 0.0, "blush": 0.0, "tears": 0, "adjust": {}} | base
+    want = base | {k: v for k, v in given.items() if v is not None}
+    if nuance and adjust: want["adjust"] = base["adjust"] | adjust
+    elif adjust is not None: want["adjust"] = adjust
+    if not want:
+        raise ToolError("Indica nuance o algún ajuste.")
+    mixes = {k: shares(k, table, want[k]) for k, table in (("eyes", EYES), ("eyebrows", EYEBROWS), ("mouth", MOUTHS)) if k in want}
+    values = {k: want[k] for k in ("eyes_open", "mouth_open", "blush", "tears") if k in want}
+
+    def work():
+        # Fijar los ojos a medio parpadeo los dejaría entornados.
+        if "eyes" in mixes and not live: values["blink"] = False
+        if values: call("face", continued=True, id=id, **values)
+        if mixes: call("mix_face", continued=True, id=id, live=live, **mixes)
+        if "adjust" in want:
+            old = managed(id)
+            if old or want["adjust"]:
+                call("set_bones", continued=True, id=id, reset=",".join(old) or None, targets=faces.targets(want["adjust"]) or None)
+    once(work, seek=False)
+    return "ok"
+
+
+PRIVATE = re.compile(r"_(ana|kokan|dan|bnip|bust|siri|vagina)|sexface|vagina", re.I)
+
+
+def rig_meshes(id: int) -> dict[str, dict]:
+    """Mallas con blend shapes que se pueden tocar: en un personaje, cara, pelo, ropa y accesorios."""
+    person = "face" in thing(id)
+    return {m: d for m, d in call("shapes", id=id).items() if not person or re.search("/cf_j_head/|ct_|ca_slot", d["path"])}
+
+
+def thing(id: int) -> dict:
+    """Un personaje o ítem de la escena."""
+    o = next((o for o in call("dump")["objects"] if o["id"] == id), None)
+    if not o or o["kind"] not in ("character", "item"):
+        raise ToolError(f"{id} no es un personaje ni un ítem de la escena.")
+    return o
+
+
+@mcp.tool()
+def get_kkpe_rig(id: int, query: str = "", part: Literal["face", "accessories", "clothes", "body"] = "face") -> str:
+    """Blend shapes y huesos de un personaje o de un ÍTEM para set_kkpe_rig y animate_kkpe_rig, y los cambios ya hechos con KKPE.
+
+    part (solo personajes): qué huesos listar; el pelo suele estar en accessories. En un ítem salen todos. query filtra por nombre ("mayuge", "Mouth").
+    Mallas de la cara: cf_O_face (ojos eye_face.*, boca kuti_face.*), cf_O_mayuge (cejas), cf_O_eyeline (pestañas), cf_O_tooth, o_tang (lengua)...
+    _op es la forma con el ojo o la boca abiertos y _cl cerrados. at: posición en mm desde la base de la cabeza, o desde el origen del ítem.
+    """
+    o, word = thing(id), query.lower()
+    person = "face" in o
+    shapes = {m: {"active": d["active"], "names": [n for n in d["names"] if (word in n.lower() or word in m.lower()) and not PRIVATE.search(n)]}
+              for m, d in rig_meshes(id).items()}
+    found = call("face_bones", id=id, query=query, **({} if part == "face" else {"under": "*"}))["bones"]
+    where = {"face": lambda b: b["name"].lower().startswith("cf_j_") and "ca_slot" not in b["path"], "accessories": lambda b: "ca_slot" in b["path"] or "ct_hair" in b["path"],
+             "clothes": lambda b: "ct_clothes" in b["path"] or "_sk_" in b["name"], "body": lambda b: b["name"].startswith("cf_") and "ca_slot" not in b["path"]}[part]
+    found = [b for b in found if b["path"] and not PRIVATE.search(b["name"]) and (not person or where(b))]
+    long = person and part in ("accessories", "clothes") or len({b["name"] for b in found}) < len(found)  # nombres repetidos: hace falta la ruta
+    return dump({"shapes": {m: d for m, d in shapes.items() if d["names"]}, "edited": {k: o[k] for k in ("shapes", "bone_edits") if o.get(k)},
+                 "bones": [{"name": b["path"] if long else b["name"], "at": b["at"]} for b in found[:120]],
+                 **({"note": f"{len(found) - 120} huesos más: filtra con query"} if len(found) > 120 else {})})
+
+
+class ShapeValue(BaseModel):
+    mesh: str = Field(description="Malla de get_kkpe_rig, p. ej. cf_O_face")
+    name: str
+    weight: Annotated[float, Field(ge=-100, le=200)] = Field(description="100 es la forma completa")
+
+
+class BoneChange(BaseModel):
+    bone: str = Field(description="Nombre de get_kkpe_rig, o su ruta si hay repetidos")
+    move: Vec3 | None = Field(None, description="Milímetros. En la cara y el pelo: [+ a su derecha, + arriba, + adelante]; en lo demás, ejes del hueso padre")
+    turn: Vec3 | None = Field(None, description="Grados sobre esos mismos ejes")
+    scale: Vec3 | None = Field(None, description="Multiplica el tamaño original")
+
+
+def bone_text(bones: list[BoneChange]) -> str | None:
+    text = lambda v: vec(v) if v else ""
+    return ";".join(f"{b.bone}:{text(b.move)}:{text(b.turn)}:{text(b.scale)}" for b in bones) or None
+
+
+def check_rig(id: int, shapes: list[ShapeValue], bones: list[BoneChange]) -> dict[str, dict]:
+    known = rig_meshes(id)
+    if wrong := {v.mesh for v in shapes} - set(known):
+        raise ToolError(f"No están esas mallas: {', '.join(sorted(wrong))}; mira get_kkpe_rig.")
+    if wrong := [v.name for v in shapes if v.name not in known[v.mesh]["names"] or PRIVATE.search(v.name)] + [b.bone for b in bones if PRIVATE.search(b.bone)]:
+        raise ToolError(f"No se puede cambiar: {', '.join(wrong)}; mira get_kkpe_rig.")
+    return known
+
+
+@mcp.tool()
+def set_kkpe_rig(id: int, shapes: list[ShapeValue] = [], bones: list[BoneChange] = [], reset: bool = False) -> str:
+    """Modo avanzado de KKPE en un personaje o un ÍTEM: fija blend shapes y mueve, gira o escala cualquier hueso (peinado, ropa, piezas de un ítem).
+
+    Para la cara prueba antes detail_face; para la postura, set_fk. Los huesos se miden desde su estado original, así que repetir no acumula.
+    Un hueso con física (list_physics) vuelve a su sitio: congélalo antes con set_physics(feel="frozen").
+    Un blend shape fijado manda sobre la expresión y el parpadeo y se SUMA a las formas activas: para sustituir una, pon también la activa a 0.
+    reset=True quita antes todos los blend shapes y huesos cambiados con KKPE, también a mano. Se guarda con la escena.
+    """
+    if not (shapes or bones or reset):
+        raise ToolError("Indica shapes, bones o reset.")
+    known, edited = check_rig(id, shapes, bones), thing(id)
+
+    def work():
+        if reset:
+            for mesh in set(known) & set(edited["shapes"]): call("set_shapes", continued=True, id=id, reset=mesh)
+        if shapes: call("set_shapes", continued=True, id=id, values=";".join(f"{v.mesh}|{v.name}|{v.weight:g}" for v in shapes))
+        if bones or reset: call("set_bones", continued=True, id=id, reset="*" if reset else None, targets=bone_text(bones))
+    once(work, seek=False)
+    now = thing(id)
+    return dump({"shapes": now["shapes"], "bones": now["bone_edits"]})
+
+
+class RigKey(BaseModel):
+    time: Annotated[float, Field(ge=0)]
+    shapes: list[ShapeValue] = []
+    bones: list[BoneChange] = []
+
+
+@mcp.tool()
+def animate_kkpe_rig(id: int, keys: Annotated[list[RigKey], Field(min_length=1)], duration: Annotated[float, Field(gt=0, le=600)] | None = None,
+                     loop: bool = True, ease: Literal[*an.EASES] = "smooth") -> str:
+    """Anima huesos y blend shapes de un personaje o un ÍTEM: abrir una tapa, girar una rueda, mover una oreja o una cola, una mueca concreta.
+
+    Cada clave dice cómo está lo que menciona en ese instante, medido desde su estado original; un cambio vacío (solo bone) es el original.
+    loop añade al final la primera clave. Un giro mayor de 180° necesita claves intermedias. duration: por defecto la de la animación que haya.
+    No sirve para lo que mueven la física, add_keys o las expresiones. Pistas mcp:rig ...; clear_tracks(name="rig") las quita. Un solo undo.
+    """
+    keys = sorted(keys, key=lambda k: k.time)
+    known = check_rig(id, [v for k in keys for v in k.shapes], [b for k in keys for b in k.bones])
+    state, end = thing(id), max(k.time for k in keys)
+    if end == 0 and not loop: raise ToolError("Hace falta alguna clave después del instante 0; para algo fijo usa set_kkpe_rig.")
+    length = max(duration or 0, timeline()["duration"]) if mine(timeline()) else duration or end + .5
+    if end > length: raise ToolError(f"La última clave cae después del final ({length:g} s).")
+    used = sorted({b.bone for k in keys for b in k.bones})
+
+    def work():
+        out, names = [], ",".join(used)
+        if used:
+            poses = []
+            for k in keys:
+                if not k.bones: continue
+                call("set_bones", continued=True, id=id, reset=names, targets=bone_text(k.bones))
+                poses.append((k, call("bone_locals", id=id, bones=names)))
+            call("set_bones", continued=True, id=id, reset="*", raw=True, targets=raw_bones(state["bone_edits"]) or None)
+            for bone in used:
+                for kind, what in (("bonePos", "position"), ("boneRot", "rotation"), ("boneScale", "scale")):
+                    values = [(k.time, p[bone][what]) for k, p in poses if any(b.bone == bone for b in k.bones)]
+                    if not still(values, 1e-6) or len(values) == 1 and any(getattr(b, {"position": "move", "rotation": "turn"}.get(what, what)) for k in keys for b in k.bones if b.bone == bone):
+                        out.append(rig_track(kind, values, id, poses[0][1][bone]["path"], bone.rsplit("/", 1)[-1], loop, length, ease))
+        for mesh, name in sorted({(v.mesh, v.name) for k in keys for v in k.shapes}):
+            values = [(k.time, v.weight) for k in keys for v in k.shapes if (v.mesh, v.name) == (mesh, name)]
+            out.append(rig_track("lastBlendShape", values, id, (known[mesh]["path"], known[mesh]["names"].index(name)), name, loop, length, ease))
+        if not out: raise ToolError("Nada cambia entre las claves.")
+        call("tl_load", continued=True, xml=an.document(out, length))
+        return len(out)
+    made = once(work)
+    call("tl_seek", time=0)
+    return dump({"tracks": made, "duration": length})
+
+
+def rig_track(kind, values, id, path, name, loop, length, ease) -> str:
+    if loop and values[-1][0] < length: values = values + [(length, values[0][1])]
+    return an.track(kind, values, id, path, f"rig {name}", an.EASES[ease], owner="KKPE")
+
+
+# --- física ---
+Kind = Literal["hair", "clothes", "accessory", "item"]
+
+
+def moving(id: int, kinds: list[str] | None, names: list[str] | None = None) -> dict[str, dict]:
+    """Mechones, telas y colgantes con física, por ruta."""
+    all_ = {p: d | {"path": p} for p, d in call("physics", id=id).items()}
+    out = {p: d for p, d in all_.items() if (kinds is None or d["kind"] in kinds) and (names is None or d["bone"] in names or p in names)}
+    if names and (lost := [n for n in names if not any(n in (p, d["bone"]) for p, d in out.items())]):
+        raise ToolError(f"No tienen física: {', '.join(lost)}. Opciones: {', '.join(sorted({d['bone'] for d in all_.values()}))}")
+    return out
+
+
+@mcp.tool()
+def list_physics(id: int) -> str:
+    """Mechones, telas y colgantes con física de un personaje o ítem: nombre, tipo, largo en cm y lo cambiado con set_physics o set_wind.
+
+    active=false: está apagada; en la falda es lo normal mientras drape_skirt o el FK la colocan.
+    """
+    thing(id)
+    return dump([{"strand": d["bone"], "path": p, "kind": d["kind"], "cm": round(d["length"] * 100), "active": d["active"], **({"edited": d["edited"]} if "edited" in d else {})}
+                 for p, d in moving(id, None).items()])
+
+
+@mcp.tool()
+def set_physics(
+    ids: list[int] | None = None, feel: Literal["normal", *physics.FEELS] | None = None, parts: list[Kind] | None = None, strands: list[str] | None = None,
+    damping: Rate = None, elasticity: Rate = None, stiffness: Rate = None, inertia: Rate = None, weight: Rate = None, radius: Annotated[float, Field(ge=0, le=.2)] | None = None,
+    pull: Vec3 | None = None,
+) -> str:
+    """Cómo se mueve el pelo, la ropa suelta y los colgantes (física de KKPE). ids: null = todos los personajes.
+
+    feel: normal (de fábrica), floaty (ligero, casi bajo el agua), soft, wet (pesado y caído), stiff (apenas se mueve), frozen (sin física: la forma original del peinado o la prenda).
+    parts: por defecto pelo, ropa y accesorios. strands: solo esos, de list_physics. Lo demás afina encima: damping frena, elasticity tira hacia su forma,
+    stiffness la conserva, inertia sigue al cuerpo sin balancearse, weight mezcla con la forma fija, radius separa del cuerpo (m) y
+    pull es una tracción constante hacia [x, y, z] del mundo; 0.003 ya se nota. Para viento, set_wind. Se guarda con la escena. Un solo undo.
+    """
+    own = {k: v for k, v in dict(damping=damping, elasticity=elasticity, stiffness=stiffness, inertia=inertia, weight=weight, radius=radius, gravity=pull).items() if v is not None}
+    if not feel and not own: raise ToolError("Indica feel o algún valor.")
+    values = physics.FEELS.get(feel, {}) | own
+    ids = everyone(ids)
+
+    def work():
+        done = {}
+        for id in ids:
+            chosen = moving(id, parts, strands)
+            if not chosen: continue
+            if feel:  # parte de los valores de fábrica, pero sin parar el viento
+                call("set_physics", continued=True, id=id, reset=";".join(chosen))
+            wind = {p: {"force": d["edited"]["force"]} for p, d in chosen.items() if feel and "force" in d.get("edited", {})}
+            if text := physics_text({p: values | wind.get(p, {}) for p in chosen}): call("set_physics", continued=True, id=id, targets=text)
+            done[id] = {"strands": len(chosen), **({"off": n} if (n := sum(not d["active"] for d in chosen.values())) else {})}
+        if not done: raise ToolError("No hay nada con física ahí.")
+        return done
+    return dump(once(work, seek=False))
+
+
+def everyone(ids: list[int] | None) -> list[int]:
+    if ids is None: ids = [o["id"] for o in call("dump")["objects"] if o["kind"] == "character"]
+    for id in ids: thing(id)
+    if not ids: raise ToolError("No hay personajes en la escena.")
+    return ids
+
+
+@mcp.tool()
+def set_wind(
+    strength: Annotated[float, Field(ge=0, le=2)], toward: Literal["left", "right", "away", "toward", "up"] = "right", ids: list[int] | None = None,
+    gusts: Rate = .6, animate: bool = False, duration: Annotated[float, Field(ge=2, le=60)] | None = None, seed: int = 1,
+) -> str:
+    """Viento sobre el pelo, los colgantes y la ropa con física, con KKPE. ids: null = todos los personajes; también sirve un ítem con física.
+
+    strength: 0.15 brisa, 0.4 viento, 1 vendaval; 0 lo quita. toward: hacia dónde sopla visto en la imagen actual (toward = hacia la cámara).
+    animate=False: viento constante, para una imagen fija. animate=True: ráfagas (gusts) en Timeline que cierran con el bucle y recorren la escena de un personaje
+    a otro; se pone con add_idle ya hecho o solo, usa la duración que haya y sale en export_video. Las faldas colocadas con FK no se mueven (still).
+    Pistas mcp:viento ...; repetirlo sustituye al anterior. Un solo undo.
+    """
+    ids, info = everyone(ids), timeline()
+    way = physics.direction(toward, call("scene")["camera"]["rotation"][1])
+
+    def work():
+        done, tracks = {}, []
+        length = info["duration"] if [t for t in mine(info) if not t["alias"].startswith("mcp:viento ")] else duration or (info["duration"] if mine(info) else 6.0)
+        for id in ids:
+            call("tl_clear", continued=True, alias="mcp:viento ", id=id)
+            found = moving(id, None)
+            if old := {p: d["edited"] for p, d in found.items() if "force" in d.get("edited", {})}:
+                call("set_physics", continued=True, id=id, reset=";".join(old))
+                if keep := physics_text({p: {k: v for k, v in e.items() if k != "force"} for p, e in old.items()}): call("set_physics", continued=True, id=id, targets=keep)
+            live = {p: d for p, d in found.items() if d["active"]}
+            if strength and live:
+                call("set_physics", continued=True, id=id, targets=physics_text({p: {"force": physics.force(d, way, strength)} for p, d in live.items()}))
+                if animate:
+                    # Los mechones largos llevan ráfagas; en los cortos no se notaría.
+                    for d in sorted(live.values(), key=lambda d: -d["length"])[:24]:
+                        tracks.append(an.track("dynamicBoneForce", physics.gusts(d, way, strength, gusts or 0, length, seed), id, d["path"], f"viento {d['bone']}", an.LINEAR, owner="KKPE"))
+            done[id] = {"moved": len(live) if strength else 0, **({"still": n} if (n := len(found) - len(live)) else {})}
+        if tracks: call("tl_load", continued=True, xml=an.document(tracks, length))
+        return {"characters": done, **({"tracks": len(tracks), "duration": length} if tracks else {})}
+    out = once(work, seek=animate)
+    if animate: call("tl_seek", time=0)
+    return dump(out)
+
+
+@mcp.tool()
+def fix_joints(ids: list[int] | None = None, hips: bool = True, feet: bool = True) -> str:
+    """Corrige con KKPE la deformación de caderas y tobillos en piernas muy dobladas, cruzadas o pies muy girados. ids: null = todos los personajes.
+
+    False lo desactiva. No cambia la postura, solo cómo se dobla la malla; compara con capture. Se guarda con la escena. Un solo undo.
+    """
+    ids = everyone(ids)
+    def work():
+        for id in ids: call("set_joints", continued=True, id=id, crotch=hips, leftFoot=feet, rightFoot=feet)
+    once(work, seek=False)
     return "ok"
 
 
@@ -1128,6 +1453,34 @@ def frame_shot(
 
 
 @mcp.tool()
+def screenshot(name: str | None = None, preview: bool = True) -> list:
+    """La captura nativa de F11 (plugin Screencap): imagen a tamaño completo, guardada en UserData/cap. Úsala cuando el usuario pida una captura para él.
+
+    Respeta los ajustes de su ventana Shift+F11: resolución, suavizado, transparencia y formato. name: nombre del archivo sin extensión, por defecto el
+    de siempre, con la fecha; nunca sobrescribe. preview: devuelve también la imagen reducida. Para revisar mientras montas usa capture, que es más
+    rápida y no deja archivos; para las imágenes del juego, export_image.
+    """
+    if name is not None and not re.fullmatch(r"\w[\w .-]{0,99}(?<![ .])", name):
+        raise ToolError("name solo puede tener letras, números, espacios, puntos, guiones y guiones bajos.")
+    if name and (used := list((KOIKATSU_DIR / "UserData" / "cap").glob(f"{name}.*"))):
+        raise ToolError(f"Ya existe {used[0].name}; usa otro nombre.")
+    file = Path(call("screenshot"))
+    if name:
+        out = file.with_name(name + file.suffix)
+        if out.exists(): raise ToolError(f"Ya existe {out.name}; la captura ha quedado como {file.name}.")
+        file = file.rename(out)
+    data = io.BytesIO()
+    with Picture.open(file) as img:
+        size = list(img.size)
+        if preview:
+            img = img.convert("RGB")
+            img.thumbnail((960, 960))
+            img.save(data, "JPEG", quality=88)
+    text = dump({"file": str(file), "size": size, "kb": file.stat().st_size // 1024})
+    return [Image(data=data.getvalue(), format="jpeg"), text] if preview else [text]
+
+
+@mcp.tool()
 def capture(
     width: Annotated[int, Field(ge=64, le=1920)] = 960,
     height: Annotated[int, Field(ge=64, le=1920)] = 540,
@@ -1368,9 +1721,9 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
             if not entry["card"]:
                 notes.append(f"{entry['alias']} ({o['name']}): tarjeta no encontrada; indícala con cards y overwrite=True, o con cast al aplicar")
             keys = ("anime", "anime_time", "fk", "hip", "ankle", "upright", "eyes_look", "eyes_target", "face", "hands",
-                    "raw_fk", "raw_ik", "active_ik", "size", "clothes")
+                    "raw_fk", "raw_ik", "active_ik", "size", "clothes", "shapes", "bone_edits", "physics", "joints")
         elif o["kind"] == "item":
-            keys = ("item", "colors")
+            keys = ("item", "colors", "shapes", "bone_edits", "physics")
         else:
             keys = ("light_no", "color", "intensity", "range", "spot_angle", "shadow")
         entry |= {k: o[k] for k in keys if k in o}
@@ -1490,6 +1843,27 @@ def apply_scene(
     return dump({"ids": ids, "contacts_off": [c for c in off if c["off_by"] > 0.02]})
 
 
+def raw_bones(edits: dict[str, dict]) -> str:
+    return ";".join(":".join([path, *(",".join(f"{x:.7g}" for x in e[k]) if k in e else "" for k in ("position", "rotation", "scale"))]) for path, e in edits.items())
+
+
+def physics_text(edits: dict[str, dict]) -> str:
+    text = lambda v: vec(v) if isinstance(v, (list, tuple)) else str(int(v)) if isinstance(v, bool) else f"{v:.6g}"
+    return ";".join(f"{path}|{name}|{text(v)}" for path, e in edits.items() for name, v in e.items())
+
+
+def add_kkpe(id: int, o: dict) -> None:
+    """Repone los cambios de KKPE guardados; lo que no exista en este cuerpo, peinado o ropa se omite."""
+    if values := ";".join(f"{m}|{n}|{w:g}" for m, table in o.get("shapes", {}).items() for n, w in table.items()):
+        call("set_shapes", continued=True, id=id, values=values, exact=True, skip=True)
+    if edits := o.get("bone_edits"):
+        call("set_bones", continued=True, id=id, raw=True, targets=raw_bones(edits))
+    if edits := o.get("physics"):
+        call("set_physics", continued=True, id=id, targets=physics_text(edits), skip=True)
+    if "joints" in o:
+        call("set_joints", continued=True, id=id, **o["joints"])
+
+
 def add_saved(o: dict, ids: dict, cast: dict, origin: list, yaw: float, to: list) -> int:
     where = dict(position=o["position"], rotation=o["rotation"])
     if not o.get("parent"):
@@ -1509,6 +1883,7 @@ def add_saved(o: dict, ids: dict, cast: dict, origin: list, yaw: float, to: list
             call("set_clothes", continued=True, id=id, outfit=c["outfit"], shoes=c["shoes"],
                  parts=",".join(map(str, c["parts"])), accessories=",".join(map(str, c["accessories"])))
         call("face", continued=True, id=id, **o["face"])
+        add_kkpe(id, o)
         for side, pattern in zip(("left", "right"), o["hands"]):
             if pattern:
                 call("hand", continued=True, id=id, side=side, pattern=pattern)
@@ -1517,6 +1892,9 @@ def add_saved(o: dict, ids: dict, cast: dict, origin: list, yaw: float, to: list
         group, category, no = o["item"]
         id = call("add_item", continued=True, group=group, category=category, no=no)["id"]
         call("item_colors", continued=True, id=id, colors=";".join(vec(c) for c in o["colors"]))
+        if any(o.get(k) for k in ("shapes", "bone_edits", "physics")):
+            call("get_effects")  # deja pasar un momento: KKPE prepara el ítem recién puesto
+            add_kkpe(id, o)
     else:
         id = call("add_light", continued=True, no=o["light_no"], color=o["color"], intensity=o["intensity"],
                   range=o["range"], spot_angle=o["spot_angle"], shadow=o["shadow"])["id"]
@@ -1767,8 +2145,10 @@ def add_idle(
     call("tl_seek", time=0)
     call("apply_scene", label=sys._getframe().f_code.co_name)  # punto de deshacer
     try:
+        stuck = []
         for n, id in enumerate(ids):
             call("face", continued=True, id=id, blink=False)
+            if "eyes" in call("thaw_face", continued=True, id=id): stuck.append(id)
             if state[id]["eyes_look"] == 0 and mood != "asleep":  # mirar al frente: mismo aspecto, pero con un objetivo animable
                 call("look_front", continued=True, id=id)
         fresh = {o["id"]: o for o in call("dump")["objects"]}
@@ -1796,7 +2176,8 @@ def add_idle(
     except (ToolError, KeyError) as e:
         call("undo", steps=1)
         raise e if isinstance(e, ToolError) else ToolError(f"Falta el dato {e} para animar eso.")
-    return dump({"seed": seed, "duration": duration, "tracks": len(mine(timeline())), **({"pinned": pinned} if pinned else {}), **({"contacts": slip} if slip else {})})
+    return dump({"seed": seed, "duration": duration, "tracks": len(mine(timeline())), **({"pinned": pinned} if pinned else {}), **({"contacts": slip} if slip else {}),
+                 **({"no_blink": stuck, "note": "tienen blend shapes de los ojos fijados a mano: no parpadean"} if stuck else {})})
 
 
 idle_tracks: set[tuple] = set()  # pistas de add_idle: las únicas que add_idle puede reemplazar
@@ -2075,6 +2456,7 @@ def local_from(space: list, world: list[float]) -> list[float]:
 class FaceKey(BaseModel):
     time: Annotated[float, Field(ge=0)]
     expression: Literal[*EXPRESSIONS]
+    adjust: Adjust | None = Field(None, description="Controles finos de detail_face en ese momento; {} los quita, null los deja como estaban")
 
 
 def rates(id: int, change, length: float) -> None:
@@ -2092,9 +2474,12 @@ def animate_face(id: int, keys: list[FaceKey], fade: Annotated[float, Field(ge=.
 
     Da todos los cambios en una llamada; para rehacerlos, deshaz antes con undo. Antes de la primera clave queda la cara actual, y con back=True
     vuelve a ella al final, para que el clip empalme con su bucle. Llámalo después de add_idle y antes de add_speech.
-    El rubor y las lágrimas no se animan: ponlos con set_expression.
+    adjust añade matices graduales (cejas, párpados, comisuras). El rubor, las lágrimas y las mezclas de detail_face no se animan.
     """
-    face = character(id)["face"]
+    state = character(id)
+    face = state["face"]
+    if state["mix"]:
+        raise ToolError("La cara tiene una mezcla de detail_face, que no se puede animar: parte de set_expression y usa adjust en las claves.")
     keys = sorted(keys, key=lambda k: k.time)
     last = max(k.time for k in keys) + fade + (fade + .2 if back else 0)
     length = clip_length(last)
@@ -2124,10 +2509,38 @@ def animate_face(id: int, keys: list[FaceKey], fade: Annotated[float, Field(ge=.
         rates(id, change, length)
         out = [an.track(kind, [(round(t + .09, 3) if t else 0.0, v[n]) for t, v in steps], id, None, n, an.STEP)
                for n, kind in (("eyebrows", "characterEyebrows"), ("eyes", "characterEyes"), ("mouth", "characterMouth"))]
-        call("tl_load", continued=True, xml=an.document(out, length))
+        call("tl_load", continued=True, xml=an.document(out + fine_tracks(id, state, keys, fade, length if back else None), length))
     once(work)
     call("tl_seek", time=0)
     return dump({"duration": length, "changes": len(steps) - 1})
+
+
+def fine_tracks(id: int, state: dict, keys: list[FaceKey], fade: float, end: float | None) -> list[str]:
+    """Pistas de KKPE para los controles finos: prueba cada estado en la cara, lee sus huesos y la deja como estaba."""
+    if all(k.adjust is None for k in keys): return []
+    mine_now = {p: e for p, e in state["bone_edits"].items() if p.rsplit("/", 1)[-1] in faces.BONES}
+    used = sorted({t.split(":")[0] for k in keys if k.adjust for t in faces.targets(k.adjust).split(";")} | {p.rsplit("/", 1)[-1] for p in mine_now})
+    if not used: return []
+    names = ",".join(used)
+    start = call("bone_locals", id=id, bones=names)
+    poses, last = [(0.0, start)], start
+    for k in keys:
+        if k.adjust is not None:
+            call("set_bones", continued=True, id=id, reset=names, targets=faces.targets(k.adjust) or None)
+            last = call("bone_locals", id=id, bones=names)
+        poses.append((k.time, last))
+    call("set_bones", continued=True, id=id, reset=names, targets=raw_bones(mine_now) or None, raw=True)
+    if end is not None: poses.append((end - fade - .1, start))
+    out = []
+    for bone in used:
+        for kind, what in (("bonePos", "position"), ("boneRot", "rotation"), ("boneScale", "scale")):
+            values = [(t, p[bone][what]) for t, p in poses]
+            if still(values, 1e-6): continue
+            track = [(0.0, values[0][1])]
+            for (_, a), (t, b) in zip(values, values[1:]):
+                if a != b: track += [(max(t, .02), a), (max(t, .02) + fade, b)]
+            out.append(an.track(kind, track, id, start[bone]["path"], f"cara {bone}", owner="KKPE"))
+    return out
 
 
 @mcp.tool()
@@ -2154,6 +2567,8 @@ def add_speech(
     length = clip_length(time + end)
 
     def work():
+        if "mouth" in call("thaw_face", continued=True, id=id):
+            raise ToolError("La boca tiene blend shapes fijados a mano y no se movería: quítalos con set_kkpe_rig(reset=True) o en KKPE.")
         # Al hablar, la boca que ya estuviera abierta (una risa) deja sitio a las sílabas.
         calm = [(-.12, 1.0), (0.0, .25), (end, .25), (end + .2, 1.0)]
         rates(id, lambda t, eyes, mouth: (None, max(mouth * ge.value_at(calm, t - time), min(1, intensity * ge.value_at(keys, t - time)))), length)

@@ -11,7 +11,7 @@ Antigravity o cualquier otro cliente [MCP](https://modelcontextprotocol.io) que 
 
 Necesitas:
 
-- Windows y Koikatsu con CharaStudio y BepInEx, con los plugins **ScriptLoader** (carga el puente) y **Timeline** (animación).
+- Windows y Koikatsu con CharaStudio y BepInEx, con los plugins **ScriptLoader** (carga el puente), **Timeline** (animación) y **KKPE** (expresiones detalladas, viento, física y piezas de ítems).
 - Python (probado con 3.14).
 - `ffmpeg` en el PATH, para exportar vídeo y leer audio.
 
@@ -199,7 +199,7 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | «CharaStudio no está abierto o el plugin no cargó» | CharaStudio abierto, el `.cs` en `<Koikatsu>/scripts/` y `KOIKATSU_DIR` correcto |
 | «Falta ffmpeg en el PATH» | Instalar ffmpeg y reiniciar el agente |
 | Se corta al exportar vídeo | Subir el límite de tiempo por herramienta del agente, o probar a 960x540 |
-| Avisa de demasiadas herramientas | Son 62: desactiva otros servidores MCP |
+| Avisa de demasiadas herramientas | Son 76: desactiva otros servidores MCP |
 
 ## Herramientas
 
@@ -220,6 +220,12 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `rest_cheek` | Apoyar la mejilla en la propia mano, midiendo la piel para tocar sin atravesar |
 | `look_at` | Dirigir la mirada, repartida entre ojos, cabeza y torso |
 | `set_expression` | Expresión completa o por partes: cejas, ojos, boca, rubor, lágrimas |
+| `detail_face` | Expresiones detalladas con KKPE: mezcla varias a la vez y afina cejas, párpados, iris y labios, cada lado por separado |
+| `get_kkpe_rig`, `set_kkpe_rig` | Modo avanzado de KKPE: ver y cambiar cualquier hueso o blend shape de la cara, el pelo, la ropa, los accesorios o un ítem |
+| `animate_kkpe_rig` | Animar esos huesos y blend shapes: una tapa que se abre, una cola, una mueca concreta |
+| `set_wind` | Viento constante o con ráfagas en bucle sobre el pelo, los colgantes y la ropa suelta |
+| `list_physics`, `set_physics` | Cómo se mueven: ligeros, suaves, mojados, rígidos o congelados, y ajuste fino por mechón |
+| `fix_joints` | Corrección de caderas y tobillos de KKPE |
 | `set_hand` | Pose de los dedos: puño, señalar, agarrar... |
 | `attach`, `detach` | Sujetar un objeto a la mano, la espalda, otro ítem... |
 | `add_light`, `set_light` | Luces direccionales, puntuales y focos |
@@ -230,6 +236,7 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `check_scene` | Medir en la piel choques, manos, asiento y suelas; avisar de contactos perdidos, articulaciones forzadas, tronco volcado, ropa interior visible y pies sin apoyo; dice adónde mira cada uno |
 | `save_scene`, `find_scenes`, `apply_scene` | Escenas y poses de grupo reutilizables, con otro reparto si se quiere |
 | `save_studio_scene` | Guardar la escena como archivo propio de CharaStudio, con su cámara original en la cámara 1 (`set_camera` con `slot=1` vuelve a ella) |
+| `screenshot` | La captura de F11: tamaño completo en `UserData/cap`, con los ajustes de Screencap |
 | `export_image` | Exportar a WebP en `EXPORT_DIR`, con fondo o transparente |
 | `add_keys` | Animar huesos, manos, pies, cuerpo, ojos, boca o cámara con claves de Timeline |
 | `bake_contacts` | Hacer que manos y pies sigan a su apoyo durante el movimiento |
@@ -346,6 +353,32 @@ Sin este plugin la escena abre igual, pero sin esa corrección.
 
 El aviso de cara tapada no ve el pelo, y el de fondo vacío es una estimación: mira siempre la captura.
 
+### Viento, física y piezas (KKPE)
+
+`set_wind(0.4, "right")` despeina hacia la derecha de la imagen; con `animate=True` crea ráfagas en Timeline que cierran con el bucle de
+`add_idle` y cruzan la escena de un personaje a otro. `set_physics(feel="floaty")` cambia el carácter del movimiento; los valores están en `physics.py`.
+
+- Las faldas que coloca `drape_skirt` o el FK tienen la física apagada y no se mueven: salen como `still`.
+- La física no vuelve al milímetro: un mechón puede quedar unos centímetros distinto después de un `undo`.
+- La física del propio cuerpo no se toca ni se lista.
+- KKPE deja apagado su editor en los ítems hasta que se usa; el MCP lo enciende al cambiar uno.
+- `fix_joints` se nota sobre todo en posturas extremas; en una sentada normal apenas cambia nada.
+- Pendiente, por prioridad: colisionadores (que pelo y falda atraviesen menos el cuerpo) y pesos de IK (soltar y agarrar con suavidad).
+  Las transformaciones de ropa tampoco están. Mientras tanto, se usan desde la ventana de KKPE.
+
+### Expresiones detalladas (KKPE)
+
+`detail_face(id, nuance="bittersweet")` pone un matiz ya hecho; están en `faces.py` (`NUANCES`), junto a los controles.
+A mano: `eyebrows={"sad": .6, "angry": .3}` mezcla expresiones (lo que falte hasta 1 es neutral) y
+`adjust={"mouth_corner_left": .8, "brow_inner": .4}` mueve huesos de la cara; de ±0.3 a 0.6 queda natural.
+
+- Los cambios aparecen en la ventana de KKPE, se deshacen con `undo` y se guardan con la escena y con `save_scene`.
+- Unos ojos mezclados no parpadean, porque KKPE fija sus pesos. `live=True` los deja vivos, pero la mezcla se pierde al reabrir.
+  `add_idle` y `add_speech` sueltan la mezcla solos para poder parpadear y hablar.
+- `animate_face` anima los controles con `adjust` en cada clave (pistas `mcp:cara ...` de KKPE), pero no las mezclas.
+- `set_expression` con una expresión completa quita los matices. Los blend shapes fijados a mano se quitan con `set_kkpe_rig(reset=True)`.
+- `set_kkpe_rig` suma el blend shape a los que ya estén activos: para sustituir uno, pon el activo a 0.
+
 ## Animación
 
 Orden: escena lista → `add_keys` (con `loop=True` para un bucle) → `bake_contacts` → `check_motion` y `capture_motion`.
@@ -384,7 +417,7 @@ vídeo a otro. Guarda en la misma carpeta los vídeos que se encadenan.
 
 ## Pruebas
 
-`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos diez minutos; ejecuta una por nombre para ir más rápido). Trabajan en una escena
+`.venv\Scripts\python tests/run.py [nombre ...]` con CharaStudio abierto (unos diez minutos; ejecuta una por nombre para ir más rápido). Trabajan en una escena
 nueva; la que tengas abierta se guarda antes en `UserData/studio/scene/_mcp_copias`.
 `tests/baseline.py` monta las tres escenas de comparación; `tests/before/` guarda cómo se veían antes de mejorar.
 `tests/improved.py` las monta con las herramientas de naturalidad.

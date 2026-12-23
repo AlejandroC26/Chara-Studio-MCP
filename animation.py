@@ -81,14 +81,16 @@ def simplify(keys: list[tuple], tolerance: float) -> list[tuple]:
 
 
 def track(kind: str, keys: list[tuple], obj: int | None = None, path: str | None = None, alias: str = "",
-          curve=SMOOTH) -> str:
+          curve=SMOOTH, owner: str = "Timeline") -> str:
     """keys: [(tiempo, valor)]; el valor es un número, un vector [x,y,z] o, en pistas de giro, Euler o cuaternión.
     Cada clave puede traer su propia curva como tercer valor."""
-    head = f'<interpolable enabled="true" owner="Timeline" id="{kind}"'
+    head = f'<interpolable enabled="true" owner="{owner}" id="{kind}"'
     if obj is not None:
         head += f' objectId="{obj}"'
-    if path is not None:
-        head += f" guideObjectPath={quoteattr(path)}"
+    if kind == "lastBlendShape":  # path: (malla, número de forma)
+        head += f' parameter1={quoteattr(path[0])} parameter2="{path[1]}"'
+    elif path is not None:
+        head += f" {'guideObjectPath' if owner == 'Timeline' else 'parameter'}={quoteattr(path)}"
     out = [head + f' bgColorR="0.6" bgColorG="0.85" bgColorB="1" alias={quoteattr(ALIAS + alias)}>']
     last = None
     for time, value, *own in sorted(keys, key=lambda k: k[0]):

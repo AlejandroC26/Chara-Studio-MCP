@@ -474,6 +474,139 @@ def test_mejilla(a, b):
         assert J(s.undo(1))["remaining"] == steps + 1  # todo rest_cheek es un solo undo
 
 
+def test_matices(a, b):
+    before = dump(a)
+    s.detail_face(a, "holding_tears")
+    now = dump(a)
+    assert now["mix"]["eyebrows"]["frozen"] and abs(now["mix"]["eyebrows"]["weights"]["2"] - .8) < .01, now["mix"]
+    assert now["shapes"] and any(p.endswith("cf_J_MayuMid_s_L") for p in now["bone_edits"])
+    s.detail_face(a, "holding_tears")
+    same(dump(a)["bone_edits"], now["bone_edits"], 1e-4)  # repetir no acumula
+    s.set_expression(a, eyes_open=.4)  # solo la apertura: la mezcla sigue
+    same(dump(a)["mix"], now["mix"], .01)
+    s.undo(3)
+    after = dump(a)
+    for k in ("face", "mix", "shapes", "bone_edits"): same(after[k], before[k])
+    s.detail_face(a, eyes={"sleepy": .5}, live=True)
+    assert not dump(a)["shapes"] and not dump(a)["mix"]["eyes"]["frozen"]
+    s.undo(1)
+    assert not dump(a)["mix"]
+    s.set_kkpe_rig(a, [s.ShapeValue(mesh="cf_O_face", name="kuti_face.f00_egao_op", weight=30)], [s.BoneChange(bone="cf_J_Mouth_L", move=[0, 3, 0])])
+    assert dump(a)["shapes"]["cf_O_face"]["kuti_face.f00_egao_op"] == 30
+    fails(s.set_kkpe_rig, a, [s.ShapeValue(mesh="cf_O_face", name="nada", weight=30)])
+    fails(s.set_kkpe_rig, a, [], [s.BoneChange(bone="cf_j_spine01", turn=[0, 3, 0])])  # la postura se gira con set_fk
+    s.set_expression(a, "smile")
+    assert not dump(a)["shapes"].get("cf_O_face") and not dump(a)["bone_edits"]
+
+
+def test_matices_guardados(a, b):
+    s.detail_face(a, "smirk")
+    now = dump(a)
+    s.save_scene("matices", ids=[a], cards={a: A})
+    s.set_expression(a, "neutral")
+    s.apply_scene("matices", cast={"char1": a})
+    for k in ("mix", "shapes", "bone_edits"): same(dump(a)[k], now[k], .01)
+
+
+def test_matices_animados(a, b):
+    s.detail_face(a, "bittersweet")
+    fails(s.animate_face, a, [s.FaceKey(time=.5, expression="smile")])
+    s.add_idle([a], duration=4)
+    assert not dump(a)["mix"]["eyes"]["frozen"]  # suelta la mezcla para parpadear
+    s.undo(1)
+    assert dump(a)["mix"]["eyes"]["frozen"]
+    s.set_expression(a, "neutral")
+    s.animate_face(a, [s.FaceKey(time=.5, expression="smile", adjust={"mouth_corner_left": 1, "iris_size": .5})])
+    rest_, path = dump(a)["bone_edits"], next(t["path"] for t in s.timeline()["tracks"] if t["alias"] == "mcp:cara cf_J_Mouth_L")
+    s.call("tl_seek", time=1.0)
+    assert dump(a)["bone_edits"][path]["position"] != rest_.get(path, {}).get("position")
+    s.call("tl_seek", time=0)
+    same(dump(a)["bone_edits"], rest_, 1e-4)
+
+
+def tips(id): return {p: d["tip"] for p, d in s.call("physics", id=id).items() if d["active"] and d["kind"] == "hair"}  # la falda resbala sola sobre los muslos
+
+
+def test_viento(a, b):
+    time.sleep(2)  # la pose recién cargada aún mueve el pelo
+    rest_, clean = tips(a), dump(a)["physics"]
+    assert rest_, "la tarjeta de prueba no tiene pelo con física"
+    s.set_wind(.5, "right", [a]); time.sleep(1.5)
+    windy = tips(a)
+    assert max(math.dist(windy[p], rest_[p]) for p in rest_) > .02
+    s.set_physics([a], "stiff")  # cambiar el comportamiento no para el viento
+    assert all("force" in dump(a)["physics"][p] for p in rest_); time.sleep(1.5)
+    stiff = tips(a)
+    assert sum(math.dist(stiff[p], rest_[p]) for p in rest_) < sum(math.dist(windy[p], rest_[p]) for p in rest_)  # la media: un mechón puede engancharse en el hombro
+    s.set_wind(0, ids=[a])
+    assert dump(a)["physics"] and not any("force" in e for e in dump(a)["physics"].values())
+    s.set_physics([a], "normal"); assert dump(a)["physics"] == {}
+    s.undo(4); same(dump(a)["physics"], clean); time.sleep(1)
+    now = tips(a); left = {p[-30:]: round(math.dist(now[p], rest_[p]), 3) for p in rest_}; assert max(left.values()) < .05, left
+    fails(s.set_physics, [a]); fails(s.set_physics, [a], "soft", strands=["nada"])
+
+
+def test_viento_animado(a, b):
+    s.add_idle([a], duration=4)
+    n = len(J(s.list_tracks())["tracks"])
+    r = J(s.set_wind(.5, "right", [a], animate=True))
+    assert r["duration"] == 4 and r["tracks"] > 0
+    s.set_wind(.3, "left", [a], animate=True)  # sustituye, no acumula
+    assert len(J(s.list_tracks())["tracks"]) == n + r["tracks"]
+    path = next(t["path"] for t in s.timeline()["tracks"] if t["alias"].startswith("mcp:viento"))
+    seen = []
+    for t in (0, 1, 2, 4):
+        s.call("tl_seek", time=t); seen.append(dump(a)["physics"][path]["force"])
+    assert math.dist(seen[0], seen[3]) < 1e-5 < math.dist(seen[0], seen[1]) + math.dist(seen[1], seen[2]), seen
+    v = J(s.export_video("x/viento", width=320, height=180)); assert v["seconds"] == 4 and v["seam"] < 1.8, v
+    s.undo(2); assert len(J(s.list_tracks())["tracks"]) == n and dump(a)["physics"] == {}
+
+
+def test_kkpe_guardado(a, b):
+    s.set_physics([a], "floaty"); s.fix_joints([a])
+    now = dump(a); assert now["joints"]["crotch"] and now["physics"]
+    s.save_scene("kkpe", ids=[a], cards={a: A})
+    s.set_physics([a], "normal"); s.fix_joints([a], False, False)
+    s.apply_scene("kkpe", cast={"char1": a})
+    for k in ("physics", "joints"): same(dump(a)[k], now[k], 1e-4)
+
+
+def test_kkpe_item(a, b):
+    """Mover, animar, deshacer y guardar piezas de un ítem."""
+    found, id = None, None
+    for q in ("Fan", "Door", "Book", "Box", "Chest", "Umbrella", "Clock"):
+        for it in J(s.find_items(q))["results"][:3]:
+            id = s.call("add_item", group=it["group"], category=it["category"], no=it["no"])["id"]
+            try: found = next((x["name"] for x in J(s.get_kkpe_rig(id))["bones"]), None)
+            except s.ToolError: found = None
+            if found: break
+            s.undo(1)
+        if found: break
+    assert found, "ningún ítem con piezas"
+    s.set_kkpe_rig(id, bones=[s.BoneChange(bone=found, move=[0, 50, 0], scale=[1.5, 1.5, 1.5])])
+    edits = dump(id)["bone_edits"]; path = next(iter(edits)); assert abs(edits[path]["position"][1]) + abs(edits[path]["position"][0]) + abs(edits[path]["position"][2]) > 0
+    s.save_scene("pieza", ids=[id], cards={}); s.undo(1); assert not dump(id)["bone_edits"]
+    r = J(s.apply_scene("pieza"))
+    again = [o for o in s.call("dump")["objects"] if o["kind"] == "item" and o["id"] != id][-1]; same(again["bone_edits"], edits, .001)
+    s.animate_kkpe_rig(id, [s.RigKey(time=0, bones=[s.BoneChange(bone=found)]), s.RigKey(time=1, bones=[s.BoneChange(bone=found, turn=[0, 90, 0])])], duration=2)
+    s.call("tl_seek", time=1); assert dump(id)["bone_edits"], "la pista no gira la pieza"
+    s.call("tl_seek", time=0)
+    s.animate_kkpe_rig(a, [s.RigKey(time=0, shapes=[s.ShapeValue(mesh="cf_O_face", name=n, weight=0) for n in ("kuti_face.f00_egao_op", "kuti_face.f00_def_op")]),
+                           s.RigKey(time=1, shapes=[s.ShapeValue(mesh="cf_O_face", name=n, weight=60) for n in ("kuti_face.f00_egao_op", "kuti_face.f00_def_op")])], duration=2)
+    s.call("tl_seek", time=1); assert abs(dump(a)["shapes"]["cf_O_face"]["kuti_face.f00_egao_op"] - 60) < 1 and len(J(s.list_tracks())["tracks"]) >= 3
+    fails(s.set_kkpe_rig, a, [], [s.BoneChange(bone="cf_j_ana", scale=[2, 2, 2])])
+
+
+def test_captura_nativa(a, b):
+    name = f"mcp_prueba_{int(time.time())}"
+    img, text = s.screenshot(name)
+    f = Path(J(text)["file"])
+    try:
+        assert f.stem == name and f.is_file() and J(text)["size"][0] >= 640 and len(img.data) > 5000, text
+        fails(s.screenshot, name); fails(s.screenshot, "../fuera")
+    finally: f.unlink()
+
+
 def map_state():
     d = s.call("dump")
     return {"map_edits": d["map_edits"], "map_copies": sorted(d["map_copies"], key=lambda c: c["position"]),
@@ -538,7 +671,7 @@ def test_piezas_guardado(a, b):
 
 if __name__ == "__main__":
     bad = 0
-    for name, f in [(k, v) for k, v in list(globals().items()) if k.startswith("test_") and (len(sys.argv) < 2 or sys.argv[1] in k)]:
+    for name, f in [(k, v) for k, v in list(globals().items()) if k.startswith("test_") and (len(sys.argv) < 2 or any(n in k for n in sys.argv[1:]))]:
         t = time.time()
         ids = setup()
         try: f(*ids); print("ok   ", name, round(time.time() - t, 1), "s", flush=True)

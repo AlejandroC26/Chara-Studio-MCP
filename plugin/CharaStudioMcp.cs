@@ -148,6 +148,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         if (job.Cmd == "capture") { StartCoroutine(Capture(job)); return; }
         if (job.Cmd == "tl_sample") { StartCoroutine(Sample(job)); return; }
         if (job.Cmd == "record") { StartCoroutine(Record(job)); return; }
+        if (job.Cmd == "screenshot") { StartCoroutine(Screenshot(job)); return; }
         if (job.Cmd == "capture_views") { StartCoroutine(CaptureViews(job)); return; }
         StartCoroutine(RunJob(job));
     }
@@ -235,7 +236,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     static readonly string[] Mutating = { "add_character", "add_item", "transform", "remove", "load_pose", "set_ik",
         "set_fk", "posture", "plant", "reach", "look_at", "place_relative", "sit_on", "refresh_contacts",
-        "face", "hand", "attach", "detach", "drop", "effects", "set_clothes", "add_light", "set_light", "set_map", "apply_scene", "tl_load", "tl_clear", "animate_ready", "map_edit", "map_copy" };
+        "face", "mix_face", "thaw_face", "set_shapes", "set_bones", "set_physics", "set_joints", "hand", "attach", "detach", "drop", "effects", "set_clothes", "add_light", "set_light", "set_map", "apply_scene", "tl_load", "tl_clear", "animate_ready", "map_edit", "map_copy" };
 
     object Run(string cmd, Args a)
     {
@@ -293,6 +294,16 @@ public class CharaStudioMcpBridge : MonoBehaviour
             }
             case "exposed": return Exposed(a);
             case "face": return SetFace(a);
+            case "shapes": return Pe.Shapes(GetObj(a));
+            case "physics": return Pe.Physics(a);
+            case "set_physics": return Pe.SetPhysics(a);
+            case "set_joints": return Pe.SetJoints(a);
+            case "mix_face": return Pe.Mix(a);
+            case "thaw_face": return Pe.Thaw(GetChar(a));
+            case "set_shapes": return Pe.SetShapes(a);
+            case "face_bones": return Pe.Bones(a);
+            case "set_bones": return Pe.SetBones(a);
+            case "bone_locals": return Pe.Locals(a);
             case "hand": return SetHand(a);
             case "options": return Options(a);
             case "attach": return Attach(a);
@@ -623,7 +634,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 TreeNodeObject parent = o.treeNodeObject.parent;
                 bool shown = o.treeNodeObject.visible, copy = Copies.Is(o);
                 Action light = o is OCILight ? SaveLight((OCILight)o) : null;
-                Action pose = o is OCIChar ? SavePose((OCIChar)o) : null;
+                Action pose = o is OCIChar ? SavePose((OCIChar)o) : o is OCIItem ? Pe.Save(o) : null;
                 restore.Add(delegate
                 {
                     if (!Alive(o)) return;
@@ -722,7 +733,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
         static Action SavePose(OCIChar c)
         {
-            Action face = SaveFace(c), clothes = SaveClothes(c);
+            Action face = SaveFace(c), clothes = SaveClothes(c), detail = Pe.Save(c), mix = Pe.SaveLive(c);
             OICharInfo info = c.oiCharInfo;
             bool fk = info.enableFK, ik = info.enableIK;
             bool[] aFk = (bool[])info.activeFK.Clone(), aIk = (bool[])info.activeIK.Clone(), expr = (bool[])info.expression.Clone();
@@ -759,6 +770,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 c.animeSpeed = speed;
                 face();
                 clothes();
+                mix();
+                detail();
                 if (c.charFileStatus.eyesLookPtn != eyes) c.ChangeLookEyesPtn(eyes, false);
             };
         }
@@ -2080,6 +2093,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         int brow = a.ContainsKey("eyebrows") ? Pattern(a, "eyebrows", h.eyebrowCtrl) : -1;
         int eyes = a.ContainsKey("eyes") ? Pattern(a, "eyes", h.eyesCtrl) : -1;
         int mouth = a.ContainsKey("mouth") ? Pattern(a, "mouth", h.mouthCtrl) : -1;
+        List<string> again = Pe.Release(c, a);
         if (brow >= 0) h.ChangeEyebrowPtn(brow, false);
         if (eyes >= 0) h.ChangeEyesPtn(eyes, false);
         if (mouth >= 0) h.ChangeMouthPtn(mouth, false);
@@ -2098,7 +2112,9 @@ public class CharaStudioMcpBridge : MonoBehaviour
         r["blush"] = f.hohoAkaRate;
         r["tears"] = (int)f.tearsLv;
         r["blink"] = f.eyesBlink;
-        return r;
+        if (again.Count == 0) return r;
+        Work after = delegate { Pe.FreezeAll(c, again); return r; };
+        return after;
     }
 
     static object SetHand(Args a)
@@ -3262,6 +3278,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 d["shadow"] = light.lightInfo.shadow;
             }
             if (c != null) DumpChar(c, d);
+            if (c != null || item != null) Pe.Dump(o, d);
             l.Add(d);
         }
         List<object> links = new List<object>();
@@ -3344,6 +3361,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         face["tears"] = (int)f.tearsLv;
         face["blink"] = f.eyesBlink;
         d["face"] = face;
+        d["mix"] = Pe.Mixes(c);
         d["hands"] = new object[] { info.handPtn[0], info.handPtn[1] };
     }
 
@@ -3696,8 +3714,18 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
         static string PathOf(object o)
         {
-            GuideObject g = Get(o, "parameter") as GuideObject;
+            object par = Get(o, "parameter");
+            GuideObject g = par as GuideObject;
             ObjectCtrlInfo oci = (ObjectCtrlInfo)Get(o, "oci");
+            if (oci != null && par != null && ((string)Get(o, "id")).StartsWith("bone")) // hueso de KKPE: (editor, transform)
+            {
+                FieldInfo f = par.GetType().GetField("value", All);
+                Transform bone = f == null ? null : f.GetValue(par) as Transform;
+                return bone == null ? null : PathFrom(oci.guideObject.transformTarget, bone);
+            }
+            if (oci != null && par != null && (string)Get(o, "id") == "lastBlendShape")
+                return (string)par.GetType().BaseType.GetField("rendererPath", All).GetValue(par) + "|" + par.GetType().GetField("index", All).GetValue(par);
+            if (oci != null && par != null && ((string)Get(o, "id")).StartsWith("dynamicBone")) return par.GetType().GetField("dynamicBoneRootPath", All).GetValue(par) as string;
             if (g == null || oci == null) return null;
             return g == oci.guideObject ? "" : PathFrom(oci.guideObject.transformTarget, g.transformTarget);
         }
@@ -3705,9 +3733,11 @@ public class CharaStudioMcpBridge : MonoBehaviour
         static bool SameTarget(object o, XmlNode n)
         {
             ObjectCtrlInfo oci = (ObjectCtrlInfo)Get(o, "oci");
-            XmlAttribute id = n.Attributes["objectId"], path = n.Attributes["guideObjectPath"];
+            XmlAttribute id = n.Attributes["objectId"], path = n.Attributes["guideObjectPath"] ?? n.Attributes["parameter"];
+            XmlAttribute mesh = n.Attributes["parameter1"];
             if ((string)Get(o, "id") != n.Attributes["id"].Value) return false;
             if ((oci == null) != (id == null) || oci != null && oci.objectInfo.dicKey != int.Parse(id.Value)) return false;
+            if (mesh != null) return PathOf(o) == mesh.Value + "|" + n.Attributes["parameter2"].Value;
             return path == null || PathOf(o) == path.Value;
         }
 
@@ -3866,6 +3896,835 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 n++;
             }
             return n;
+        }
+    }
+
+    // ---------------------------------------------------------------- KKPE
+
+    // Blend shapes y huesos del modo avanzado de KKPE, por reflexion. KKPE los reaplica en cada cuadro y los guarda con la escena.
+    static class Pe
+    {
+        const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        static Type type;
+
+        static Component Controller(ObjectCtrlInfo c)
+        {
+            if (type == null)
+                foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+                    if (a.GetName().Name == "KKPE") type = a.GetType("HSPE.PoseController");
+            return type == null ? null : c.guideObject.transformTarget.GetComponent(type);
+        }
+
+        static Component Need(ObjectCtrlInfo c)
+        {
+            Component k = Controller(c);
+            if (k == null) throw new ArgumentException(type == null ? "falta el plugin KKPE" : "KKPE no actua sobre ese objeto o aun no lo ha preparado; repite en un momento");
+            return k;
+        }
+
+        // KKPE deja apagado su editor en los items hasta que se usa; encendido, se guarda asi con la escena.
+        static Component Wake(ObjectCtrlInfo c)
+        {
+            Component k = Need(c);
+            ((Behaviour)k).enabled = true;
+            return k;
+        }
+
+        static object Get(object o, string field)
+        {
+            for (Type t = o.GetType(); t != null; t = t.BaseType)
+            {
+                FieldInfo f = t.GetField(field, All | BindingFlags.DeclaredOnly);
+                if (f != null) return f.GetValue(o);
+            }
+            throw new ArgumentException("esta version de KKPE no tiene " + field);
+        }
+
+        static object Call(object o, string name, params object[] args)
+        {
+            foreach (MethodInfo m in o.GetType().GetMethods(All))
+            {
+                ParameterInfo[] p = m.GetParameters();
+                if (m.Name != name || p.Length != args.Length) continue;
+                bool fits = true;
+                for (int i = 0; i < p.Length; i++) if (args[i] != null && !p[i].ParameterType.IsInstanceOfType(args[i])) fits = false;
+                if (fits) return m.Invoke(o, args);
+            }
+            throw new ArgumentException("esta version de KKPE no tiene " + name);
+        }
+
+        // Mallas con blend shapes, por nombre. La ropa puede repetir nombres: gana la primera.
+        static Dictionary<string, object> Meshes(Component k)
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            foreach (object r in ((IDictionary)Get(Get(k, "_blendShapesEditor"), "_blendRenderers")).Values)
+            {
+                SkinnedMeshRenderer s = (SkinnedMeshRenderer)Get(r, "_renderer");
+                if (s != null && !d.ContainsKey(s.name)) d[s.name] = r;
+            }
+            return d;
+        }
+
+        static Obj Edited(object mesh)
+        {
+            Obj o = new Obj();
+            foreach (DictionaryEntry e in (IDictionary)Get(mesh, "_dirtyBlends")) o[(string)e.Key] = Get(e.Value, "weight");
+            return o;
+        }
+
+        public static object Shapes(ObjectCtrlInfo c)
+        {
+            Component k = Need(c);
+            Obj res = new Obj();
+            foreach (KeyValuePair<string, object> kv in Meshes(k))
+            {
+                SkinnedMeshRenderer s = (SkinnedMeshRenderer)Get(kv.Value, "_renderer");
+                Obj now = new Obj(), d = new Obj();
+                List<object> names = new List<object>();
+                for (int i = 0; i < s.sharedMesh.blendShapeCount; i++)
+                {
+                    string n = s.sharedMesh.GetBlendShapeName(i);
+                    names.Add(n);
+                    if (s.GetBlendShapeWeight(i) != 0f) now[n] = s.GetBlendShapeWeight(i);
+                }
+                d["names"] = names;
+                d["active"] = now;
+                d["edited"] = Edited(kv.Value);
+                d["path"] = PathFrom(c.guideObject.transformTarget, s.transform);
+                res[kv.Key] = d;
+            }
+            return res;
+        }
+
+        static void SetShape(Component k, object mesh, string name, float weight, bool link)
+        {
+            List<string> names = (List<string>)Get(mesh, "_blendNames");
+            int at = names.IndexOf(name);
+            if (at < 0) throw new ArgumentException("no existe el blend shape " + name + " en " + ((SkinnedMeshRenderer)Get(mesh, "_renderer")).name);
+            Call(mesh, "SetBlendShapeWeight", name, weight);
+            // Pestanas, dientes y lengua acompanan a la cara, como en la ventana de KKPE.
+            if (link && (bool)Get(Get(k, "_blendShapesEditor"), "_linkEyesComponents")) Call(mesh, "ApplyLink", weight, at, false);
+        }
+
+        // values: malla|nombre|peso;...  reset quita antes todos los cambios de la malla indicada, o de todas con "*".
+        public static object SetShapes(Args a)
+        {
+            ObjectCtrlInfo c = GetObj(a);
+            Component k = Wake(c);
+            Dictionary<string, object> meshes = Meshes(k);
+            List<string[]> values = new List<string[]>();
+            if (a.ContainsKey("values"))
+                foreach (string s in a["values"].Split(';'))
+                {
+                    string[] v = s.Split('|');
+                    if (v.Length != 3) throw new ArgumentException("valor de blend shape mal escrito: " + s);
+                    if (!meshes.ContainsKey(v[0]) || !((List<string>)Get(meshes[v[0]], "_blendNames")).Contains(v[1]))
+                    {
+                        if (Flag(a, "skip")) continue; // otra cabeza, al repartir una escena de nuevo
+                        throw new ArgumentException("no existe el blend shape " + v[1] + " en " + v[0]);
+                    }
+                    values.Add(v);
+                }
+            if (a.ContainsKey("reset"))
+                foreach (KeyValuePair<string, object> kv in meshes)
+                    if (a["reset"] == "*" || a["reset"] == kv.Key)
+                        foreach (KeyValuePair<string, object> e in Edited(kv.Value)) Call(kv.Value, "NonDirty", e.Key);
+            foreach (string[] v in values) SetShape(k, meshes[v[0]], v[1], Num(v[2]), !Flag(a, "exact"));
+            Work after = delegate
+            {
+                Obj r = new Obj();
+                foreach (KeyValuePair<string, object> kv in Meshes(k))
+                {
+                    Obj e = Edited(kv.Value);
+                    if (e.Count > 0) r[kv.Key] = e;
+                }
+                return r;
+            };
+            return after;
+        }
+
+        // ------------------------------------------------ mezcla de patrones de la cara
+
+        static readonly string[] Parts = { "eyebrows", "eyes", "mouth" };
+
+        static FBSBase Ctrl(OCIChar c, string part)
+        {
+            ChaControl h = c.charInfo;
+            if (part == "eyebrows") return h.eyebrowCtrl;
+            if (part == "eyes") return h.eyesCtrl;
+            return h.mouthCtrl;
+        }
+
+        static readonly FieldInfo nowFace = typeof(FBSBase).GetField("dictNowFace", All);
+
+        static Dictionary<int, float> Live(FBSBase f) { return new Dictionary<int, float>((Dictionary<int, float>)nowFace.GetValue(f)); }
+
+        // Mallas de KKPE que mueve esa parte de la cara, con los patrones de cada una.
+        static List<KeyValuePair<FBSTargetInfo, object>> Targets(OCIChar c, string part)
+        {
+            List<KeyValuePair<FBSTargetInfo, object>> l = new List<KeyValuePair<FBSTargetInfo, object>>();
+            Component k = Controller(c);
+            if (k == null) return l;
+            Dictionary<string, object> meshes = Meshes(k);
+            foreach (FBSTargetInfo t in Ctrl(c, part).FBSTarget)
+            {
+                SkinnedMeshRenderer r = t.GetSkinnedMeshRenderer();
+                foreach (KeyValuePair<string, object> kv in meshes)
+                    if (r != null && (SkinnedMeshRenderer)Get(kv.Value, "_renderer") == r) l.Add(new KeyValuePair<FBSTargetInfo, object>(t, kv.Value));
+            }
+            return l;
+        }
+
+        static Mesh MeshOf(object m) { return ((SkinnedMeshRenderer)Get(m, "_renderer")).sharedMesh; }
+
+        // Pesos de cada patron si lo fijado con KKPE es una mezcla nuestra; null si no hay nada fijo o son cambios sueltos.
+        static Dictionary<int, float> Frozen(OCIChar c, string part)
+        {
+            foreach (KeyValuePair<FBSTargetInfo, object> t in Targets(c, part))
+            {
+                Obj e = Edited(t.Value);
+                Mesh mesh = MeshOf(t.Value);
+                Dictionary<string, int> opens = new Dictionary<string, int>(), closes = new Dictionary<string, int>();
+                for (int i = 0; i < t.Key.PtnSet.Length; i++)
+                {
+                    string o = mesh.GetBlendShapeName(t.Key.PtnSet[i].Open), z = mesh.GetBlendShapeName(t.Key.PtnSet[i].Close);
+                    if (o != z && !closes.ContainsKey(z)) closes[z] = i;
+                    if (!opens.ContainsKey(o)) opens[o] = i;
+                }
+                Dictionary<int, float> mix = new Dictionary<int, float>();
+                float total = 0f;
+                foreach (KeyValuePair<string, object> kv in e)
+                {
+                    float w = (float)kv.Value / 100f;
+                    if (!opens.ContainsKey(kv.Key) && !closes.ContainsKey(kv.Key)) continue;
+                    total += w;
+                    if (w > 0f && !closes.ContainsKey(kv.Key)) mix[opens[kv.Key]] = w;
+                }
+                if (Mathf.Abs(total - 1f) > 0.01f) continue;
+                // La forma cerrada la comparten varios patrones: se reparte entre los que esten algo abiertos, o es del primero.
+                foreach (KeyValuePair<string, int> z in closes)
+                {
+                    if (!e.ContainsKey(z.Key) || (float)e[z.Key] <= 0f) continue;
+                    List<int> mine = new List<int>();
+                    float open = 0f;
+                    foreach (KeyValuePair<int, float> kv in mix)
+                    {
+                        FBSTargetInfo.CloseOpen p = t.Key.PtnSet[kv.Key];
+                        if (p.Open != p.Close && mesh.GetBlendShapeName(p.Close) == z.Key) { mine.Add(kv.Key); open += kv.Value; }
+                    }
+                    if (mine.Count == 0) mix[z.Value] = (float)e[z.Key] / 100f;
+                    else foreach (int i in mine) mix[i] += (float)e[z.Key] / 100f * mix[i] / open;
+                }
+                return mix;
+            }
+            return null;
+        }
+
+        static bool ClearPart(OCIChar c, string part)
+        {
+            bool any = false;
+            foreach (KeyValuePair<FBSTargetInfo, object> t in Targets(c, part))
+            {
+                Obj e = Edited(t.Value);
+                Mesh mesh = MeshOf(t.Value);
+                foreach (FBSTargetInfo.CloseOpen p in t.Key.PtnSet)
+                    foreach (int i in new int[] { p.Close, p.Open })
+                        if (e.Remove(mesh.GetBlendShapeName(i))) { Call(t.Value, "NonDirty", mesh.GetBlendShapeName(i)); any = true; }
+            }
+            return any;
+        }
+
+        // Copia a KKPE los pesos que el juego esta aplicando ahora, para que la mezcla se guarde con la escena.
+        static void Freeze(OCIChar c, string part)
+        {
+            Dictionary<int, float> mix = Live(Ctrl(c, part));
+            foreach (KeyValuePair<FBSTargetInfo, object> t in Targets(c, part))
+            {
+                Mesh mesh = MeshOf(t.Value);
+                SkinnedMeshRenderer r = (SkinnedMeshRenderer)Get(t.Value, "_renderer");
+                Dictionary<string, float> now = new Dictionary<string, float>();
+                foreach (KeyValuePair<int, float> kv in mix)
+                    if (kv.Key < t.Key.PtnSet.Length)
+                        foreach (int i in new int[] { t.Key.PtnSet[kv.Key].Close, t.Key.PtnSet[kv.Key].Open }) now[mesh.GetBlendShapeName(i)] = r.GetBlendShapeWeight(i);
+                foreach (KeyValuePair<string, float> kv in now) Call(t.Value, "SetBlendShapeWeight", kv.Key, kv.Value);
+            }
+        }
+
+        static void SetLive(OCIChar c, string part, Dictionary<int, float> mix)
+        {
+            int top = -1;
+            foreach (KeyValuePair<int, float> kv in mix) if (top < 0 || kv.Value > mix[top]) top = kv.Key;
+            if (part == "eyebrows") c.charInfo.ChangeEyebrowPtn(top, false);
+            else if (part == "eyes") c.charInfo.ChangeEyesPtn(top, false);
+            else c.charInfo.ChangeMouthPtn(top, false);
+            if (mix.Count > 1) Ctrl(c, part).ChangeFace(mix, false);
+        }
+
+        // eyebrows, eyes, mouth: patron,peso;patron,peso... con pesos que suman 1. live: sin fijar, para que parpadee y hable.
+        public static object Mix(Args a)
+        {
+            OCIChar c = GetChar(a);
+            bool live = Flag(a, "live");
+            if (!live) Need(c);
+            List<string> parts = new List<string>();
+            foreach (string part in Parts)
+            {
+                if (!a.ContainsKey(part)) continue;
+                Dictionary<int, float> mix = new Dictionary<int, float>();
+                foreach (string s in a[part].Split(';'))
+                {
+                    string[] v = s.Split(',');
+                    int n = int.Parse(v[0]);
+                    if (n < 0 || n >= Ctrl(c, part).GetMaxPtn()) throw new ArgumentException("esta cabeza no tiene el patron " + n + " de " + part);
+                    mix[n] = Num(v[1]);
+                }
+                ClearPart(c, part);
+                SetLive(c, part, mix);
+                if (mix.Count > 1) parts.Add(part);
+            }
+            Work after = delegate
+            {
+                if (!live) foreach (string part in parts) Freeze(c, part);
+                return Mixes(c);
+            };
+            return after;
+        }
+
+        // Suelta lo fijado con una mezcla para poder animarla. Devuelve las partes que siguen fijas por cambios hechos a mano.
+        public static object Thaw(OCIChar c)
+        {
+            List<object> stuck = new List<object>();
+            foreach (string part in Parts)
+            {
+                Dictionary<int, float> mix = Frozen(c, part);
+                if (mix != null) { ClearPart(c, part); SetLive(c, part, mix); }
+                else foreach (KeyValuePair<FBSTargetInfo, object> t in Targets(c, part))
+                {
+                    Obj e = Edited(t.Value);
+                    Mesh mesh = MeshOf(t.Value);
+                    bool hit = false;
+                    foreach (FBSTargetInfo.CloseOpen p in t.Key.PtnSet) hit |= e.ContainsKey(mesh.GetBlendShapeName(p.Close)) || e.ContainsKey(mesh.GetBlendShapeName(p.Open));
+                    if (hit) { stuck.Add(part); break; }
+                }
+            }
+            Work after = delegate { return stuck; };
+            return after;
+        }
+
+        public static Obj Mixes(OCIChar c)
+        {
+            Obj r = new Obj();
+            foreach (string part in Parts)
+            {
+                Dictionary<int, float> mix = Frozen(c, part);
+                bool frozen = mix != null;
+                if (!frozen) mix = Live(Ctrl(c, part));
+                if (mix.Count < 2) continue;
+                Obj d = new Obj(), w = new Obj();
+                foreach (KeyValuePair<int, float> kv in mix) w[kv.Key.ToString()] = kv.Value;
+                d["weights"] = w;
+                d["frozen"] = frozen;
+                r[part] = d;
+            }
+            return r;
+        }
+
+        // Cambiar el patron quita su mezcla; cambiar solo la apertura la conserva. Devuelve lo que hay que volver a fijar.
+        public static List<string> Release(OCIChar c, Args a)
+        {
+            List<string> again = new List<string>();
+            foreach (string part in Parts)
+            {
+                if (a.ContainsKey(part)) { ClearPart(c, part); continue; }
+                if (!(part == "eyes" && a.ContainsKey("eyes_open") || part == "mouth" && a.ContainsKey("mouth_open"))) continue;
+                Dictionary<int, float> mix = Frozen(c, part);
+                if (mix == null) continue;
+                ClearPart(c, part);
+                SetLive(c, part, mix);
+                again.Add(part);
+            }
+            return again;
+        }
+
+        public static void FreezeAll(OCIChar c, List<string> parts) { foreach (string p in parts) Freeze(c, p); }
+
+        // El juego no guarda la mezcla en el estado del personaje, asi que deshacer la repone aparte.
+        public static Action SaveLive(OCIChar c)
+        {
+            List<Dictionary<int, float>> was = new List<Dictionary<int, float>>();
+            foreach (string part in Parts) was.Add(Live(Ctrl(c, part)));
+            return delegate
+            {
+                for (int i = 0; i < Parts.Length; i++)
+                {
+                    Dictionary<int, float> now = Live(Ctrl(c, Parts[i]));
+                    bool same = now.Count == was[i].Count;
+                    foreach (KeyValuePair<int, float> kv in was[i]) same &= now.ContainsKey(kv.Key) && now[kv.Key] == kv.Value;
+                    if (!same) Ctrl(c, Parts[i]).ChangeFace(new Dictionary<int, float>(was[i]), false);
+                }
+            };
+        }
+
+        // ------------------------------------------------ huesos
+
+        static IDictionary Dirty(Component k) { return (IDictionary)Get(Get(k, "_bonesEditor"), "_dirtyBones"); }
+
+        // null si KKPE no guarda ese dato. (El compilador de ScriptLoader falla con una version generica.)
+        static object Value(object data, string field)
+        {
+            object e = Get(data, field);
+            if (!(bool)e.GetType().GetProperty("hasValue", All).GetValue(e, null)) return null;
+            return e.GetType().GetProperty("value", All).GetValue(e, null);
+        }
+
+        // Como estaba el hueso antes de tocarlo con KKPE.
+        static void Original(Component k, Transform t, out Vector3 pos, out Quaternion rot, out Vector3 scale)
+        {
+            pos = t.localPosition; rot = t.localRotation; scale = t.localScale;
+            IDictionary dirty = Dirty(k);
+            if (!dirty.Contains(t.gameObject)) return;
+            object d = dirty[t.gameObject];
+            object p = Value(d, "originalPosition"), r = Value(d, "originalRotation"), s = Value(d, "originalScale");
+            if (p != null) pos = (Vector3)p;
+            if (r != null) rot = (Quaternion)r;
+            if (s != null) scale = (Vector3)s;
+        }
+
+        static Transform Find(ObjectCtrlInfo c, string name)
+        {
+            Transform root = c.guideObject.transformTarget, t = name.IndexOf('/') >= 0 ? root.Find(name) : null;
+            if (t != null || name.IndexOf('/') >= 0) return t;
+            foreach (Transform x in root.GetComponentsInChildren<Transform>(true)) if (x.name == name) return x;
+            return null;
+        }
+
+        // En un item no hay cabeza: todo se mide desde su raiz.
+        static Transform Head(ObjectCtrlInfo c) { return c is OCIChar ? Bone((OCIChar)c, "cf_j_head") : c.guideObject.transformTarget; }
+
+        // Ejes en que se expresan los cambios: los de la cabeza en la cara, los del padre en el resto.
+        static Quaternion Axes(ObjectCtrlInfo c, Transform t) { return t.IsChildOf(Head(c)) ? Head(c).rotation : t.parent.rotation; }
+
+        public static object Bones(Args a)
+        {
+            ObjectCtrlInfo c = GetObj(a);
+            Component k = Need(c);
+            string query = a.ContainsKey("query") ? a["query"].ToLowerInvariant() : "";
+            Transform root = !a.ContainsKey("under") ? Head(c) : a["under"] == "*" ? c.guideObject.transformTarget : Find(c, a["under"]);
+            if (root == null) throw new ArgumentException("no existe el hueso " + a["under"]);
+            List<object> l = new List<object>();
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.ToLowerInvariant().IndexOf(query) < 0) continue;
+                Obj d = new Obj();
+                d["name"] = t.name;
+                d["parent"] = t.parent.name;
+                d["path"] = t == c.guideObject.transformTarget ? "" : PathFrom(c.guideObject.transformTarget, t);
+                Vector3 at = Quaternion.Inverse(Head(c).rotation) * (t.position - Head(c).position);
+                d["at"] = at * 1000f;
+                l.Add(d);
+            }
+            Obj r = new Obj();
+            r["bones"] = l;
+            r["edited"] = Edits(c);
+            return r;
+        }
+
+        // Cambios respecto al original, en los ejes locales del hueso: valen para otra cara.
+        public static Obj Edits(ObjectCtrlInfo c)
+        {
+            Obj res = new Obj();
+            Component k = Controller(c);
+            if (k == null) return res;
+            foreach (DictionaryEntry e in Dirty(k))
+            {
+                GameObject go = e.Key as GameObject;
+                if (go == null) continue;
+                Vector3 pos, scale; Quaternion rot;
+                Original(k, go.transform, out pos, out rot, out scale);
+                Obj d = new Obj();
+                object p = Value(e.Value, "position"), q = Value(e.Value, "rotation"), v = Value(e.Value, "scale");
+                if (p != null) d["position"] = (Vector3)p - pos;
+                if (q != null) d["rotation"] = (Quaternion.Inverse(rot) * (Quaternion)q).eulerAngles;
+                if (v != null) d["scale"] = new Vector3(Ratio(((Vector3)v).x, scale.x), Ratio(((Vector3)v).y, scale.y), Ratio(((Vector3)v).z, scale.z));
+                if (d.Count > 0) res[PathFrom(c.guideObject.transformTarget, go.transform)] = d;
+            }
+            return res;
+        }
+
+        static float Ratio(float a, float b) { return b == 0f ? 1f : a / b; }
+
+        public static Obj ShapeEdits(ObjectCtrlInfo c)
+        {
+            Obj res = new Obj();
+            Component k = Controller(c);
+            if (k == null) return res;
+            foreach (KeyValuePair<string, object> kv in Meshes(k))
+            {
+                Obj e = Edited(kv.Value);
+                if (e.Count > 0) res[kv.Key] = e;
+            }
+            return res;
+        }
+
+        static void ResetBone(Component k, Transform t)
+        {
+            object ed = Get(k, "_bonesEditor");
+            Call(ed, "ResetBonePos", t, null, false, 0);
+            Call(ed, "ResetBoneRot", t, null, false, 0);
+            Call(ed, "ResetBoneScale", t, null, false, 0);
+        }
+
+        // targets: hueso:mover:girar:escalar;... con "" en lo que no cambia. Sin raw, mm y grados en los ejes de Axes.
+        // Siempre respecto al original, asi que repetir no acumula.
+        public static object SetBones(Args a)
+        {
+            ObjectCtrlInfo c = GetObj(a);
+            Component k = Wake(c);
+            object ed = Get(k, "_bonesEditor");
+            bool raw = Flag(a, "raw");
+            List<KeyValuePair<Transform, string[]>> todo = new List<KeyValuePair<Transform, string[]>>();
+            HashSet<Transform> posed = new HashSet<Transform>();
+            if (c is OCIChar) foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones((OCIChar)c)) posed.Add(kv.Value.guideObject.transformTarget);
+            if (a.ContainsKey("targets"))
+                foreach (string s in a["targets"].Split(';'))
+                {
+                    string[] p = s.Split(':');
+                    if (p.Length != 4) throw new ArgumentException("cambio de hueso mal escrito: " + s);
+                    Transform t = Find(c, p[0]);
+                    if (t == null && raw) continue; // otro cuerpo u otra ropa
+                    if (t == null) throw new ArgumentException("no existe el hueso " + p[0]);
+                    if (!raw && p[2] != "" && posed.Contains(t)) throw new ArgumentException(p[0] + " es un hueso de la postura: giralo con set_fk");
+                    todo.Add(new KeyValuePair<Transform, string[]>(t, p));
+                }
+            if (a.ContainsKey("reset"))
+            {
+                List<Transform> back = new List<Transform>();
+                if (a["reset"] == "*") { foreach (object g in Dirty(k).Keys) if (g as GameObject != null) back.Add(((GameObject)g).transform); }
+                else if (a["reset"] == "face") { foreach (object g in Dirty(k).Keys) if (g as GameObject != null && ((GameObject)g).transform.IsChildOf(Head(c))) back.Add(((GameObject)g).transform); }
+                else foreach (string n in a["reset"].Split(','))
+                {
+                    Transform t = Find(c, n);
+                    if (t == null) throw new ArgumentException("no existe el hueso " + n);
+                    back.Add(t);
+                }
+                foreach (Transform t in back) ResetBone(k, t);
+            }
+            // Primero se calcula todo: mover un hueso cambiaria los ejes de sus hijos.
+            List<Action> set = new List<Action>();
+            foreach (KeyValuePair<Transform, string[]> kv in todo)
+            {
+                Transform t = kv.Key;
+                Vector3 pos, scale; Quaternion rot;
+                Original(k, t, out pos, out rot, out scale);
+                Quaternion axes = Axes(c, t), parent = t.parent.rotation;
+                if (kv.Value[1] != "")
+                {
+                    Vector3 v = Vec(kv.Value[1]);
+                    Vector3 to = pos + (raw ? v : t.parent.InverseTransformVector(axes * v * 0.001f * c.guideObject.transformTarget.lossyScale.y));
+                    set.Add(delegate { Call(ed, "SetBonePosition", t, to); });
+                }
+                if (kv.Value[2] != "")
+                {
+                    Quaternion q = Quaternion.Euler(Vec(kv.Value[2]));
+                    Quaternion to = raw ? rot * q : Quaternion.Inverse(parent) * axes * q * Quaternion.Inverse(axes) * parent * rot;
+                    set.Add(delegate { Call(ed, "SetBoneRotation", t, to); });
+                }
+                if (kv.Value[3] != "")
+                {
+                    Vector3 to = Vector3.Scale(scale, Vec(kv.Value[3]));
+                    set.Add(delegate { Call(ed, "SetBoneScale", t, to); });
+                }
+            }
+            foreach (Action s in set) s();
+            Work after = delegate { return Edits(c); };
+            return after;
+        }
+
+        // Valores locales absolutos, los que usan las pistas de Timeline.
+        public static object Locals(Args a)
+        {
+            ObjectCtrlInfo c = GetObj(a);
+            Obj r = new Obj();
+            foreach (string n in Str(a, "bones").Split(','))
+            {
+                Transform t = Find(c, n);
+                if (t == null) throw new ArgumentException("no existe el hueso " + n);
+                Obj d = new Obj();
+                d["path"] = PathFrom(c.guideObject.transformTarget, t);
+                d["position"] = t.localPosition;
+                d["rotation"] = Quat(t.localRotation);
+                d["scale"] = t.localScale;
+                r[n] = d;
+            }
+            return r;
+        }
+
+        public static Action Save(ObjectCtrlInfo c)
+        {
+            if (Controller(c) == null) return delegate { };
+            Obj shapes = ShapeEdits(c), physics = PhysicsEdits(c), joints = Joints(c);
+            string physicsBefore = Json(physics), jointsBefore = Json(joints);
+            bool awake = ((Behaviour)Controller(c)).enabled;
+            Action settle = awake ? SaveParticles(c) : delegate { };
+            string before = Json(shapes), bonesBefore = Json(Edits(c));
+            List<KeyValuePair<GameObject, object[]>> bones = new List<KeyValuePair<GameObject, object[]>>();
+            foreach (DictionaryEntry e in Dirty(Controller(c)))
+            {
+                object[] v = new object[] { Value(e.Value, "position"), Value(e.Value, "rotation"), Value(e.Value, "scale") };
+                bones.Add(new KeyValuePair<GameObject, object[]>((GameObject)e.Key, v));
+            }
+            Action undo = delegate
+            {
+                Component k = Controller(c);
+                if (k == null) return;
+                if (Json(Joints(c)) != jointsBefore) foreach (KeyValuePair<string, object> kv in joints) Joint(k, kv.Key).SetValue(k, kv.Value, null);
+                if (Json(PhysicsEdits(c)) != physicsBefore)
+                {
+                    ResetPhysics(k, null);
+                    foreach (KeyValuePair<string, object> kv in physics)
+                        foreach (KeyValuePair<string, object> v in (Obj)kv.Value) SetPhysic(k, Dyns(k)[kv.Key], v.Key, v.Value);
+                    settle();
+                }
+                if (Json(ShapeEdits(c)) != before)
+                    foreach (KeyValuePair<string, object> kv in Meshes(k))
+                    {
+                        Obj was = shapes.ContainsKey(kv.Key) ? (Obj)shapes[kv.Key] : new Obj();
+                        foreach (KeyValuePair<string, object> e in Edited(kv.Value)) if (!was.ContainsKey(e.Key)) Call(kv.Value, "NonDirty", e.Key);
+                        foreach (KeyValuePair<string, object> e in was) Call(kv.Value, "SetBlendShapeWeight", e.Key, (float)e.Value);
+                    }
+                if (Json(Edits(c)) == bonesBefore) return;
+                object ed = Get(k, "_bonesEditor");
+                List<Transform> now = new List<Transform>();
+                foreach (object g in Dirty(k).Keys) if (g as GameObject != null) now.Add(((GameObject)g).transform);
+                foreach (Transform t in now) ResetBone(k, t);
+                foreach (KeyValuePair<GameObject, object[]> kv in bones)
+                {
+                    if (kv.Key == null) continue;
+                    if (kv.Value[0] != null) Call(ed, "SetBonePosition", kv.Key.transform, kv.Value[0]);
+                    if (kv.Value[1] != null) Call(ed, "SetBoneRotation", kv.Key.transform, kv.Value[1]);
+                    if (kv.Value[2] != null) Call(ed, "SetBoneScale", kv.Key.transform, kv.Value[2]);
+                }
+            };
+            return delegate
+            {
+                undo();
+                Component k = Controller(c);
+                if (k != null && ((Behaviour)k).enabled != awake) ((Behaviour)k).enabled = awake;
+            };
+        }
+    
+        // ------------------------------------------------ fisica de pelo, ropa y accesorios
+
+        // Nombre propio, nombre en KKPE, campo de DynamicBone.
+        static readonly string[][] Props = {
+            new string[] { "force", "Force", "m_Force" }, new string[] { "gravity", "Gravity", "m_Gravity" },
+            new string[] { "damping", "Damping", "m_Damping" }, new string[] { "elasticity", "Elasticity", "m_Elasticity" },
+            new string[] { "stiffness", "Stiffness", "m_Stiffness" }, new string[] { "inertia", "Inertia", "m_Inert" },
+            new string[] { "radius", "Radius", "m_Radius" }, new string[] { "weight", "Weight", null }, new string[] { "enabled", "Enabled", null } };
+
+        static object Read(DynamicBone d, string name)
+        {
+            if (name == "weight") return d.GetWeight();
+            if (name == "enabled") return d.enabled;
+            foreach (string[] p in Props) if (p[0] == name) return typeof(DynamicBone).GetField(p[2], All).GetValue(d);
+            throw new ArgumentException("la fisica no tiene " + name);
+        }
+
+        // Que mueve esa fisica. La del propio cuerpo no se toca.
+        static string KindOf(Component k, DynamicBone d)
+        {
+            if (d.GetComponentInParent<ChaCustomHairComponent>() != null) return "hair";
+            string path = PathFrom(k.transform, d.transform);
+            if (path.IndexOf("ct_hair") >= 0) return "hair";
+            if (path.IndexOf("ct_clothes") >= 0 || path.IndexOf("ct_top") >= 0) return "clothes";
+            if (path.IndexOf("ca_slot") >= 0) return "accessory";
+            return k.GetComponentInChildren<ChaControl>() == null ? "item" : null;
+        }
+
+        static Dictionary<string, DynamicBone> Dyns(Component k)
+        {
+            Dictionary<string, DynamicBone> l = new Dictionary<string, DynamicBone>();
+            if (!((Behaviour)k).enabled) Call(Get(k, "_dynamicBonesEditor"), "RefreshDynamicBoneList");
+            foreach (object x in (IEnumerable)Get(Get(k, "_dynamicBonesEditor"), "_dynamicBones"))
+            {
+                DynamicBone d = x as DynamicBone;
+                if (d != null && d.m_Root != null && KindOf(k, d) != null) l[PathFrom(k.transform, d.m_Root)] = d;
+            }
+            return l;
+        }
+
+        static void SetPhysic(Component k, DynamicBone d, string name, object v)
+        {
+            object ed = Get(k, "_dynamicBonesEditor");
+            foreach (string[] p in Props)
+                if (p[0] == name)
+                {
+                    if (p[2] == null || v is Vector3) Call(ed, "SetDynamicBone" + p[1], d, v);
+                    else
+                    {
+                        Action stay = Grab(d, false);
+                        Call(ed, "SetDynamicBone" + p[1], d, v, true);
+                        stay();
+                    }
+                    return;
+                }
+            throw new ArgumentException("la fisica no tiene " + name);
+        }
+
+        static void ResetPhysics(Component k, HashSet<string> only)
+        {
+            object ed = Get(k, "_dynamicBonesEditor");
+            foreach (KeyValuePair<string, DynamicBone> kv in Dyns(k))
+                if ((only == null || only.Contains(kv.Key)) && (bool)Call(ed, "IsDynamicBoneDirty", kv.Value))
+                {
+                    Action stay = Grab(kv.Value, false);
+                    Call(ed, "SetDynamicBoneNotDirty", kv.Value);
+                    Call(ed, "UpdateDynamicBone", kv.Value);
+                    stay();
+                }
+        }
+
+        static readonly string[] Tuning = { "m_Damping", "m_Elasticity", "m_Stiffness", "m_Inert", "m_Radius" };
+
+        // KKPE rehace la cadena al cambiar un valor, y un mechon o una tira de falda puede caer al otro lado de un hombro o una pierna.
+        // Devuelve como dejarla donde estaba; tuning: tambien con los parametros de entonces.
+        static Action Grab(DynamicBone d, bool tuning)
+        {
+            FieldInfo list = typeof(DynamicBone).GetField("m_Particles", All);
+            List<object[]> was = new List<object[]>();
+            FieldInfo[] fields = null;
+            foreach (object p in (IList)list.GetValue(d))
+            {
+                if (fields == null) fields = p.GetType().GetFields(All);
+                object[] v = new object[fields.Length];
+                for (int i = 0; i < v.Length; i++) v[i] = fields[i].GetValue(p);
+                was.Add(v);
+            }
+            List<FieldInfo> own = new List<FieldInfo>();
+            foreach (string n in new string[] { "m_LocalGravity", "m_ObjectMove", "m_ObjectPrevPosition", "m_BoneTotalLength", "m_ObjectScale" }) own.Add(typeof(DynamicBone).GetField(n, All));
+            object[] whole = new object[own.Count];
+            for (int i = 0; i < whole.Length; i++) whole[i] = own[i].GetValue(d);
+            return delegate
+            {
+                if (d == null) return;
+                IList now = (IList)list.GetValue(d);
+                if (now.Count != was.Count) return;
+                for (int k = 0; k < now.Count; k++)
+                    for (int i = 0; i < fields.Length; i++)
+                        if (tuning || Array.IndexOf(Tuning, fields[i].Name) < 0) fields[i].SetValue(now[k], was[k][i]);
+                for (int i = 0; i < whole.Length; i++) own[i].SetValue(d, whole[i]);
+            };
+        }
+
+        static Action SaveParticles(ObjectCtrlInfo c)
+        {
+            List<Action> back = new List<Action>();
+            foreach (KeyValuePair<string, DynamicBone> kv in Dyns(Controller(c))) back.Add(Grab(kv.Value, true));
+            return delegate { foreach (Action a in back) a(); };
+        }
+
+        public static Obj PhysicsEdits(ObjectCtrlInfo c)
+        {
+            Obj res = new Obj();
+            Component k = Controller(c);
+            if (k == null) return res;
+            IDictionary dirty = (IDictionary)Get(Get(k, "_dynamicBonesEditor"), "_dirtyDynamicBones");
+            if (dirty.Count == 0) return res;
+            foreach (KeyValuePair<string, DynamicBone> kv in Dyns(k))
+            {
+                if (!dirty.Contains(kv.Value)) continue;
+                Obj d = new Obj();
+                foreach (string[] p in Props) if (Value(dirty[kv.Value], "original" + (p[1] == "Inertia" ? "Inert" : p[1])) != null) d[p[0]] = Read(kv.Value, p[0]);
+                if (d.Count > 0) res[kv.Key] = d;
+            }
+            return res;
+        }
+
+        public static object Physics(Args a)
+        {
+            ObjectCtrlInfo c = GetObj(a);
+            Component k = Need(c);
+            Obj edits = PhysicsEdits(c), res = new Obj();
+            foreach (KeyValuePair<string, DynamicBone> kv in Dyns(k))
+            {
+                DynamicBone b = kv.Value;
+                Obj d = new Obj();
+                foreach (string[] p in Props) d[p[0]] = Read(b, p[0]);
+                d["bone"] = b.m_Root.name;
+                d["active"] = b.isActiveAndEnabled;
+                int n = 0;
+                float length = 0f;
+                Transform t = b.m_Root;
+                for (; t.childCount > 0; t = t.GetChild(0)) { n++; length += Vector3.Distance(t.position, t.GetChild(0).position); }
+                d["links"] = n;
+                d["length"] = length;
+                d["kind"] = KindOf(k, b);
+                d["tip"] = t.position;
+                d["colliders"] = b.m_Colliders == null ? 0 : b.m_Colliders.Count;
+                if (edits.ContainsKey(kv.Key)) d["edited"] = edits[kv.Key];
+                res[kv.Key] = d;
+            }
+            return res;
+        }
+
+        // targets: ruta|propiedad|valor;...  reset: rutas separadas por ; o "*".
+        public static object SetPhysics(Args a)
+        {
+            ObjectCtrlInfo c = GetObj(a);
+            Component k = Wake(c);
+            Dictionary<string, DynamicBone> all = Dyns(k);
+            if (a.ContainsKey("reset")) ResetPhysics(k, a["reset"] == "*" ? null : new HashSet<string>(a["reset"].Split(';')));
+            if (a.ContainsKey("targets"))
+                foreach (string s in a["targets"].Split(';'))
+                {
+                    string[] v = s.Split('|');
+                    if (v.Length != 3) throw new ArgumentException("fisica mal escrita: " + s);
+                    if (!all.ContainsKey(v[0]))
+                    {
+                        if (Flag(a, "skip")) continue; // otro peinado u otra ropa
+                        throw new ArgumentException("no hay fisica en " + v[0]);
+                    }
+                    object x = v[1] == "force" || v[1] == "gravity" ? (object)Vec(v[2]) : v[1] == "enabled" ? (object)(v[2] == "1") : Num(v[2]);
+                    SetPhysic(k, all[v[0]], v[1], x);
+                }
+            Work after = delegate { return PhysicsEdits(c); };
+            return after;
+        }
+
+        // ------------------------------------------------ correccion de articulaciones
+
+        static readonly string[] JointNames = { "crotch", "leftFoot", "rightFoot" };
+
+        static PropertyInfo Joint(Component k, string name) { return k.GetType().GetProperty(name + "JointCorrection", All); }
+
+        public static Obj Joints(ObjectCtrlInfo c)
+        {
+            Obj r = new Obj();
+            Component k = c is OCIChar ? Controller(c) : null;
+            if (k != null) foreach (string n in JointNames) if (Joint(k, n) != null) r[n] = Joint(k, n).GetValue(k, null);
+            return r;
+        }
+
+        public static object SetJoints(Args a)
+        {
+            OCIChar c = GetChar(a);
+            Component k = Need(c);
+            foreach (string n in JointNames)
+                if (a.ContainsKey(n))
+                {
+                    if (Joint(k, n) == null) throw new ArgumentException("esta version de KKPE no corrige " + n);
+                    Joint(k, n).SetValue(k, Flag(a, n), null);
+                }
+            Work after = delegate { return Joints(c); };
+            return after;
+        }
+
+        public static void Dump(ObjectCtrlInfo c, Obj d)
+        {
+            d["shapes"] = ShapeEdits(c);
+            d["bone_edits"] = Edits(c);
+            d["physics"] = PhysicsEdits(c);
+            if (c is OCIChar) d["joints"] = Joints(c);
         }
     }
 
@@ -4662,6 +5521,55 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 RenderTexture.ReleaseTemporary(rt);
                 Destroy(tex);
             }
+        });
+    }
+
+    // La captura de F11: el mismo metodo del plugin Screencap, con los ajustes que tenga el usuario.
+    IEnumerator Screenshot(Job job)
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        MonoBehaviour owner = null;
+        MethodInfo take = null;
+        string dir = null, file = null, error = null;
+        Dictionary<string, DateTime> before = new Dictionary<string, DateTime>();
+        try
+        {
+            RequireReady();
+            Type type = null;
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) if (a.GetName().Name == "Screencap") type = a.GetType("Screencap.ScreenshotManager");
+            if (type != null)
+            {
+                owner = FindObjectOfType(type) as MonoBehaviour;
+                take = type.GetMethod("TakeRenderScreenshot", all);
+                PropertyInfo where = type.GetProperty("ScreenshotDir", all);
+                if (where != null) dir = (string)where.GetValue(null, null);
+            }
+            if (owner == null || take == null || dir == null) error = "falta el plugin Screencap (BepisPlugins), que es el de F11, o es una version distinta";
+            else if (Directory.Exists(dir)) foreach (string f in Directory.GetFiles(dir)) before[f] = File.GetLastWriteTime(f);
+        }
+        catch (Exception e) { error = e.Message; }
+        if (error == null)
+        {
+            yield return owner.StartCoroutine((IEnumerator)take.Invoke(owner, new object[] { false }));
+            long size = -1;
+            for (float t = 0f; t < 20f; t += 0.2f) // el archivo puede acabar de escribirse, o de renombrarse, un poco despues
+            {
+                yield return new WaitForSecondsRealtime(0.2f);
+                string found = null;
+                if (Directory.Exists(dir))
+                    foreach (string f in Directory.GetFiles(dir, "*.*"))
+                        if ((f.EndsWith(".png") || f.EndsWith(".jpg")) && (!before.ContainsKey(f) || before[f] != File.GetLastWriteTime(f))) found = f;
+                long now = found == null ? -1 : new FileInfo(found).Length;
+                if (now > 0 && now == size && found == file) break;
+                file = found;
+                size = now;
+            }
+            if (file == null) error = "Screencap no ha guardado ninguna imagen en " + dir;
+        }
+        Finish(job, delegate
+        {
+            if (error != null) throw new ArgumentException(error);
+            return file;
         });
     }
 
