@@ -270,6 +270,9 @@ de vez en cuando con `save_studio_scene`: una vez CharaStudio se cerró solo con
 - Las escenas de `save_scene` son JSON en `scenes/` (cambia la carpeta con `SCENES_DIR`). Guardan también ropa y
   efectos, pero no carpetas ni animación de ítems; `save_studio_scene` sí guarda todo.
 - CharaStudio olvida la tarjeta de cada personaje al reabrir una escena suya: pásalas a `save_scene` en `cards`.
+- Sideloader cambia los números de ítems y mapas de mods en cada arranque. `save_scene` guarda la identidad del mod (`guid` y `slot`)
+  y `apply_scene` busca su número actual; si falta un mod, dice cuál. No anotes números mayores de 100000000 para otra sesión.
+- `list_scene` y `save_scene` ignoran las piezas de mapa que agrega ObjectMap, cuelguen de donde cuelguen.
 - `export_image` nunca sobrescribe. La carpeta se cambia con `EXPORT_DIR`.
 - `remove_object` olvida lo que agregó si el plugin se recarga.
 - FK e IK funcionan a la vez (requiere el plugin KK_FKIK). CharaStudio aplica el FK del cuerpo
@@ -328,7 +331,7 @@ Orden: escena lista → `add_keys` (con `loop=True` para un bucle) → `bake_con
 `cf_j_spine02` y hombros, el balanceo en `body` y `cf_j_spine01`, la cabeza en `cf_j_head`. Las manos que ya descansan sobre
 el propio cuerpo quedan fijadas a él. Apaga el parpadeo automático, que al ser aleatorio rompería el bucle.
 
-`export_video` graba en `videos/` y solo con `to_game=True` en `game/video`. Los transparentes llevan la máscara al lado
+`export_video(overwrite=True)` rehace una toma de `videos/`; en el juego nunca se sobrescribe. Por defecto graba en `videos/` y solo con `to_game=True` en `game/video`. Los transparentes llevan la máscara al lado
 (`side_mask=True` en Ren'Py); ambos tipos están comprobados en Ren'Py 8.5.2. `tests/loops.py` genera los tres de muestra.
 La animación no se guarda con `save_scene`: usa `save_studio_scene`.
 

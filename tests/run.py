@@ -88,6 +88,23 @@ def test_escena_guardada(a, b):
     fails(s.apply_scene, "../t"); fails(s.apply_scene, "nada")
 
 
+def test_mods(a, b):
+    """Los números de los mods cambian en cada arranque: la escena guarda su identidad."""
+    c = J(s.add_character(A))["id"]
+    s.set_clothes(c, outfit=1); assert dump(c)["clothes"]["outfit"] == 1  # recién añadido, aún sin pose
+    s.undo(2)
+    count = lambda: len(J(s.list_scene())["objects"])
+    n = count(); out = J(s.add_props("cafe_para_dos", [3, 1, 0]))
+    assert count() == n + 4 and isinstance(out, list), out
+    s.save_scene("mods"); assert "add_props" in s.undo() and count() == n
+    f = s.scene_file("mods"); d = json.loads(f.read_text(encoding="utf-8")); (old, who), = d["mods"].items()
+    f.write_text(f.read_text(encoding="utf-8").replace(old, str(int(old) + 5_000_000)), encoding="utf-8")  # como si fuera otro arranque
+    s.apply_scene("mods"); assert sum(o["name"].startswith("Shortcake") for o in J(s.list_scene())["objects"]) == 2
+    s.undo(); d["mods"][old]["guid"] = "no.existe"; f.write_text(json.dumps(d), encoding="utf-8")
+    fails(s.apply_scene, "mods"); assert count() == n
+    assert "Emma Bellrose" in s.find_files("character", "bellrose")
+
+
 def test_exportar(a, b):
     s.set_camera(target=[0, .8, 0], rotation=[5, 180, 0], distance=3)
     from PIL import Image
