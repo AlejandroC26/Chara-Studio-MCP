@@ -1232,8 +1232,9 @@ def drape_skirt(id: int, length: Literal["short", "long"] = "short", front: Anno
     short: hasta la rodilla o menos. long: pasa de las rodillas y cae por delante de las piernas (mejor con las rodillas juntas).
     front: grados que sube la parte de delante. bend: grados que cuelga el bajo de una corta. Sin ellos prueba varios y mide cada uno: tela por
     encima de los muslos y sin ropa interior a la vista desde la cámara actual.
+    Los lados de una corta caen por la cadera hasta apoyarse en el muslo o el asiento, según la postura.
     sunk_mm: cuánto queda la tela por debajo de los muslos, de media, antes y después; por encima de 2 los muslos asoman a través de ella.
-    loose_mm: hueco medio entre la tela y el muslo; en una corta, más de 50 se ve inflada.
+    loose_mm: hueco medio entre la tela y el muslo; sube con las piernas separadas, porque la tela queda tensa entre ellas.
     covered=False: no bastó; cambia piernas, encuadre o ropa. Úsalo al final, con piernas y cámara puestas: load_pose y blend_pose la sueltan.
     """
     if not call("has_skirt", id=id):
@@ -1241,17 +1242,22 @@ def drape_skirt(id: int, length: Literal["short", "long"] = "short", front: Anno
                         "ropa interior la atraviesan, cruza o levanta menos las piernas.")
 
     def work():
-        top = skirt.thighs(call("skin", id=id, bone="cf_j_hips"))
+        skin = call("skin", id=id, bone="cf_j_hips")
+        top = skirt.thighs(skin)
         before, seen = skirt.sunk(call("skirt", id=id), top), []
         long = length == "long"
 
+        def put(angles):
+            call("set_fk", id=id, continued=True, targets=";".join(f"{k}:{vec(v)}" for k, v in angles.items()))
+            return call("skirt", id=id)
+
         def test(*shape):
-            call("set_fk", id=id, continued=True, targets=";".join(f"{k}:{vec(v)}" for k, v in poses.skirt(length, *shape).items()))
-            mean, worst, loose = skirt.sunk(call("skirt", id=id), top)
+            mean, worst, loose = skirt.sunk(put(poses.skirt(length, *shape)), top)
             # De todas, no solo la suya: una falda larga tapa también a quien tiene al lado.
             shown = sum(e["pixels"] for e in call("exposed"))
-            # Lo primero es que no se vea ropa interior; después que no asomen los muslos ni se infle la tela (una larga, que caiga).
-            seen.append((shown, mean + worst / 20 + (.15 * shape[0] if long else loose / 10) + .02 * sum(shape[2:4]), shape, mean, loose))
+            # Lo primero es que no se vea ropa interior (si no hay forma, cuánta se ve pesa con lo demás); después que no asomen los muslos ni se infle la tela (una larga, que caiga).
+            score = mean + worst / 20 + (.15 * shape[0] if long else loose / 10) + .02 * sum(shape[2:4]) + shown / 20
+            seen.append((shown > 0, score, shape, shown))
         fronts = [front] if front is not None else range(60, 97, 4) if long else (46, 52, 58, 66, 76)
         bends = [bend] if bend is not None else [0] if long else [0, 12, 30]
         for f in fronts:
@@ -1263,8 +1269,15 @@ def drape_skirt(id: int, length: Literal["short", "long"] = "short", front: Anno
                 if (front is None or x == f) and (bend is None or y == b) and y >= 0: test(x, y, 0, 0, z)
             f, b, _, _, rise = min(seen)[2]
         for tilt in ((8, 0), (16, 0), (0, 8), (0, 16)): test(f, b, *tilt, rise)  # hacia la rodilla más alta
-        shown, _, shape, mean, loose = min(seen)
-        test(*shape)
+        _, _, shape, shown = min(seen)
+        best = poses.skirt(length, *shape)
+        cloth, sides = put(best), []
+        if not long:  # una larga se abriría sobre los vecinos
+            for angles, now, deep in skirt.Fall(skin, cloth).settle(best, put):
+                sides.append((sum(e["pixels"] for e in call("exposed")), 50 * deep + skirt.sunk(now, top)[0], len(sides), angles))
+            fine = [x[1:] for x in sides if x[0] <= shown]  # la caída de los lados no puede destapar nada
+            cloth = put(min(fine)[-1] if fine else best)
+        mean, _, loose = skirt.sunk(cloth, top)
         return {"front": shape[0], "bend": shape[1], "sunk_mm": [round(before[0], 1), round(mean, 1)],
                 "loose_mm": [round(before[2]), round(loose)], "covered": not call("exposed", id=id)}
     return dump(once(work, "drape_skirt", seek=False))

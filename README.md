@@ -315,6 +315,7 @@ Orden recomendado: `find_poses` → `load_pose` o `blend_pose` → `sit_on` → 
 `legs` (qué pierna cruza, hacia dónde van las rodillas) se calcula en `catalog_tag.py`; solo se etiquetan las poses sentadas claras, así que
 sin etiqueta no significa sin cruzar. `drape_skirt` prueba colocaciones con forma de falda y mide cada una
 en la malla: doblar cada tira por libre, empujar la tela o dejarla caer con gravedad la arrugaba o destapaba.
+En las cortas, los lados caen después tramo a tramo por la cadera hasta apoyarse en el muslo o el asiento.
 Una falda ceñida o un pantalón van pegados al cuerpo y no se pueden colocar. Con las piernas cruzadas puede asomar un trozo de rodilla. La ropa interior visible se mide desde la cámara actual, pintándola de blanco y de negro.
 
 ## Piezas del mapa

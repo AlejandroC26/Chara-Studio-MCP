@@ -373,6 +373,11 @@ def test_referencia(a, b):
     assert "cámara" in J(s.check_scene(None))["gaze"][str(a)]["eyes"]
 
 
+def skirt_depth(a, cloth):
+    """Metros que entra en la piel la tela de cada tira."""
+    return s.skirt.Fall(s.call("skin", id=a, bone="cf_j_hips"), cloth).touching(cloth)
+
+
 def test_avisos(a, b):
     s.load_pose(a, pose("de pie", "brazos sueltos"))
     assert J(s.set_ik(a, [s.IkTarget(bone="cf_j_hand_L", position=bones(a)["cf_j_hand_L"])]))["ok"]
@@ -390,11 +395,18 @@ def test_avisos(a, b):
     left = []
     for length in ("short", "long"):
         r = J(s.drape_skirt(a, length)); left.append(r["sunk_mm"][1])
-        if length == "short": loose = r["loose_mm"][1]
+        if length == "short":
+            cloth = s.call("skirt", id=a)
+            loose = [r["loose_mm"][1], s.skirt.sunk(cloth, top)[2]]
+            hang = {b["name"][-5:]: b["position"] for b in cloth["bones"]}
+            for side in ("02", "06"):  # por la cadera cae hasta el asiento, no sale recta como un abanico
+                assert hang[f"{side}_00"][1] - hang[f"{side}_02"][1] > .06, (side, hang[f"{side}_00"], hang[f"{side}_02"])
+            deep = skirt_depth(a, cloth)
+            assert max((d for strip, d in deep.items() if strip), default=0) < .04, deep  # los lados no atraviesan el muslo
         assert abs(sunk() - left[-1]) < .1, (sunk(), r)  # deja puesta la que ha elegido
         assert r["covered"] == (not s.call("exposed", id=a)), r
         assert far(before, bones(a)) < .003  # la falda no mueve el cuerpo
-    assert left[0] < 4 and loose < 50, (left, loose)  # la falda de prueba es corta: ni atravesada ni inflada
+    assert left[0] < 4 and abs(loose[0] - loose[1]) < 1 and loose[0] < 75, (left, loose)  # la falda de prueba es corta: ni atravesada ni inflada
     s.undo(1); assert abs(sunk() - left[0]) < .1, (sunk(), left)  # todos los intentos se deshacen de una vez
     s.undo(1)
     s.add_keys(a, [s.MotionTrack(target="cf_j_head", keys=[s.MotionKey(time=0, value=[0, 0, 0]), s.MotionKey(time=2, value=[6, 0, 0])])], duration=4, loop=True)

@@ -1957,7 +1957,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             foreach (Transform t in bones)
             {
                 Obj o = new Obj();
-                o["name"] = t.name; o["local"] = Quat(t.localRotation);
+                o["name"] = t.name; o["local"] = Quat(t.localRotation); o["rotation"] = Quat(t.rotation); o["position"] = t.position;
                 bl.Add(o);
             }
             for (int n = 0; n < 2; n++)
