@@ -1,5 +1,5 @@
 """Pruebas contra CharaStudio abierto: python tests/run.py [nombre]. Trabajan en una escena nueva y guardan antes una copia de la actual."""
-import json, math, os, sys, tempfile, time
+import json, math, os, sys, tempfile, time, traceback
 from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp(prefix="charamcp_"))
@@ -204,11 +204,55 @@ def test_acabado(a, b):
         assert not [x for x in w if "cortada" in x or "fuera" in x], (kind, w)
 
 
+def test_motor(a, b):
+    K, T = s.MotionKey, s.MotionTrack
+    keys = lambda *v: [K(time=t, value=x) for t, x in v]
+    info = lambda: s.call("tl_info")
+    s.load_pose(a, pose("de pie", "brazos sueltos"))
+    s.reach(b, "left_hand", target_id=a, body_part="right_hand")
+    before = (bones(a), bones(b))
+    # Una pista del usuario en la cabeza: se respeta y se avisa.
+    head = s.call("guides", id=b)["fk"]["cf_j_head"]
+    s.call("tl_load", xml=an.document([an.track("guideObjectRot", [(0, [0, 0, 0])], b, head, "x").replace("mcp:x", "mia")], 2))
+    fails(s.add_keys, b, [T(target="cf_j_head", keys=keys((0, [0, 0, 0])))])
+    assert "mia" in [t["alias"] for t in info()["tracks"]]
+    s.call("undo", steps=1)
+    # Balanceo del cuerpo: pies quietos, cierre exacto, y la mano ajena sigue a la que se mueve.
+    sway = [T(target="body", keys=keys((0, [0, 0, 0]), (1, [.03, -.005, 0]))), T(target="cf_j_spine01", keys=keys((0, [0, 0, 0]), (1, [4, 3, 0])))]
+    s.add_keys(a, sway, duration=2, loop=True)
+    one = J(s.list_tracks())["tracks"]
+    s.add_keys(a, sway, duration=2, loop=True)
+    assert J(s.list_tracks())["tracks"] == one  # repetir no acumula ni duplica
+    r = J(s.bake_contacts()); assert r["max_slip_mm"] < 5, r
+    r = J(s.check_motion())
+    assert r["loop_gap_mm"] < 2 and not [i for i in r["issues"] if i["type"] in ("jerk", "foot_slide", "contact_slip", "loop_open")], r
+    s.call("tl_seek", time=1); mid = (bones(a), bones(b))
+    assert .02 < math.dist(before[0]["cf_j_hips"], mid[0]["cf_j_hips"]) < .045
+    s.call("tl_seek", time=0)
+    # Guardar, reabrir y comparar a mitad de movimiento.
+    n = len(info()["tracks"])
+    s.undo(1); assert J(s.list_tracks())["tracks"] == one  # solo se deshizo bake_contacts
+    s.undo(2)
+    assert not J(s.list_tracks())["tracks"]
+    assert far(before[0], bones(a)) < .003 and far(before[1], bones(b)) < .003
+    s.add_keys(a, sway, duration=2, loop=True)
+    s.call("tl_seek", time=1); mid = bones(a); s.call("tl_seek", time=0)
+    # Los tirones se detectan.
+    s.add_keys(a, [T(target="cf_j_head", keys=keys((0, [0, 0, 0]), (.05, [0, 60, 0]), (.1, [0, 0, 0])), ease="linear"),
+                   T(target="cf_j_spine02", keys=keys((0, [0, 0, 0]), (.05, [25, 0, 0]), (.1, [0, 0, 0])), ease="linear")], loop=True)
+    assert any(i["type"] == "jerk" for i in J(s.check_motion())["issues"])
+    s.undo(1)
+    assert J(s.clear_tracks(name="cf_j_spine"))["removed"] == 1
+    s.undo(1)
+    reopen()
+    s.call("tl_seek", time=1); assert far(mid, bones(a)) < .005
+
+
 if __name__ == "__main__":
     bad = 0
     for name, f in [(k, v) for k, v in list(globals().items()) if k.startswith("test_") and (len(sys.argv) < 2 or sys.argv[1] in k)]:
         t = time.time()
         ids = setup()
         try: f(*ids); print("ok   ", name, round(time.time() - t, 1), "s", flush=True)
-        except Exception as e: bad += 1; print("FALLA", name, type(e).__name__, str(e)[:500], flush=True)
+        except Exception as e: bad += 1; print("FALLA", name, type(e).__name__, str(e)[:500], *[f"línea {x.lineno}: {x.line}" for x in traceback.extract_tb(e.__traceback__)[1:3]], sep=" | ", flush=True)
     sys.exit(bad)

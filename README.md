@@ -37,6 +37,10 @@ Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
 | `save_scene`, `find_scenes`, `apply_scene` | Escenas y poses de grupo reutilizables, con otro reparto si se quiere |
 | `save_studio_scene` | Guardar la escena como archivo propio de CharaStudio |
 | `export_image` | Exportar a WebP en la carpeta de imágenes de Wired Dreams, con fondo o transparente |
+| `add_keys` | Animar huesos, manos, pies, cuerpo, ojos, boca o cámara con claves de Timeline |
+| `bake_contacts` | Hacer que manos y pies sigan a su apoyo durante el movimiento |
+| `list_tracks`, `clear_tracks`, `preview` | Ver y quitar pistas del MCP; reproducir |
+| `capture_motion`, `check_motion` | Hoja de instantes; tirones, pies que patinan, contactos que resbalan y cierre del bucle |
 | `undo` | Deshacer hasta 30 cambios del MCP |
 | `frame_shot` | Encuadre calculado: primer plano, medio, entero, dos personajes, sobre el hombro, primera persona. `options` devuelve seis tomas para elegir |
 | `apply_look` | Estilo de luz completo según personaje y cámara; con `dust`, motas de luz |
@@ -94,15 +98,22 @@ Sin este plugin la escena abre igual, pero sin esa corrección.
 
 El aviso de cara tapada no ve el pelo, y el de fondo vacío es una estimación: mira siempre la captura.
 
-## Animación (en desarrollo)
+## Animación
 
-`animation.py` escribe pistas normales de Timeline, con alias `mcp:...`; las tuyas nunca se tocan. Pistas probadas:
-`guideObjectRot` y `guideObjectPos` (huesos FK y objetivos IK), `characterMouthOpen`, `characterEyesOpen` y `cameraFOV`.
-El comando interno `record` graba cuadro a cuadro con reloj fijo, y `ffmpeg` lo convierte a WebM.
+Orden: escena lista → `add_keys` (con `loop=True` para un bucle) → `bake_contacts` → `check_motion` y `capture_motion`.
+
+- Son pistas normales de Timeline, con alias `mcp:...`, que puedes editar. Las tuyas nunca se tocan: si ya tienes una en el
+  mismo hueso, `add_keys` avisa en vez de reemplazarla.
+- Al mover el torso se crean pistas `mcp:sigue ...`: los objetivos IK de hombros y muslos lo clavarían. Si cambias a mano
+  claves del torso o del contacto en Timeline, repite `bake_contacts` para recalcularlas.
+- Los valores son relativos a la postura de partida. Si reinicias el servidor, la partida pasa a ser la primera clave.
+- `ease="flow"` crea una clave cada 0,1 s; es suave, pero más incómodo de editar a mano.
+- `undo` incluye las pistas del MCP. `clear_tracks` vuelve antes al instante 0.
+- `animation.py` escribe el XML. El comando interno `record` graba cuadro a cuadro con reloj fijo y `ffmpeg` lo convierte a WebM.
 
 ## Pruebas
 
-`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos cinco minutos; ejecuta una por nombre para ir más rápido). Trabajan en una escena
+`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos siete minutos; ejecuta una por nombre para ir más rápido). Trabajan en una escena
 nueva; la que tengas abierta se guarda antes en `UserData/studio/scene/_mcp_copias`.
 `tests/baseline.py` monta las tres escenas de comparación; `tests/before/` guarda cómo se veían antes de mejorar.
 `tests/improved.py` las monta con las herramientas de naturalidad.

@@ -14,9 +14,10 @@ from urllib.parse import quote
 
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from PIL import Image as Picture, ImageMath
+from PIL import Image as Picture, ImageDraw, ImageMath
 from pydantic import BaseModel, Field
 
+import animation as an
 import looks
 import poses
 
@@ -35,7 +36,7 @@ mcp = MCPServer(
         "Controla la escena abierta en CharaStudio (Koikatsu). Ejes de Unity: Y arriba, "
         "rotaciones en grados, distancias en metros. Orden para escenas con varios personajes: "
         "1) load_pose, 2) place_relative o sit_on, 3) reach para los contactos, 4) look_at, "
-        "5) set_expression, set_hand y attach para los detalles, 6) check_scene y capture_views para revisar y corregir; undo si algo empeora, 7) add_props para dar vida al fondo, frame_shot para encuadrar y, al final, apply_look para la luz. Flujo para poses: busca una pose guardada parecida, cárgala, "
+        "5) set_expression, set_hand y attach para los detalles, 6) check_scene y capture_views para revisar y corregir; undo si algo empeora, 7) add_props para dar vida al fondo, frame_shot para encuadrar y, al final, apply_look para la luz. Para animar: add_keys, bake_contacts si hay contactos, check_motion y capture_motion. Flujo para poses: busca una pose guardada parecida, cárgala, "
         "ajústala con set_ik (manos, pies, cuerpo) o set_fk (rotación de huesos) y revisa cada "
         "cambio con capture. Usa get_rig para conocer los nombres de los huesos y sus valores."
     ),
@@ -945,6 +946,314 @@ def add_saved(o: dict, ids: dict, cast: dict, origin: list, yaw: float, to: list
     else:
         call("transform", continued=True, id=id, **where, scale=o["scale"])
     return id
+
+
+# ------------------------------------------------------------------ animación
+
+LIMBS = {f"{side}_{part}": f"cf_j_{bone}_{side[0].upper()}" for side in ("left", "right")
+         for part, bone in (("hand", "hand"), ("elbow", "forearm01"), ("foot", "leg03"), ("knee", "leg01"))} | {"body": "cf_j_hips"}
+VALUES = {"eyes_open": ("characterEyesOpen", "eyes_open"), "mouth_open": ("characterMouthOpen", "mouth_open")}
+rest: dict[tuple, list] = {}  # valor de partida de cada pista del MCP, para que repetir add_keys no acumule
+
+
+class MotionKey(BaseModel):
+    time: Annotated[float, Field(ge=0, le=600)]
+    value: list[float] | float = Field(description="[x, y, z], o un número en eyes_open, mouth_open y camera_fov")
+    ease: Literal[*an.EASES] | None = Field(None, description="Cómo se va de esta clave a la siguiente, si difiere de la pista")
+
+
+class MotionTrack(BaseModel):
+    target: str = Field(description="Hueso FK de get_rig (gira), left_hand/right_foot/left_elbow/body... (IK), root, eyes_open, mouth_open o camera_fov")
+    keys: list[MotionKey] = Field(min_length=1)
+    property: Literal["rotation", "position"] | None = Field(None, description="Por defecto, giro en huesos y posición en IK y root")
+    ease: Literal[*an.EASES, "flow"] = Field("smooth", description="flow pasa por las claves sin detenerse")
+
+
+def timeline() -> dict: return call("tl_info")
+
+
+def mine(info: dict) -> list[dict]:
+    own = [t for t in info["tracks"] if (t["alias"] or "").startswith("mcp:") and t["alias"] != "mcp:torso"]
+    return sorted(own, key=lambda t: (t.get("object", -1), t["alias"], t["type"], t.get("path") or ""))
+
+
+@mcp.tool()
+def add_keys(id: int | None, tracks: list[MotionTrack], duration: Annotated[float, Field(gt=0, le=600)] | None = None,
+             loop: bool = False, relative: bool = True) -> str:
+    """Anima con fotogramas clave de Timeline (editables allí). La postura actual es el punto de partida.
+
+    relative=True: cada valor se suma a la postura de partida; grados sobre los ejes del propio hueso, o metros en los ejes
+    del personaje. Así [0,0,0] es "como está". Repetir una pista la reemplaza sin acumular. id=null solo para camera_fov.
+    loop=True cierra el ciclo: añade al final de duration la clave inicial. Nunca toca pistas del usuario.
+    Hombros y muslos acompañan solos al torso (pistas "sigue ..."). Los pies y manos con IK se quedan en su sitio aunque muevas body o la columna; los contactos con algo que se mueve
+    necesitan después bake_contacts. Revisa con capture_motion y check_motion. Un solo undo.
+    """
+    info = timeline()
+    length = duration or max([info["duration"] if mine(info) else 0] + [k.time for t in tracks for k in t.keys]) or 4.0
+    if any(k.time > length for t in tracks for k in t.keys):
+        raise ToolError(f"Hay claves después de duration ({length:g} s).")
+    state = next((o for o in call("dump")["objects"] if o["id"] == id), None)
+    if id is not None and state is None:
+        raise ToolError("No existe ese id.")
+    person = state is not None and state["kind"] == "character"
+    plan, bones, limbs = [], [], []
+    for t in tracks:
+        ik, prop = LIMBS.get(t.target), t.property
+        if t.target == "camera_fov":
+            plan.append((t, "cameraFOV", None, 1)); continue
+        if state is None:
+            raise ToolError(f"{t.target} necesita id.")
+        if t.target == "root":
+            plan.append((t, "guideObjectRot" if prop == "rotation" else "guideObjectPos", "", 3)); continue
+        if not person:
+            raise ToolError("Un ítem o una luz solo admite root.")
+        if t.target in VALUES:
+            plan.append((t, VALUES[t.target][0], None, 1)); continue
+        if ik:
+            if prop == "rotation" and not t.target.endswith(("hand", "foot")):
+                raise ToolError(f"{t.target} solo admite position.")
+            limbs.append(ik)
+        elif prop == "position":
+            raise ToolError(f"{t.target} es un hueso FK: solo admite rotation.")
+        else:
+            bones.append(t.target)
+        plan.append((t, "guideObjectPos" if ik and prop != "rotation" else "guideObjectRot", ("ik", ik) if ik else ("fk", t.target), 3))
+    for t, _, _, size in plan:
+        if any((len(k.value) if isinstance(k.value, list) else 1) != size for k in t.keys):
+            raise ToolError(f"{t.target}: cada valor debe tener {size} número(s).")
+        if len({k.time for k in t.keys}) != len(t.keys):
+            raise ToolError(f"{t.target}: hay dos claves en el mismo instante.")
+    call("animate_ready" if person else "apply_scene", id=id, bones=",".join(bones) or None, ik=",".join(limbs) or None)
+    try:
+        if person:
+            if not any(t.get("object") == id for t in mine(info)): rest[(id, "joints")] = call("joints", id=id)
+            state = next(o for o in call("dump")["objects"] if o["id"] == id)
+            guides = call("guides", id=id)
+        existing = {(t.get("object"), t["type"], t.get("path")): t.get("first") for t in mine(info)}
+        out = []
+        for t, kind, where, _ in plan:
+            path = where
+            if isinstance(where, tuple):
+                path = guides[where[0]].get(where[1])
+                if path is None:
+                    raise ToolError(f"{t.target} no existe; mira get_rig.")
+            spin, key = kind.endswith("Rot"), (id if state else None, kind, path)
+            base = rest.get(key, existing[key]) if key in existing else None
+            if base is None:
+                if kind == "cameraFOV": base = call("scene")["camera"]["fov"]
+                elif t.target in VALUES: base = state["face"][VALUES[t.target][1]]
+                elif where == "": base = state["rotation" if spin else "position"]
+                elif where[0] == "fk": base = state["raw_fk"][t.target]
+                else: base = state["raw_ik"][where[1]][int(spin)]
+            if spin and len(base) == 3:
+                base = an.quaternion(base)
+            rest[key] = base
+            keys = sorted(t.keys, key=lambda k: k.time)
+            points = [(k.time, k.value if isinstance(k.value, list) else [k.value]) for k in keys]
+            eases = [k.ease or (t.ease if t.ease != "flow" else "linear") for k in keys]
+            if loop:
+                # El final repite el comienzo; si no hay clave en 0, ambos extremos son la primera.
+                first = points[0]
+                if first[0] > 0: points.insert(0, (0.0, first[1])); eases.insert(0, eases[0])
+                points = [p for p in points if p[0] < length - 1e-4]
+                eases = eases[:len(points)] + [eases[0]]
+                points.append((length, first[1]))
+            if t.ease == "flow" and len(points) > 2:
+                points = an.flow(points, loop)
+                eases = ["linear"] * len(points)
+            values = []
+            for (time, v), ease in zip(points, eases):
+                if spin: v = an.multiply(base, an.quaternion(v)) if relative else an.quaternion(v)
+                elif relative: v = [a + b for a, b in zip(base if isinstance(base, list) else [base], v)]
+                values.append((time, v if spin or len(v) == 3 else v[0], an.EASES[ease]))
+            out.append(an.track(kind, values, id if kind != "cameraFOV" else None, path, t.target))
+        result = call("tl_load", continued=True, xml=an.document(out, length))
+        if person:
+            follow_torso(id, length)
+        call("tl_seek", time=0)
+    except (ToolError, KeyError) as e:
+        call("undo", steps=1)
+        raise e if isinstance(e, ToolError) else ToolError(f"Falta el dato {e} para animar eso.")
+    return dump({"duration": result["duration"], "tracks": [brief(t) for t in mine(result)]})
+
+
+TORSO = ("cf_j_hips", "cf_j_waist01", "cf_j_spine01", "cf_j_spine02", "body")
+
+
+def still(keys: list, tolerance: float) -> bool: return all(math.dist(v, keys[0][1]) <= tolerance for _, v in keys)
+def targets() -> set: return {(t.get("object"), t["type"], t.get("path")) for t in mine(timeline())}
+
+
+def follow_torso(id: int, length: float) -> None:
+    """Hombros y muslos tienen objetivos IK propios que clavarían el torso: se les dan claves para que lo acompañen."""
+    if not any(t.get("object") == id and t["alias"][4:] in TORSO for t in mine(timeline())):
+        return
+    rows = [(s["time"], s["joints"]) for s in sample(min(600, max(3, round(length * 10) + 1)), joints=id)["samples"]]
+    base, have = rest.get((id, "joints")) or rows[0][1], targets()
+    paths, out = call("guides", id=id)["ik"], []
+    for bone in (b for b in base if b != "hips" and b in rows[0][1]):
+        fk0, target0 = base[bone]
+        keys = [(time, [t + (a - b) + (h - h0) for t, a, b, h, h0 in zip(target0, now[bone][0], fk0, now["hips"], base["hips"])]) for time, now in rows]
+        if still(keys, .0004) and (id, "guideObjectPos", paths[bone]) not in have:
+            continue
+        out.append(an.track("guideObjectPos", an.simplify(keys, .0004), id, paths[bone], f"sigue {bone}", an.LINEAR))
+    if out:
+        call("tl_load", continued=True, xml=an.document(out, length))
+
+
+def brief(t: dict) -> dict:
+    times = t["times"]
+    return {"id": t.get("object"), "track": t["alias"][4:], "type": t["type"], "keys": len(times), "times": times if len(times) <= 12 else [times[0], times[-1]]}
+
+
+@mcp.tool()
+def list_tracks() -> str:
+    """Pistas de Timeline de la escena: las del MCP, con sus claves, y solo los nombres de las del usuario."""
+    info, own = timeline(), mine(timeline())
+    return dump({"duration": info["duration"], "time": info["time"], "playing": info["playing"], "tracks": [brief(t) for t in own],
+                 "user_tracks": [t["alias"] or t["name"] for t in info["tracks"] if not (t["alias"] or "").startswith("mcp:")]})
+
+
+@mcp.tool()
+def clear_tracks(id: int | None = None, name: str = "") -> str:
+    """Quita pistas del MCP, nunca las del usuario. id: solo las de ese objeto; name: solo las que empiezan así ("contacto").
+
+    Antes vuelve al instante 0, así que queda la postura del comienzo.
+    """
+    call("tl_seek", time=0)
+    return dump({"removed": call("tl_clear", alias=f"mcp:{name}", id=id)})
+
+
+@mcp.tool()
+def preview(play: bool = True, time: Annotated[float, Field(ge=0)] | None = None) -> str:
+    """Reproduce o pausa la animación en CharaStudio, para que la vea el usuario. time: salta antes a ese instante."""
+    call("tl_play", on=False)
+    if time is not None:
+        call("tl_seek", time=time)
+    if play:
+        call("tl_play", on=True)
+    return dump({"playing": play})
+
+
+def sample(count: int, **args) -> dict:
+    length = timeline()["duration"]
+    times = [length * i / (count - 1) for i in range(count)]
+    out = {"names": [], "samples": []}
+    for i in range(0, count, 150):  # por partes, para no agotar el tiempo de una orden
+        part = call("tl_sample", times=",".join(f"{t:.4f}" for t in times[i:i + 150]), **args)
+        out = {"names": part["names"], "samples": out["samples"] + part["samples"]}
+    return out
+
+
+def moved_limbs(info: dict) -> set[str]:
+    """Manos y pies con claves propias: esos se mueven a propósito y no siguen a su contacto."""
+    return {f"{t['object']}:{t['alias'][4:]}" for t in mine(info) if t["alias"][4:] in LIMBS}
+
+
+@mcp.tool()
+def bake_contacts() -> str:
+    """Hace que manos y pies con contacto (reach) sigan a su apoyo durante toda la animación, con claves en Timeline.
+
+    Úsalo después de add_keys, y otra vez si cambias el movimiento. Omite las extremidades con claves propias.
+    max_slip_mm: lo máximo que se separa una mano de su apoyo. out_of_reach: no llegan aunque se corrija; acerca a los
+    personajes, repite reach con body=True o reduce el movimiento.
+    """
+    info = timeline()
+    own = moved_limbs(info)
+    held = [f"{c['id']}:{c['limb']}" for c in call("dump")["contacts"]]
+    fix = [h for h in held if h not in own]
+    if not mine(info):
+        raise ToolError("No hay animación; usa add_keys.")
+    if not fix:
+        raise ToolError("No hay contactos que seguir; se crean con reach.")
+    length, step, last = info["duration"], .1, None
+    call("animate_ready", id=int(fix[0].split(":")[0]))  # punto de deshacer
+    for id in {t["object"] for t in mine(info) if t["alias"][4:] in TORSO}:
+        follow_torso(id, length)
+    while True:
+        data = sample(max(3, round(length / step) + 1), fix=",".join(fix))["samples"]
+        guides, out, have = {}, [], targets()
+        for f in fix:
+            id, limb = f.split(":")
+            rows = [(s["time"], next(c for c in s["contacts"] if f"{c['id']}:{c['limb']}" == f)) for s in data]
+            paths = guides.setdefault(id, call("guides", id=int(id))["ik"])
+            side = limb.split("_")[0]
+            part = (LIMBS[limb], LIMBS[f"{side}_{'elbow' if limb.endswith('hand') else 'knee'}"])
+            for kind, field, bone, tolerance in (("guideObjectPos", "end", part[0], .0004), ("guideObjectPos", "mid", part[1], .002), ("guideObjectRot", "rot", part[0], .002)):
+                keys, last = [], None
+                for time, c in rows:
+                    v = c[field]
+                    if field == "rot" and last and sum(a * b for a, b in zip(v, last)) < 0: v = [-a for a in v]
+                    last = v
+                    keys.append((time, v))
+                if still(keys, tolerance) and (int(id), kind, paths[bone]) not in have:
+                    continue  # no se mueve: basta con el objetivo que ya tiene
+                out.append(an.track(kind, an.simplify(keys, tolerance), int(id), paths[bone], f"contacto {limb}", an.LINEAR))
+        if out:
+            call("tl_load", continued=True, xml=an.document(out, length))
+        # Se mide entre las claves, que es donde más se nota.
+        check = sample(min(600, 2 * round(length / step) + 1))["samples"]
+        off: dict[str, tuple] = {}
+        for s in check:
+            for c in s["contacts"]:
+                name = f"{c['id']}:{c['limb']}"
+                if name in fix: off[name] = max(off.get(name, (0, 0)), (c["off_by"], s["time"]))
+        slip = max(v[0] for v in off.values())
+        # Más claves solo ayudan si el error baja; si no, es que la extremidad no llega.
+        if slip < .003 or step < .04 or last and slip > last * .7:
+            break
+        last, step = slip, step / 2
+    call("tl_seek", time=0)
+    return dump({"limbs": fix, "max_slip_mm": round(slip * 1000, 1), "keyed_every": step,
+                 **({"out_of_reach": far} if (far := [{"limb": n, "time": round(t, 2), "mm": round(d * 1000)} for n, (d, t) in off.items() if d > .01]) else {})})
+
+
+@mcp.tool()
+def capture_motion(frames: Annotated[int, Field(ge=2, le=16)] = 8, start: float = 0.0, end: float | None = None,
+                   width: Annotated[int, Field(ge=160, le=640)] = 400) -> Image:
+    """Hoja con varios instantes de la animación desde la cámara actual, con su segundo, para juzgar el movimiento."""
+    length = timeline()["duration"]
+    end = length if end is None else min(end, length)
+    if end <= start:
+        raise ToolError("end debe ser mayor que start.")
+    cols, height = 4 if frames > 6 else 3 if frames > 4 else 2, width * 9 // 16
+    page = Picture.new("RGB", (cols * width, -(-frames // cols) * height))
+    draw = ImageDraw.Draw(page)
+    for i in range(frames):
+        time = start + (end - start) * i / (frames - 1)
+        call("tl_seek", time=time)
+        at = (i % cols * width, i // cols * height)
+        page.paste(Picture.open(io.BytesIO(base64.b64decode(call("capture", width=width, height=height)))), at)
+        draw.text((at[0] + 5, at[1] + 3), f"{time:.2f} s", fill="white", stroke_width=2, stroke_fill="black")
+    call("tl_seek", time=0)
+    data = io.BytesIO()
+    page.save(data, "JPEG", quality=88)
+    return Image(data=data.getvalue(), format="jpeg")
+
+
+@mcp.tool()
+def check_motion(loop: bool = True) -> str:
+    """Revisa toda la animación: tirones, pies que patinan, contactos que resbalan, choques nuevos y cierre del bucle.
+
+    Los choques son los que no existían en el instante 0. No ve pelo ni ropa: mira también capture_motion.
+    """
+    info = timeline()
+    length = info["duration"]
+    if not mine(info):
+        raise ToolError("No hay animación; usa add_keys.")
+    data = sample(min(600, max(3, round(length * 30) + 1)))
+    issues = an.review(data["names"], data["samples"], loop, moved_limbs(info))
+    seen, before = {}, None
+    for i in range(7):
+        call("tl_seek", time=length * i / 7)
+        found = {(x["type"], x["id"], x.get("other_id"), re.sub(r"[\d.,]+ cm", "", x["detail"])): x for x in call("check")["issues"] if x["type"].endswith("overlap")}
+        before = found.keys() if before is None else before
+        for k, x in found.items():
+            if k not in before: seen.setdefault(k, x | {"time": round(length * i / 7, 2)})
+    call("tl_seek", time=0)
+    slip = [c["off_by"] for s in data["samples"] for c in s["contacts"] if f"{c['id']}:{c['limb']}" not in moved_limbs(info)]
+    return dump({"issues": issues + list(seen.values()), "max_slip_mm": round(max(slip) * 1000, 1) if slip else None,
+                 "loop_gap_mm": round(an.seam(data["samples"]) * 1000, 1)})
 
 
 @mcp.tool()
