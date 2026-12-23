@@ -51,8 +51,10 @@ Orden recomendado: pose, colocación, contactos, miradas y revisión con `check_
 - `export_image` nunca sobrescribe. La carpeta se cambia con `EXPORT_DIR`.
 - `remove_object` olvida lo que agregó si el plugin se recarga.
 - FK e IK funcionan a la vez (requiere el plugin KK_FKIK). CharaStudio aplica el FK del cuerpo
-  después del IK y lo pisa, así que el plugin escribe esas rotaciones justo antes del IK. Ese ajuste
-  vive en memoria: al recargar el plugin o abrir una escena guardada, el torso puede variar un poco.
+  después del IK y lo pisa, así que el plugin escribe esas rotaciones justo antes del IK. Al hacerlo deja en
+  Timeline una pista desactivada, `mcp:torso`, que se guarda con la escena y reactiva el ajuste al abrirla.
+  Sin este plugin, esas escenas se ven con el torso y los brazos cambiados.
+- `load_pose` congela la animación de base: si no, cadera y piernas derivan varios centímetros.
 - Los contactos no se actualizan solos: si mueves a un personaje, usa `refresh_contacts`.
 - `reach` no evita que un brazo atraviese un cuerpo o un mueble; `check_scene` lo avisa.
 - `check_scene` aproxima los cuerpos con cápsulas: no ve ropa, pelo ni dedos.
@@ -63,3 +65,16 @@ Orden recomendado: pose, colocación, contactos, miradas y revisión con `check_
 - El compilador de ScriptLoader falla con `foreach` sobre `Dictionary.Values`; recorre los pares.
 - `dev.sh` comprueba que el plugin compila, lo instala y espera la recarga.
 - Los cambios del MCP a posiciones y huesos no entran en el Ctrl+Z de CharaStudio: usa `undo`.
+
+## Animación (en desarrollo)
+
+`animation.py` escribe pistas normales de Timeline, con alias `mcp:...`; las tuyas nunca se tocan. Pistas probadas:
+`guideObjectRot` y `guideObjectPos` (huesos FK y objetivos IK), `characterMouthOpen`, `characterEyesOpen` y `cameraFOV`.
+El comando interno `record` graba cuadro a cuadro con reloj fijo, y `ffmpeg` lo convierte a WebM.
+
+## Pruebas
+
+`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (algo más de un minuto). Trabajan en una escena
+nueva; la que tengas abierta se guarda antes en `UserData/studio/scene/_mcp_copias`.
+`tests/baseline.py` monta las tres escenas de comparación; `tests/before/` guarda cómo se veían antes de mejorar.
+`references.json` lista las capturas que marcan la calidad buscada.
