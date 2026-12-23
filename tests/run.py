@@ -44,9 +44,10 @@ def setup():
     if setup.ids:
         try:
             s.set_expression(setup.ids[0], "neutral")  # garantiza al menos un paso que deshacer
-            while J(s.undo(1))["remaining"] > setup.steps: pass
-        except s.ToolError: pass  # una prueba anterior reabrió la escena y vació el historial
-        return setup.ids
+            while (left := J(s.undo(1))["remaining"]) > setup.steps: pass
+            if left == setup.steps: return setup.ids
+        except s.ToolError: pass
+        # Una prueba anterior reabrió la escena: sin historial no se puede limpiar, y CharaStudio olvidó las tarjetas.
     s.open_studio_scene()
     a = J(s.add_character(A, position=[-.25, 0, 0]))["id"]
     b = J(s.add_character(B, position=[.25, 0, 0]))["id"]
@@ -329,6 +330,46 @@ def test_vida(a, b):
     v = J(s.export_video("x/uno", width=320, height=180))
     assert v["seconds"] == 4 and v["seam"] < 1.8 and Path(v["file"]).stat().st_size > 5000, v
     fails(s.export_video, "x/uno"); fails(s.export_video, "../x")
+
+
+def test_referencia(a, b):
+    chair = poses.search(legs="cruzadas, derecha encima")
+    assert chair and all(p["posture"] == "sentada en silla" for p in chair)
+    s.load_pose(a, chair[0]["path"]); s.load_pose(b, poses.search(legs="cruzadas, izquierda encima")[0]["path"])
+    s.frame_shot("dos_personajes", a, b, angle=0)
+    where = {o["id"]: o["position"] for o in s.call("scene")["objects"]}
+    r = {o["id"]: o for o in J(s.align_to_image([s.ImageSpot(id=a, x=.3), s.ImageSpot(id=b, x=.7, y=.4)]))}
+    assert abs(r[a]["x"] - .3) < .01 and abs(r[b]["x"] - .7) < .01 and abs(r[b]["y"] - .4) < .01, r
+    s.undo(1); same(where, {o["id"]: o["position"] for o in s.call("scene")["objects"]})
+    fails(s.align_to_image, [s.ImageSpot(id=9999, x=.5)])
+    image, info = s.compare_reference()
+    cast = J(info)["cast"]
+    assert image.data and {c["id"] for c in cast} == {a, b} and cast[0]["face_at"][0] < cast[1]["face_at"][0]
+    assert next(c for c in cast if c["id"] == a)["rodilla_mas_alta"] == "derecha", cast
+    image.data and (TMP / "ref.jpg").write_bytes(image.data)
+    s.compare_reference(str(TMP / "ref.jpg"), focus=[.2, .1, .6, .5]); fails(s.compare_reference, "no/existe.png"); fails(s.compare_reference, None, [.6, 0, .2, 1])
+    eye = s.call("camera")["target"]
+    s.look_at(a, point=[eye[0] + 3, eye[1], eye[2]], head=False)
+    assert "cámara" in J(s.check_scene(None))["gaze"][str(a)]["eyes"]
+
+
+def test_avisos(a, b):
+    s.load_pose(a, pose("de pie", "brazos sueltos"))
+    assert J(s.set_ik(a, [s.IkTarget(bone="cf_j_hand_L", position=bones(a)["cf_j_hand_L"])]))["ok"]
+    assert "cf_j_hand_L" in J(s.set_ik(a, [s.IkTarget(bone="cf_j_hand_L", position=[-3, 1, 0])]))["off_target"]
+    s.load_pose(a, pose("de pie", "brazos sueltos"))
+    tilted = lambda: [i for i in s.call("check")["issues"] if i["type"] == "torso" and i["id"] == a]
+    assert not tilted()
+    s.set_fk(a, [s.FkTarget(bone="cf_j_hips", rotation=[100, 0, 0])]); assert tilted()
+    s.undo(1); assert not tilted()
+    s.load_pose(a, poses.search(posture="sentada en silla")[0]["path"])
+    s.set_fk(a, [s.FkTarget(bone="cf_j_index01_L", rotation=[0, 0, 5])])  # el primer retoque activa FK e IK, y eso ya mueve algún milímetro
+    before = bones(a)
+    r = J(s.drape_skirt(a, "long")); assert r["front"] >= 85, r
+    assert far(before, bones(a)) < .003  # la falda no mueve el cuerpo
+    s.undo(1)
+    s.add_keys(a, [s.MotionTrack(target="cf_j_head", keys=[s.MotionKey(time=0, value=[0, 0, 0]), s.MotionKey(time=2, value=[6, 0, 0])])], duration=4, loop=True)
+    assert J(s.check_scene())["animated"] == [a]
 
 
 if __name__ == "__main__":

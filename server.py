@@ -28,6 +28,7 @@ import gestures as ge
 import idle
 import looks
 import poses
+import reference
 
 KOIKATSU_DIR = Path(os.environ.get("KOIKATSU_DIR", r"D:\Juegos\Koikatsu"))
 ENDPOINT = KOIKATSU_DIR / "BepInEx" / "config" / "CharaStudioMcp.endpoint"
@@ -49,6 +50,11 @@ mcp = MCPServer(
         "1) add_character y find_poses → load_pose o blend_pose, 2) place_relative o sit_on, 3) relax_pose, "
         "4) reach para los contactos, 5) look_at, 6) set_expression, set_hand y attach, 7) add_props y set_map, 8) frame_shot para encuadrar y, "
         "después, apply_look para la luz, 9) check_scene y capture_views; mira siempre la imagen y usa undo si algo empeora.\n"
+        "COPIAR UNA REFERENCIA: antes de tocar nada escribe una ficha por personaje: posición (x, y de la cara en la imagen, de 0 a 1), "
+        "inclinación del tronco, qué pierna cruza y hacia dónde apuntan rodillas y pies, dónde está cada mano, giro y ladeo de la cabeza, y adónde "
+        "van los ojos. No des por hecho que miran a cámara. Orden: cámara → align_to_image → piernas y torso (find_poses con legs) → contactos → miradas → "
+        "ropa (drape_skirt), fondo y luz. Tras cada paso, compare_reference y corrige lo que difiera de la ficha; check_scene sin avisos no significa que "
+        "se parezca. Si una pose base no encaja, cámbiala antes de retocar brazos.\n"
         "BUCLE: escena lista → add_idle por personaje → check_motion → export_video.\n"
         "GESTO O DIÁLOGO: con el bucle ya exportado y sin quitar add_idle → animate_face → add_speech y add_gesture → check_motion y "
         "capture_motion → export_video(loop=False, after=bucle, before=bucle).\n"
@@ -292,7 +298,7 @@ def add_props(
             done = call("drop", id=id, from_height=center[1] + .02, continued=True)
             out.append({"id": id, "on": done["on"], "size": done["size"]})
         return out
-    out = once(work, "add_props")
+    out = once(work, "add_props", seek=False)
     return dump({"items": out, "missing": sorted(set(missing))} if missing else out)
 
 
@@ -319,14 +325,16 @@ def load_pose(id: int, path: str) -> str:
 @mcp.tool()
 def find_poses(
     query: str = "", posture: Literal[*poses.POSTURES] | None = None, mood: Literal[*poses.MOODS] | None = None,
-    gesture: Literal[*poses.GESTURES] | None = None, offset: int = 0, limit: Annotated[int, Field(ge=1, le=24)] = 12,
+    gesture: Literal[*poses.GESTURES] | None = None, legs: Literal[*poses.LEGS] | None = None,
+    offset: int = 0, limit: Annotated[int, Field(ge=1, le=24)] = 12,
 ):
     """Busca en el catálogo revisado de poses y devuelve una hoja de miniaturas (frente y tres cuartos) con sus datos.
 
     query admite palabras en español ("de pie brazos cruzados molesta"). Úsalo antes que find_files: elige mirando
-    la imagen y pasa el path a load_pose o blend_pose. needs="pared": se cae sin una pared detrás o delante.
+    la imagen y pasa el path a load_pose o blend_pose. legs: qué pierna va encima, o hacia qué lado SUYO apuntan las rodillas
+    (de frente a la cámara, su derecha es la izquierda de la imagen). needs="pared": se cae sin una pared detrás o delante.
     """
-    found = poses.search(query, posture, mood, gesture)
+    found = poses.search(query, posture, mood, gesture, legs)
     page = found[offset:offset + limit]
     info = dump({"total": len(found), "poses": page})
     return [Image(data=poses.sheet(page), format="jpeg"), info] if page else info
@@ -339,7 +347,7 @@ def blend_pose(
 ) -> str:
     """Combina poses: piernas y cadera de base, y brazos (con manos) o torso (columna y cabeza) de otras.
 
-    Todos son path de find_poses. Mejor si las poses tienen el torso parecido; si no, usa la misma en torso y arms.
+    Suelta contactos y falda y rehace el torso: úsalo antes de reach, look_at y drape_skirt. Todos son path de find_poses. Mejor si las poses tienen el torso parecido; si no, usa la misma en torso y arms.
     """
     parts = {}
     sources = {"torso": torso, "left": left_arm or arms, "right": right_arm or arms}
@@ -397,7 +405,8 @@ def get_rig(id: int, include_fingers_and_hair: bool = False) -> str:
 def set_ik(id: int, targets: list[IkTarget], relative: bool = False) -> str:
     """Mueve manos, pies, codos, rodillas o cuerpo con IK. Congela la animación.
 
-    relative=True suma los valores a los actuales.
+    relative=True suma los valores a los actuales. off_target: huesos a más de 3 cm de su objetivo, en metros. Corrígelo: un objetivo
+    inalcanzable arrastra la cadera y tumba el torso.
     """
     parts = []
     for t in targets:
@@ -446,6 +455,7 @@ def sit_on(
     """Apoya la cadera de un personaje en un asiento y los pies en el suelo. Carga ANTES una pose sentada (find_poses).
 
     forward: metros hacia el frente desde el centro del asiento. yaw: giro respecto al ítem.
+    Si el ítem está girado (un bloque usado de banco), el personaje hereda ese giro: corrígelo con yaw.
     height: altura del asiento, solo si no se puede leer su malla. floor: altura del suelo; null deja los pies igual.
     """
     done = call("sit_on", id=id, seat_id=seat_id, forward=forward, yaw=yaw, height=height)
@@ -467,6 +477,8 @@ def reach(
     gap: separación en metros. offset: desplaza el punto, en ejes del mundo. fingers: dirección de los dedos.
     body: si el brazo queda casi estirado, el torso se inclina para ayudar (body_lean, en grados).
     Coloca primero a los personajes: si luego se mueven, usa refresh_contacts.
+    El pelo cuenta como superficie: para una mano en la mejilla usa point junto a la cara.
+    Un brazo en alto queda torcido y fino si se fuerza: tómalo de una pose con blend_pose(left_arm=...) y retócalo con set_fk.
     Si reachable es false, acércalos; miss_distance es cuánto faltó para llegar.
     """
     return dump(call("reach", id=id, limb=limb, side=side, gap=gap, fingers=fingers, body=body,
@@ -689,7 +701,9 @@ def refresh(first_continued: bool = False) -> str:
 
 def framing(chars: list[dict], ids: list[int] | None = None) -> list[str]:
     small = Picture.open(io.BytesIO(base64.b64decode(call("capture", width=320, height=180)))).convert("L")
-    return looks.warnings(chars, ids) + ["fondo casi vacío: acerca la cámara, cambia el ángulo o añade objetos"] * looks.empty_background(small, chars)
+    shown = [f"{e['id']}: se ve la ropa interior (x={e['x']:.2f}, y={e['y']:.2f}); usa drape_skirt o cambia piernas o encuadre"
+             for e in call("exposed") if not ids or e["id"] in ids]
+    return looks.warnings(chars, ids) + shown + ["fondo casi vacío: acerca la cámara, cambia el ángulo o añade objetos"] * looks.empty_background(small, chars)
 
 
 @mcp.tool()
@@ -698,10 +712,18 @@ def check_scene(floor: float | None = 0.0) -> str:
     rodillas o muñecas forzados, falta de equilibrio, rigidez, ojos forzados y pies que flotan o se hunden (floor es la altura del suelo; null lo omite).
 
     Los cuerpos se aproximan con cápsulas: no ve ropa, pelo ni dedos. Confirma con capture_views.
-    framing: defectos del encuadre actual (cabezas cortadas, caras tapadas o de espaldas).
+    framing: defectos del encuadre actual (cabezas cortadas, caras tapadas o de espaldas, ropa interior visible).
+    animated: personajes con pistas del MCP; su pose cambia al reproducir o exportar vídeo. Para una imagen fija, clear_tracks(id).
+    gaze: adónde miran cara y ojos de cada uno, en términos de la imagen; compáralo con lo que se pidió.
     """
     found = call("check", floor=floor)
-    found["framing"] = framing(call("shot"))
+    chars = call("shot")
+    found["framing"] = framing(chars)
+    found["gaze"] = {c["id"]: reference.gaze(c, call("camera")) for c in chars}
+    moving = {t.get("object") for t in mine(timeline()) if t["alias"] != "mcp:torso"} & {c["id"] for c in chars}
+    if moving: found["animated"] = sorted(moving)
+    if len(chars) > 2 and all(g["eyes"] == "a cámara" for g in found["gaze"].values()):
+        found["framing"].append("todos miran a cámara: confirma que es lo que se quiere")
     return dump(found)
 
 
@@ -823,6 +845,89 @@ def capture(
 ) -> Image:
     """Captura lo que ve la cámara, sin interfaz ni guías, en el 16:9 de los vídeos. El desenfoque se ve más fuerte cuanto más pequeña es la imagen."""
     return Image(data=base64.b64decode(call("capture", width=width, height=height)), format="jpeg")
+
+
+@mcp.tool()
+def compare_reference(
+    path: str | None = None, focus: Annotated[list[float], Field(min_length=4, max_length=4)] | None = None,
+):
+    """Pone la imagen de referencia junto a la captura actual, con la misma cuadrícula (0.1 por línea), y mide a cada personaje.
+
+    path: ruta completa de la referencia (png, jpg o webp). Si solo está pegada en el chat, omítelo y compara con la que ves, o pide el archivo.
+    focus: [x0, y0, x1, y1] de 0 a 1, para ampliar la misma zona en las dos. Origen arriba a la izquierda.
+    cast va de izquierda a derecha de la imagen, con todo descrito como se ve: posición de cara y manos, tronco, piernas, cabeza y ojos. Contrástalo
+    dato a dato con la ficha de la referencia.
+    """
+    ref = None
+    if path:
+        try: ref = Picture.open(path).convert("RGB")
+        except OSError: raise ToolError(f"No se pudo abrir la imagen: {path}")
+    if focus and not (0 <= focus[0] < focus[2] <= 1 and 0 <= focus[1] < focus[3] <= 1):
+        raise ToolError("focus debe ser [x0, y0, x1, y1], de 0 a 1 y con x0<x1, y0<y1.")
+    ratio = min(3, max(1 / 3, ref.width / ref.height)) if ref else 16 / 9
+    w, h = (1600, round(1600 / ratio)) if ratio >= 1 else (round(1600 * ratio), 1600)
+    now = Picture.open(io.BytesIO(base64.b64decode(call("capture", width=w, height=h)))).convert("RGB")
+    chars = call("shot", aspect=ratio)
+    cast = reference.cast(chars, call("camera"))
+    return [Image(data=reference.sheet([ref, now] if ref else [now], focus or [0, 0, 1, 1]), format="jpeg"), dump({"aspect": round(ratio, 3), "cast": cast})]
+
+
+class ImageSpot(BaseModel):
+    id: int
+    x: Annotated[float, Field(ge=0, le=1)] = Field(description="Horizontal en la imagen: 0 izquierda, 1 derecha")
+    y: Annotated[float, Field(ge=0, le=1)] | None = Field(None, description="Vertical: 0 arriba, 1 abajo. Omítela si está sentado o de pie sobre algo")
+    part: Literal["face", "chest", "hips"] = "face"
+
+
+@mcp.tool()
+def align_to_image(spots: list[ImageSpot], aspect: Annotated[float, Field(ge=.33, le=3)] = 16 / 9) -> str:
+    """Mueve personajes para que su cara, pecho o cadera caiga en un punto del encuadre actual, sin cambiar su distancia a la cámara.
+
+    Sirve para repartir un grupo igual que en una referencia: fija antes la cámara y pasa las x medidas en la imagen.
+    aspect: ancho/alto de la referencia. Después repite los contactos con refresh_contacts si había.
+    """
+    seen = {c["id"]: c for c in call("shot", aspect=aspect)}
+    if any(s.id not in seen for s in spots): raise ToolError("Todos los id deben ser personajes visibles.")
+    if len({s.id for s in spots}) < len(spots): raise ToolError("Indica cada personaje una sola vez.")
+    camera = call("camera")
+    if any(seen[s.id]["view"][s.part][2] <= 0 for s in spots): raise ToolError("Hay un personaje detrás de la cámara.")
+
+    def work():
+        where = {o["id"]: o["position"] for o in call("scene")["objects"]}
+        for s in spots:
+            move = reference.shift(seen[s.id]["view"][s.part], s.x, s.y, camera, aspect)
+            call("transform", id=s.id, position=looks.add(where[s.id], move), continued=True)
+        return {c["id"]: c for c in call("shot", aspect=aspect)}
+    after = once(work, "align_to_image", seek=False)
+    return dump([{"id": s.id, "x": round(after[s.id]["view"][s.part][0], 3), "y": round(1 - after[s.id]["view"][s.part][1], 3)} for s in spots])
+
+
+@mcp.tool()
+def drape_skirt(id: int, length: Literal["short", "long"] = "short", front: Annotated[float, Field(ge=0, le=100)] | None = None) -> str:
+    """Coloca la falda de un personaje SENTADO sobre sus muslos, para que no se levante ni atraviese las piernas.
+
+    short: hasta la rodilla o menos. long: pasa de las rodillas y cae por delante de las piernas (mejor con las rodillas juntas).
+    front: grados que sube la parte de delante; sin él prueba de menos a más hasta que no se vea la ropa interior desde la cámara actual.
+    covered=False: no bastó; cambia piernas, encuadre o ropa. Úsalo al final: load_pose y blend_pose la sueltan. Mira la captura.
+    """
+    if not call("has_skirt", id=id):
+        raise ToolError("Esa ropa no tiene falda, o su falda usa huesos propios y no se puede colocar.")
+
+    def apply(angle):
+        call("set_fk", id=id, continued=True, targets=";".join(f"{b}:{vec(v)}" for b, v in poses.skirt(length, angle).items()))
+        return next((e["pixels"] for e in call("exposed") if e["id"] == id), 0)
+
+    def work():
+        tries = [front] if front is not None else [85, 90, 95] if length == "long" else [46, 52, 58, 64, 70]
+        seen = {}
+        for angle in tries:
+            seen[angle] = apply(angle)
+            if not seen[angle]: return angle, True
+        best = min(tries, key=seen.get)
+        if best != tries[-1]: apply(best)
+        return best, False
+    angle, covered = once(work, "drape_skirt", seek=False)
+    return dump({"front": angle, "covered": covered})
 
 
 def scene_file(name: str) -> Path:
@@ -1380,9 +1485,9 @@ def character(id: int) -> dict:
     return o
 
 
-def once(work, label: str | None = None):
-    """Todo lo que haga work se deshace con un solo undo."""
-    call("tl_seek", time=0)
+def once(work, label: str | None = None, seek: bool = True):
+    """Todo lo que haga work se deshace con un solo undo. seek=False si no anima: volver al instante 0 cambia la pose de quien tenga pistas."""
+    if seek: call("tl_seek", time=0)
     call("apply_scene", label=label or sys._getframe(1).f_code.co_name)
     try:
         return work()

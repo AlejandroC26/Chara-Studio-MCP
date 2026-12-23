@@ -199,7 +199,7 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | «CharaStudio no está abierto o el plugin no cargó» | CharaStudio abierto, el `.cs` en `<Koikatsu>/scripts/` y `KOIKATSU_DIR` correcto |
 | «Falta ffmpeg en el PATH» | Instalar ffmpeg y reiniciar el agente |
 | Se corta al exportar vídeo | Subir el límite de tiempo por herramienta del agente, o probar a 960x540 |
-| Avisa de demasiadas herramientas | Son 59: desactiva otros servidores MCP |
+| Avisa de demasiadas herramientas | Son 62: desactiva otros servidores MCP |
 
 ## Herramientas
 
@@ -210,6 +210,9 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `find_items`, `add_item` | Buscar y agregar ítems, incluidos los de mods |
 | `set_transform`, `remove_object` | Mover, rotar, escalar; quitar lo que agregó el MCP |
 | `find_poses`, `blend_pose` | Buscar en el catálogo con miniaturas; combinar piernas, torso y brazos de varias poses |
+| `compare_reference` | Referencia y captura con la misma cuadrícula, y ficha medida de cada personaje |
+| `align_to_image` | Mover personajes hasta que su cara, pecho o cadera caiga en un punto del encuadre |
+| `drape_skirt` | Colocar la falda de alguien sentado sobre sus muslos |
 | `relax_pose` | Actitud, peso en una pierna y dedos en reposo |
 | `load_pose`, `get_rig`, `set_ik`, `set_fk` | Cargar una pose y ajustarla |
 | `place_relative`, `sit_on` | Colocar a un personaje respecto a otro o en un asiento |
@@ -221,7 +224,7 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `add_light`, `set_light` | Luces direccionales, puntuales y focos |
 | `find_maps`, `set_map` | Escenarios |
 | `refresh_contacts` | Repetir los contactos de `reach` después de mover algo |
-| `check_scene` | Avisar de choques, contactos perdidos, articulaciones forzadas y pies sin apoyo |
+| `check_scene` | Avisar de choques, contactos perdidos, articulaciones forzadas, tronco volcado, ropa interior visible y pies sin apoyo; dice adónde mira cada uno |
 | `save_scene`, `find_scenes`, `apply_scene` | Escenas y poses de grupo reutilizables, con otro reparto si se quiere |
 | `save_studio_scene` | Guardar la escena como archivo propio de CharaStudio |
 | `export_image` | Exportar a WebP en `EXPORT_DIR`, con fondo o transparente |
@@ -251,6 +254,8 @@ Pídelas con tus palabras; entre paréntesis, lo que el agente usa por debajo.
 
 1. **Imagen fija.** «Asmon sentado a la mesa de la cafetería, cansado, mirando a Emma; plano medio, luz de tarde.»
    (`find_poses` → `load_pose` → `sit_on` → `relax_pose` → `look_at` → `set_expression` → `frame_shot` → `apply_look` → `check_scene` → `export_image`)
+   **Copiar una referencia.** «Recrea esta imagen: C:\ruta\referencia.png.» Da la ruta del archivo: una imagen pegada en el chat no se puede medir.
+   (ficha por personaje → cámara → `align_to_image` → `find_poses` con `legs` → `reach` → `look_at` → `drape_skirt` → `compare_reference` tras cada paso)
 2. **Bucle vivo.** «Dale vida a esta escena en un bucle de 6 segundos.» (`add_idle` → `check_motion` → `export_video`)
 3. **Gesto entre bucles.** «Que salude y diga "¡Hola!", y vuelva al bucle.»
    (`animate_face` → `add_speech` → `add_gesture` → `export_video` con `after` y `before`)
@@ -299,6 +304,10 @@ Orden recomendado: `find_poses` → `load_pose` o `blend_pose` → `sit_on` → 
 `catalog/poses.json` tiene las poses revisadas a la vista, sin las sexuales. Para agregar otras, inclúyelas en
 `catalog_build.py` (captura y mide; se puede interrumpir y seguir), anótalas en `catalog_tag.py` y ejecuta ambos.
 `needs: pared` marca las que se caerían sin apoyo. Las actitudes y los dedos en reposo están en `poses.py`.
+
+`legs` (qué pierna cruza, hacia dónde van las rodillas) se calcula en `catalog_tag.py`; solo se etiquetan las poses sentadas claras, así que
+sin etiqueta no significa sin cruzar. `drape_skirt` usa ángulos ajustados a mano: calcularlos por choques con las piernas deformaba la malla.
+No sirve con faldas de mods que llevan huesos propios. La ropa interior visible se mide desde la cámara actual, pintándola de blanco y de negro.
 
 ## Luz y encuadre
 

@@ -17,6 +17,7 @@ MOODS = ("tímida", "segura", "molesta", "relajada", "alegre", "triste", "pensat
 GESTURES = ("brazos cruzados", "manos juntas", "manos atrás", "brazo arriba", "brazos arriba", "mano en la cara", "manos en la cara",
             "mano en la cadera", "manos en la cadera", "mano en la rodilla", "manos en las rodillas", "brazo extendido",
             "brazos extendidos", "brazo suelto", "brazos sueltos")
+LEGS = ("cruzadas, derecha encima", "cruzadas, izquierda encima", "rodillas a su derecha", "rodillas a su izquierda")
 # Grados: chest y head = adelante, giro y ladeo a su derecha; shoulders = subir y adelantar.
 ATTITUDES = {
     "neutral": {},
@@ -47,12 +48,12 @@ def words(text: str) -> set[str]:
     return {re.sub(r"[oa]?s?$", "", w) for w in re.findall(r"\w+", plain(text)) if w not in skip}
 
 
-def search(query="", posture=None, mood=None, gesture=None) -> list[dict]:
+def search(query="", posture=None, mood=None, gesture=None, legs=None) -> list[dict]:
     want, found = words(query), []
     for p in catalog():
-        if posture and p["posture"] != posture or mood and mood not in p["mood"] or gesture and gesture not in p["gesture"]:
+        if posture and p["posture"] != posture or mood and mood not in p["mood"] or gesture and gesture not in p["gesture"] or legs and legs not in p.get("legs", []):
             continue
-        have = words(" ".join([p["posture"], *p["mood"], *p["gesture"], p.get("needs", ""), Path(p["path"]).stem]))
+        have = words(" ".join([p["posture"], *p["mood"], *p["gesture"], *p.get("legs", []), p.get("needs", ""), Path(p["path"]).stem]))
         hits = len(want & have)
         if want and not hits:
             continue
@@ -92,3 +93,14 @@ def relaxed_fingers(side: str, rng: random.Random) -> dict:
         out[f"cf_j_{f}02{s}"] = [0, 0, (17 + 4 * i) * k]
         out[f"cf_j_{f}03{s}"] = [0, 0, (9 + 2 * i) * k]
     return out
+
+
+def skirt(length: str, front: float) -> dict:
+    """Falda de alguien sentado: giros en X de sus ocho tiras (00 delante, 04 detrás). Ajustados a mano; calcularlos por choques deformaba la malla."""
+    x = {f"{c}{n}": 0.0 for c in range(8) for n in range(6)}
+    if length == "short":
+        x |= {"00": front, "10": front * .78, "70": front * .78, "20": front * .08, "60": front * .08}
+    else:  # sube por los muslos y se dobla en las rodillas; los lados se pliegan hacia delante
+        x |= {"00": front, "10": front + 3, "70": front + 3, "03": -6, "13": -5, "73": -5, "04": -70, "14": -72, "74": -72,
+              "22": -90, "62": -90, "23": -40, "63": -40}
+    return {f"cf_j_sk_0{k[0]}_0{k[1]}": [v, 0, 0] for k, v in x.items()}

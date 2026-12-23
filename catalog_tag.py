@@ -1,5 +1,6 @@
 """Convierte catalog/raw.json en catalog/poses.json: postura y gesto medidos con los huesos, actitud anotada a la vista."""
 import json
+import math
 from pathlib import Path
 
 OUT = Path(__file__).parent / "catalog"
@@ -25,6 +26,9 @@ MOODS = {
 }
 # Pensadas para apoyarse en una pared: sin ella parecen caerse.
 WALL = "199 139 140 141 142 143 144 145 146 149 150 151 199 497 529 535 735"
+
+# De silla o banco, aunque sus medidas parezcan de suelo.
+CHAIR = "20 21 227 228 234 237 240 287 723 727"
 
 
 def add(a, b, k=1.0): return [x + y * k for x, y in zip(a, b)]
@@ -86,6 +90,25 @@ def measure(bones: dict) -> tuple[str, list[str]]:
     return posture, sorted({names[t] if tags.count(t) == 2 else t for t in tags})
 
 
+def leg_tags(bones: dict, posture: str) -> list[str]:
+    """Qué pierna cruza por encima y hacia qué lado (suyo) apuntan las rodillas."""
+    if not posture.startswith("sentada"): return []
+    p = {k.removeprefix("cf_j_"): v for k, v in bones.items()}
+    right = [p["thigh00_R"][i] - p["thigh00_L"][i] for i in (0, 2)]
+    size = math.hypot(*right) or 1
+    side = lambda bone: ((p[bone][0] - hips[0]) * right[0] + (p[bone][2] - hips[2]) * right[1]) / size
+    hips = [(a + b) / 2 for a, b in zip(p["thigh00_L"], p["thigh00_R"])]
+    tags, gap = [], p["leg01_R"][1] - p["leg01_L"][1]
+    # Cruzadas: las rodillas (o los tobillos con las rodillas casi juntas) cambian de lado y una queda más alta.
+    if posture == "sentada en silla" and abs(gap) > .04 and (side("leg01_R") < side("leg01_L") + .03 or side("leg03_R") < side("leg03_L") - .05
+                                                               and side("leg01_R") - side("leg01_L") < .12):
+        tags.append("cruzadas, derecha encima" if gap > 0 else "cruzadas, izquierda encima")
+    knees = side("leg01_R"), side("leg01_L")
+    if min(knees) > .06: tags.append("rodillas a su derecha")
+    elif max(knees) < -.06: tags.append("rodillas a su izquierda")
+    return tags
+
+
 def main():
     raw = json.loads((OUT / "raw.json").read_text(encoding="utf-8"))
     number = lambda text: {int(n) for n in text.split()}
@@ -94,9 +117,11 @@ def main():
         if "error" in v or v["n"] in number(EXCLUDED):
             continue
         posture, gesture = measure(v["bones"])
+        if v["n"] in number(CHAIR):
+            posture = "sentada en silla"
         if v["n"] in moods["acción"]:
             posture = "en movimiento"
-        out.append({"n": v["n"], "path": path, "posture": posture, "gesture": gesture,
+        out.append({"n": v["n"], "path": path, "posture": posture, "gesture": gesture, "legs": leg_tags(v["bones"], posture),
                     "mood": [m for m, ids in moods.items() if v["n"] in ids],
                     **({"needs": "pared"} if v["n"] in wall else {}),
                     **({"issues": v["issues"]} if v["issues"] else {})})

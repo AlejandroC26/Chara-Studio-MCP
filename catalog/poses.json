@@ -7,6 +7,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "triste",
@@ -23,6 +24,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -34,6 +36,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -45,6 +48,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -57,6 +61,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -64,6 +69,7 @@
 "path": "~ UFO DOAXVV/[Girl sitting]/2020_0102_2156_58_065.dat",
 "posture": "arrodillada",
 "gesture": [],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -75,6 +81,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ],
@@ -89,6 +96,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "relajada",
 "pensativa"
@@ -101,6 +109,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -110,6 +119,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -119,6 +129,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -131,6 +142,7 @@
 "brazo arriba",
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -141,6 +153,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -150,6 +163,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_hand entra 2.5 cm en su propio head",
@@ -163,6 +177,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "right_hand: muneca doblada 97 grados"
@@ -176,13 +191,15 @@
 "brazo extendido",
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
 "n": 20,
 "path": "~ UFO DOAXVV/[Sitting on the floor]/2020_0102_2152_27_824.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [],
+"legs": [],
 "mood": [],
 "issues": [
 "left_hand entra 2.2 cm en su propio left_thigh"
@@ -191,10 +208,11 @@
 {
 "n": 21,
 "path": "~ UFO DOAXVV/[Sitting on the floor]/2020_0102_2152_42_075.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -209,6 +227,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -219,6 +238,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -228,6 +248,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "right_hand: muneca doblada 89 grados"
@@ -238,6 +259,7 @@
 "path": "~ UFO DOAXVV/[Sitting sideways]/2020_0102_2238_55_871.dat",
 "posture": "tumbada",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -245,6 +267,7 @@
 "path": "~ UFO DOAXVV/[Sitting sideways]/2020_0102_2239_18_522.dat",
 "posture": "arrodillada",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -254,6 +277,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -265,6 +289,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -276,6 +301,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -285,6 +311,7 @@
 "path": "~ UFO DOAXVV/[Standing]/2020_0101_1139_44_053.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -294,6 +321,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -305,6 +333,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -314,6 +343,7 @@
 "path": "~ UFO DOAXVV/[Standing]/2020_0101_1141_44_624.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -325,6 +355,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -336,6 +367,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa",
 "coqueta"
@@ -348,6 +380,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -360,6 +393,7 @@
 "path": "~ UFO DOAXVV/[Standing]/2020_0101_1151_19_190.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -371,6 +405,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "triste"
@@ -386,6 +421,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -397,6 +433,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -409,6 +446,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -421,6 +459,7 @@
 "manos en las rodillas",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 5.7 cm en su propio left_thigh",
@@ -437,6 +476,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -452,6 +492,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "sorprendida"
 ],
@@ -466,6 +507,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -477,6 +519,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -488,6 +531,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -499,6 +543,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -509,6 +554,7 @@
 "brazo extendido",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -520,6 +566,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -532,6 +579,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -543,6 +591,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -555,6 +604,7 @@
 "mano en la cadera",
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "sorprendida"
 ]
@@ -566,6 +616,7 @@
 "gesture": [
 "brazos arriba"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -576,6 +627,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -587,6 +639,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -599,6 +652,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre",
 "hablando"
@@ -611,6 +665,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -622,6 +677,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -634,6 +690,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -646,6 +703,7 @@
 "brazo extendido",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -658,6 +716,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -672,6 +731,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -681,6 +741,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -696,6 +757,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -706,6 +768,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 1.5 cm en su propio right_forearm"
@@ -719,6 +782,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "sorprendida"
 ]
@@ -730,6 +794,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -739,6 +804,7 @@
 "gesture": [
 "manos en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -750,6 +816,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -757,6 +824,7 @@
 "path": "~ UFO DOAXVV/[Standing]/2020_0101_1358_25_512.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -768,6 +836,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -780,6 +849,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -789,6 +859,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -800,6 +871,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -812,6 +884,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -824,6 +897,7 @@
 "brazo arriba",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -833,6 +907,7 @@
 "path": "~AnteKorama/Combat/[Ante][Fist] Punch Under.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -844,6 +919,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -855,6 +931,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -867,6 +944,7 @@
 "brazo extendido",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -878,6 +956,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -890,6 +969,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -902,6 +982,7 @@
 "mano en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -913,6 +994,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura",
 "relajada"
@@ -925,6 +1007,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -932,6 +1015,7 @@
 "path": "~AnteKorama/Combat/[Ante][Jump] Action.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -943,6 +1027,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -952,6 +1037,7 @@
 "path": "~AnteKorama/Combat/[Ante][Rifle] Hip.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -963,6 +1049,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -975,6 +1062,7 @@
 "brazo arriba",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -987,6 +1075,7 @@
 "brazo extendido",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -998,6 +1087,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1010,6 +1100,7 @@
 "brazo suelto",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "right_forearm entra 8.6 cm en su propio right_thigh"
@@ -1022,6 +1113,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "triste",
 "cansada"
@@ -1038,6 +1130,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -1053,6 +1146,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -1064,6 +1158,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -1075,6 +1170,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1086,6 +1182,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -1097,6 +1194,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1109,6 +1207,7 @@
 "brazo extendido",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1120,6 +1219,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -1131,6 +1231,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -1142,6 +1243,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ]
@@ -1153,6 +1255,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "segura",
 "elegante"
@@ -1165,6 +1268,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -1180,6 +1284,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -1194,6 +1299,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -1206,6 +1312,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1215,6 +1322,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -1227,6 +1335,7 @@
 "brazos sueltos",
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -1238,6 +1347,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1245,6 +1355,7 @@
 "path": "~AnteKorama/Cute/[Ante][Up] Playful Lilith.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -1254,6 +1365,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -1263,6 +1375,7 @@
 "path": "~AnteKorama/Katana Poses/[Ante][Ktn] Draw 01.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1272,6 +1385,7 @@
 "path": "~AnteKorama/Katana Poses/[Ante][Ktn] Draw 02.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1281,6 +1395,7 @@
 "path": "~AnteKorama/Katana Poses/[Ante][Ktn] Draw 03.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1292,6 +1407,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -1303,6 +1419,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1314,6 +1431,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1325,6 +1443,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1336,6 +1455,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1347,6 +1467,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "triste"
 ]
@@ -1358,6 +1479,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1370,6 +1492,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1382,6 +1505,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1393,6 +1517,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1402,6 +1527,7 @@
 "path": "~AnteKorama/Katana Poses/[Ante][Ktn] Stance Hibiki.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1413,6 +1539,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1424,6 +1551,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1436,6 +1564,7 @@
 "brazos arriba",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1448,6 +1577,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ],
@@ -1463,6 +1593,7 @@
 "mano en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1472,6 +1603,7 @@
 "path": "~AnteKorama/Wall Poses/[Ante][Wall] Cascade.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -1483,6 +1615,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -1496,6 +1629,7 @@
 "brazo arriba",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [],
 "needs": "pared"
 },
@@ -1507,6 +1641,7 @@
 "brazos arriba",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "needs": "pared",
 "issues": [
@@ -1520,6 +1655,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [],
 "needs": "pared"
 },
@@ -1528,6 +1664,7 @@
 "path": "~AnteKorama/Wall Poses/[Ante][Wall] Longing.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [],
 "needs": "pared"
 },
@@ -1538,6 +1675,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [],
 "needs": "pared"
 },
@@ -1546,6 +1684,7 @@
 "path": "~AnteKorama/Wall Poses/[Ante][Wall] Look Back.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "elegante"
 ],
@@ -1559,6 +1698,7 @@
 "brazo arriba",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ],
@@ -1572,6 +1712,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [],
 "needs": "pared",
 "issues": [
@@ -1584,6 +1725,7 @@
 "path": "~Angerous/2020_1108_1103_59_827.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -1597,6 +1739,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -1607,6 +1750,7 @@
 "path": "~Angerous/2021_0329_1028_09_393.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -1616,6 +1760,7 @@
 "path": "~Angerous/2021_0329_1047_49_007.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -1627,6 +1772,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -1641,6 +1787,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -1653,6 +1800,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -1664,6 +1812,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -1673,6 +1822,7 @@
 "path": "~Angerous/ANG-09.2.1-2.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -1688,6 +1838,7 @@
 "gesture": [
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -1699,6 +1850,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura",
 "hablando"
@@ -1714,6 +1866,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -1725,6 +1878,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre",
 "hablando"
@@ -1737,6 +1891,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1747,6 +1902,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1754,6 +1910,7 @@
 "path": "~Angerous/ANG-09.2.1-9.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -1765,6 +1922,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -1776,6 +1934,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -1788,6 +1947,7 @@
 "brazo extendido",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -1800,6 +1960,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -1811,6 +1972,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1821,6 +1983,7 @@
 "brazos cruzados",
 "brazos extendidos"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1830,6 +1993,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1839,6 +2003,7 @@
 "gesture": [
 "brazos arriba"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -1850,6 +2015,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1857,6 +2023,7 @@
 "path": "~Shoe/2019_0726_1902_08_066.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -1866,6 +2033,7 @@
 "path": "~Shoe/2019_0726_1930_43_426.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -1873,6 +2041,7 @@
 "path": "~Shoe/2019_0726_2004_17_339.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre",
 "sorprendida"
@@ -1885,6 +2054,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "sorprendida"
 ]
@@ -1896,6 +2066,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1905,6 +2076,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ],
@@ -1920,6 +2092,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_shin entra 2.4 cm en su propio right_shin"
@@ -1932,6 +2105,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -1944,6 +2118,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -1956,6 +2131,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1965,6 +2141,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1974,6 +2151,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -1984,6 +2162,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 1.8 cm en su propio right_forearm"
@@ -1996,6 +2175,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "acción"
 ],
@@ -2010,6 +2190,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2019,6 +2200,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2028,6 +2210,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2037,6 +2220,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2046,6 +2230,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ],
@@ -2060,6 +2245,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -2071,6 +2257,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -2080,6 +2267,7 @@
 "path": "~Vible/vible lie/2021_0901_2159_43_598.dat",
 "posture": "arrodillada",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -2087,6 +2275,7 @@
 "path": "~Vible/vible lie/2021_0901_2238_49_133.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -2096,6 +2285,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -2110,6 +2300,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -2122,13 +2313,17 @@
 "brazo suelto",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": []
 },
 {
 "n": 227,
 "path": "~Vible/vible sitting/2021_0301_1425_10_668.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [],
+"legs": [
+"rodillas a su izquierda"
+],
 "mood": [
 "cansada"
 ],
@@ -2141,10 +2336,11 @@
 {
 "n": 228,
 "path": "~Vible/vible sitting/2021_0301_1430_04_653.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -2157,6 +2353,7 @@
 "brazos cruzados",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 2.5 cm en su propio left_thigh",
@@ -2173,6 +2370,7 @@
 "brazo suelto",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -2186,6 +2384,7 @@
 "path": "~Vible/vible sitting/2021_0301_1439_17_833.dat",
 "posture": "sentada en el suelo",
 "gesture": [],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -2201,6 +2400,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -2216,6 +2416,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ],
@@ -2227,10 +2428,11 @@
 {
 "n": 234,
 "path": "~Vible/vible sitting/2021_0301_1446_03_298.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada",
 "elegante"
@@ -2246,6 +2448,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -2253,10 +2456,11 @@
 {
 "n": 237,
 "path": "~Vible/vible sitting/2021_0301_1451_07_930.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -2272,6 +2476,7 @@
 "brazo suelto",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -2286,6 +2491,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -2296,8 +2502,9 @@
 {
 "n": 240,
 "path": "~Vible/vible sitting/2021_0301_1507_09_047.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [],
+"legs": [],
 "mood": [
 "segura",
 "relajada"
@@ -2309,6 +2516,9 @@
 "posture": "sentada en silla",
 "gesture": [
 "brazo suelto"
+],
+"legs": [
+"cruzadas, izquierda encima"
 ],
 "mood": [
 "relajada",
@@ -2326,6 +2536,7 @@
 "manos en las rodillas",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -2344,6 +2555,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 5.3 cm en su propio right_forearm",
@@ -2357,6 +2569,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -2368,6 +2581,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -2379,6 +2593,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2386,6 +2601,7 @@
 "path": "~Vible/vible sitting/2021_0302_2211_02_791.dat",
 "posture": "arrodillada",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -2395,6 +2611,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "triste"
@@ -2407,6 +2624,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2417,6 +2635,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -2426,6 +2645,7 @@
 "path": "~Vible/vible sitting/2021_0304_2154_49_475.dat",
 "posture": "sentada en silla",
 "gesture": [],
+"legs": [],
 "mood": [
 "tímida",
 "elegante"
@@ -2442,6 +2662,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "relajada",
 "elegante"
@@ -2457,6 +2678,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "relajada"
@@ -2474,6 +2696,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "relajada"
@@ -2489,6 +2712,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -2498,6 +2722,9 @@
 "path": "~Vible/vible sitting/2021_0304_2344_21_441.dat",
 "posture": "sentada en silla",
 "gesture": [],
+"legs": [
+"cruzadas, izquierda encima"
+],
 "mood": [
 "relajada"
 ]
@@ -2507,6 +2734,7 @@
 "path": "~Vible/vible sitting/2021_0304_2351_53_591.dat",
 "posture": "arrodillada",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -2516,6 +2744,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2526,6 +2755,7 @@
 "mano en la cadera",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2533,6 +2763,7 @@
 "path": "~Vible/vible sitting/2021_0306_0056_20_681.dat",
 "posture": "agachada",
 "gesture": [],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -2548,6 +2779,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -2560,6 +2792,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "sorprendida"
@@ -2570,6 +2803,9 @@
 "path": "~Vible/vible sitting/2021_0306_1645_35_592.dat",
 "posture": "sentada en silla",
 "gesture": [],
+"legs": [
+"cruzadas, derecha encima"
+],
 "mood": [
 "hablando"
 ]
@@ -2582,6 +2818,7 @@
 "brazo extendido",
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2591,6 +2828,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 2.2 cm en su propio left_thigh"
@@ -2603,6 +2841,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "triste",
 "cansada"
@@ -2619,6 +2858,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -2631,6 +2871,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "triste"
 ]
@@ -2643,6 +2884,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "sorprendida"
@@ -2658,6 +2900,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -2669,6 +2912,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -2681,6 +2925,7 @@
 "mano en la cara",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "triste"
 ],
@@ -2698,6 +2943,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "sorprendida"
@@ -2713,6 +2959,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2722,6 +2969,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -2729,6 +2977,7 @@
 "path": "~Vible/vible sitting/2021_0401_2353_09_175.dat",
 "posture": "sentada en el suelo",
 "gesture": [],
+"legs": [],
 "mood": [],
 "issues": [
 "right_forearm entra 2.9 cm en su propio head",
@@ -2742,6 +2991,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "triste",
 "pensativa"
@@ -2750,10 +3000,13 @@
 {
 "n": 287,
 "path": "~Vible/vible sitting/2021_0402_0044_31_947.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [
 "brazo suelto",
 "mano en la rodilla"
+],
+"legs": [
+"cruzadas, derecha encima"
 ],
 "mood": [
 "pensativa"
@@ -2770,6 +3023,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "triste"
 ],
@@ -2786,6 +3040,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -2805,6 +3060,7 @@
 "brazo suelto",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "triste"
 ],
@@ -2820,6 +3076,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "triste"
 ],
@@ -2835,6 +3092,7 @@
 "brazos extendidos",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -2849,6 +3107,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "segura",
 "molesta"
@@ -2864,6 +3123,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -2875,6 +3135,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -2886,6 +3147,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -2901,6 +3163,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -2912,6 +3175,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 4.4 cm en su propio left_thigh",
@@ -2927,6 +3191,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -2943,6 +3208,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -2957,6 +3223,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -2971,6 +3238,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -2980,6 +3248,7 @@
 "path": "~Vible/vible standing v0.4/2021_0917_2151_39_631.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -2991,6 +3260,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -3002,6 +3272,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -3014,6 +3285,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -3026,6 +3298,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3035,6 +3308,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -3044,6 +3318,7 @@
 "path": "~Vible/vible standing v0.4/2021_0918_0002_17_802.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -3051,6 +3326,7 @@
 "path": "~Vible/vible standing v0.4/2021_0918_0004_07_896.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -3062,6 +3338,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -3073,6 +3350,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_hand entra 1.5 cm en su propio head"
@@ -3085,6 +3363,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -3094,6 +3373,7 @@
 "path": "~Vible/vible standing v0.4/2021_0918_0027_04_075.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -3108,6 +3388,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -3119,6 +3400,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -3134,6 +3416,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -3150,6 +3433,7 @@
 "brazo arriba",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -3165,6 +3449,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -3176,6 +3461,7 @@
 "gesture": [
 "manos en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -3188,6 +3474,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 5.4 cm en su propio left_thigh",
@@ -3201,6 +3488,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -3216,6 +3504,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -3228,6 +3517,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3235,6 +3525,7 @@
 "path": "~Vible/vible standing v0.4/2021_0918_1130_19_930.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [],
 "issues": [
 "right_forearm entra 5.2 cm en su propio head",
@@ -3248,6 +3539,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -3259,6 +3551,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_hand: muneca doblada 86 grados"
@@ -3272,6 +3565,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -3288,6 +3582,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -3299,6 +3594,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -3311,6 +3607,7 @@
 "brazo suelto",
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -3323,6 +3620,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3332,6 +3630,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -3343,6 +3642,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -3354,6 +3654,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3363,6 +3664,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3373,6 +3675,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -3387,6 +3690,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -3396,6 +3700,7 @@
 "path": "~Vible/vible standing v0.4/2021_0918_1637_08_895.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre",
 "hablando"
@@ -3408,6 +3713,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -3420,6 +3726,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -3432,6 +3739,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -3444,6 +3752,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 2.2 cm en su propio right_forearm"
@@ -3456,6 +3765,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -3471,6 +3781,7 @@
 "brazos arriba",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -3482,6 +3793,7 @@
 "gesture": [
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -3496,6 +3808,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3505,6 +3818,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -3519,6 +3833,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -3535,6 +3850,7 @@
 "mano en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -3546,6 +3862,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -3557,6 +3874,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -3568,6 +3886,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ],
@@ -3583,6 +3902,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -3594,6 +3914,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -3608,6 +3929,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -3619,6 +3941,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ],
@@ -3634,6 +3957,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ],
@@ -3650,6 +3974,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -3663,6 +3988,7 @@
 "path": "~Vible/vible standing v0.4/2021_0919_0101_34_017.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -3678,6 +4004,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -3689,6 +4016,7 @@
 "gesture": [
 "manos atrás"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 3.2 cm en su propio right_forearm"
@@ -3701,6 +4029,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ],
@@ -3716,6 +4045,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_hand entra 3.8 cm en su propio head",
@@ -3730,6 +4060,7 @@
 "mano en la cadera",
 "manos atrás"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3739,6 +4070,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -3754,6 +4086,7 @@
 "brazo suelto",
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -3769,6 +4102,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -3780,6 +4114,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3789,6 +4124,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "sorprendida"
 ],
@@ -3803,6 +4139,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -3812,6 +4149,7 @@
 "path": "~Vible/vible standing v0.4/2021_0920_0137_30_115.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre",
 "hablando"
@@ -3827,6 +4165,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -3838,6 +4177,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3847,6 +4187,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -3858,6 +4199,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 3.2 cm en su propio right_forearm"
@@ -3870,6 +4212,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 5.9 cm en su propio right_forearm"
@@ -3880,6 +4223,7 @@
 "path": "~Vible/vible standing v0.4/2021_0920_0217_44_801.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre",
 "hablando"
@@ -3892,6 +4236,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -3903,6 +4248,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -3914,6 +4260,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -3925,6 +4272,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -3936,6 +4284,7 @@
 "gesture": [
 "brazos arriba"
 ],
+"legs": [],
 "mood": [
 "triste"
 ],
@@ -3952,6 +4301,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -3963,6 +4313,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -3973,6 +4324,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -3985,6 +4337,7 @@
 "brazo suelto",
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -3994,6 +4347,7 @@
 "path": "~Vible/vible standing v0.4/2021_0920_0349_22_874.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4005,6 +4359,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "molesta",
 "pensativa"
@@ -4015,6 +4370,7 @@
 "path": "~Vible/vible standing v0.4/2021_0920_0408_33_293.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -4029,6 +4385,7 @@
 "path": "~Vible/vible standing v0.4/2021_0920_2121_35_134.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -4040,6 +4397,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -4051,6 +4409,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -4062,6 +4421,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -4073,6 +4433,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4085,6 +4446,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -4099,6 +4461,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -4111,6 +4474,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4120,6 +4484,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -4133,6 +4498,7 @@
 "mano en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -4147,6 +4513,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "sorprendida"
 ]
@@ -4156,6 +4523,7 @@
 "path": "~Vible/vible standing v0.4/2021_0920_2218_16_322.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -4163,6 +4531,7 @@
 "path": "~Vible/vible standing v0.4/2021_0920_2228_28_074.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4174,6 +4543,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -4188,6 +4558,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -4202,6 +4573,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -4217,6 +4589,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4228,6 +4601,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 1.5 cm en su propio right_forearm"
@@ -4240,6 +4614,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4249,6 +4624,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -4263,6 +4639,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4273,6 +4650,7 @@
 "brazo arriba",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -4288,6 +4666,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -4299,6 +4678,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "sorprendida"
 ]
@@ -4311,6 +4691,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4321,6 +4702,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4330,6 +4712,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4341,6 +4724,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4350,6 +4734,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -4361,6 +4746,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4372,6 +4758,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -4381,6 +4768,7 @@
 "path": "~Vible/vible standing v0.4/2021_0921_1311_16_931.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -4395,6 +4783,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -4407,6 +4796,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -4419,6 +4809,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4428,6 +4819,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "sorprendida",
 "hablando"
@@ -4441,6 +4833,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -4453,6 +4846,7 @@
 "brazo suelto",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -4462,6 +4856,7 @@
 "path": "~Vible/vible standing v0.4/2021_0921_1405_28_230.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4471,6 +4866,7 @@
 "path": "~Vible/vible standing v0.4/2021_0921_1412_39_109.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4482,6 +4878,7 @@
 "gesture": [
 "manos en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -4497,6 +4894,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4507,6 +4905,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -4518,6 +4917,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -4533,6 +4933,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -4544,6 +4945,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4554,6 +4956,7 @@
 "brazo suelto",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 3.2 cm en su propio left_thigh",
@@ -4567,6 +4970,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4574,6 +4978,7 @@
 "path": "~Vible/vible standing v0.4/2021_0921_1506_55_156.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -4585,6 +4990,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -4601,6 +5007,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4613,6 +5020,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -4622,6 +5030,7 @@
 "path": "~Vible/vible standing v0.4/2021_0922_0045_43_537.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -4631,6 +5040,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -4643,6 +5053,7 @@
 "brazo extendido",
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -4654,6 +5065,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ]
@@ -4665,6 +5077,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -4677,6 +5090,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_shin entra 2.6 cm en su propio right_shin"
@@ -4690,6 +5104,7 @@
 "brazo arriba",
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4699,6 +5114,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "segura",
 "molesta"
@@ -4714,6 +5130,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4725,6 +5142,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4734,6 +5152,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4744,6 +5163,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4755,6 +5175,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -4762,6 +5183,7 @@
 "path": "~Vible/vible standing v0.4/2021_0922_0200_59_042.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre"
 ],
@@ -4777,6 +5199,7 @@
 "brazo suelto",
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -4791,6 +5214,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ]
@@ -4800,6 +5224,7 @@
 "path": "~Vible/vible standing v0.4/2021_0922_0211_30_078.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [],
 "issues": [
 "left_hand entra 1.5 cm en su propio left_thigh"
@@ -4813,6 +5238,7 @@
 "mano en la cadera",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 4.8 cm en su propio left_thigh",
@@ -4827,6 +5253,7 @@
 "brazos extendidos",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 5.3 cm en su propio right_forearm"
@@ -4839,6 +5266,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -4850,6 +5278,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre",
 "hablando"
@@ -4862,6 +5291,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -4874,6 +5304,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -4889,6 +5320,7 @@
 "brazos arriba",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -4900,6 +5332,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -4911,6 +5344,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -4923,6 +5357,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 2.4 cm en su propio right_forearm",
@@ -4937,6 +5372,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -4946,6 +5382,7 @@
 "path": "~Vible/vible standing v0.4/2021_0922_2323_06_529.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": []
 },
 {
@@ -4956,6 +5393,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -4967,6 +5405,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ],
@@ -4979,6 +5418,7 @@
 "path": "~Vible/vible standing v0.4/2021_0922_2334_54_399.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre",
 "hablando"
@@ -4992,6 +5432,7 @@
 "brazo suelto",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -5006,6 +5447,7 @@
 "path": "~Vible/vible standing v0.4/2021_0922_2340_53_214.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -5021,6 +5463,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -5030,6 +5473,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -5042,6 +5486,7 @@
 "brazo arriba",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ],
@@ -5054,6 +5499,7 @@
 "path": "~Vible/vible standing v0.4/2021_0923_0008_07_539.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -5069,6 +5515,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -5080,6 +5527,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -5091,6 +5539,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -5103,6 +5552,7 @@
 "brazo suelto",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -5112,6 +5562,7 @@
 "path": "~Vible/vible standing v0.4/2021_0923_0028_34_382.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre",
 "hablando"
@@ -5124,6 +5575,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5136,6 +5588,7 @@
 "mano en la cara",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -5152,6 +5605,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "needs": "pared",
 "issues": [
@@ -5167,6 +5621,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5178,6 +5633,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "right_forearm entra 3.9 cm en su propio left_thigh",
@@ -5192,6 +5648,7 @@
 "mano en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -5204,6 +5661,7 @@
 "path": "~Vible/vible standing v0.4/2021_0923_2303_57_584.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -5215,6 +5673,7 @@
 "gesture": [
 "manos en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -5231,6 +5690,7 @@
 "gesture": [
 "brazos arriba"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -5243,6 +5703,7 @@
 "brazo arriba",
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -5253,6 +5714,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -5262,6 +5724,7 @@
 "path": "~Vible/vible standing v0.4/2021_0923_2334_03_417.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "elegante"
 ],
@@ -5276,6 +5739,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -5287,6 +5751,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -5296,6 +5761,7 @@
 "path": "~Vible/vible standing v0.4/2021_0923_2349_47_051.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -5308,6 +5774,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -5319,6 +5786,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5328,6 +5796,7 @@
 "path": "~Vible/vible standing v0.4/2021_0924_0013_28_106.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -5343,6 +5812,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -5355,6 +5825,7 @@
 "path": "~Vible/vible standing v0.4/2021_0924_2312_56_904.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -5369,6 +5840,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -5381,6 +5853,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -5390,6 +5863,7 @@
 "path": "~Vible/vible standing v0.4/2021_0924_2328_30_463.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -5401,6 +5875,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5412,6 +5887,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5423,6 +5899,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ]
@@ -5435,6 +5912,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 3.3 cm en su propio right_forearm"
@@ -5447,6 +5925,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -5458,6 +5937,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -5470,6 +5950,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 2.4 cm en su propio right_forearm"
@@ -5482,6 +5963,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -5494,6 +5976,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "sorprendida"
@@ -5506,6 +5989,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -5520,6 +6004,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5531,6 +6016,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "segura",
 "molesta"
@@ -5547,6 +6033,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5559,6 +6046,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -5568,6 +6056,7 @@
 "path": "~Vible/vible standing v0.4/2021_0924_2343_54_678.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [],
 "issues": [
 "left_hand entra 4.1 cm en su propio head"
@@ -5578,6 +6067,7 @@
 "path": "~Vible/vible standing v0.4/2021_0924_2344_19_827.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre",
 "hablando"
@@ -5590,6 +6080,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -5601,6 +6092,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -5617,6 +6109,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 7.6 cm en su propio left_thigh",
@@ -5630,6 +6123,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "right_hand: muneca doblada 93 grados"
@@ -5640,6 +6134,7 @@
 "path": "~Vible/vible standing v0.4/2021_0924_2347_40_460.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 3.5 cm en su propio right_forearm"
@@ -5653,6 +6148,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -5662,6 +6158,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -5672,6 +6169,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ],
@@ -5687,6 +6185,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -5699,6 +6198,7 @@
 "brazo arriba",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ],
@@ -5715,6 +6215,9 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [
+"cruzadas, izquierda encima"
+],
 "mood": [
 "pensativa"
 ],
@@ -5729,6 +6232,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -5740,6 +6244,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -5752,6 +6257,7 @@
 "brazo extendido",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -5762,6 +6268,7 @@
 "brazo arriba",
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "alegre",
 "acción"
@@ -5774,6 +6281,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5785,6 +6293,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -5796,6 +6305,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5807,6 +6317,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -5818,6 +6329,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -5827,6 +6339,9 @@
 "path": "~Duck/Beauty/Beauty Pose 2.dat",
 "posture": "sentada en silla",
 "gesture": [],
+"legs": [
+"cruzadas, derecha encima"
+],
 "mood": [
 "hablando"
 ]
@@ -5839,6 +6354,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "sorprendida"
 ]
@@ -5850,6 +6366,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -5861,6 +6378,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ],
@@ -5876,6 +6394,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -5885,6 +6404,7 @@
 "gesture": [
 "brazos arriba"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -5899,6 +6419,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre",
 "acción"
@@ -5915,6 +6436,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -5927,6 +6449,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -5939,6 +6462,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -5950,6 +6474,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -5961,6 +6486,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -5972,6 +6498,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -5984,6 +6511,7 @@
 "brazo suelto",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -5995,6 +6523,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -6006,6 +6535,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -6017,6 +6547,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -6029,6 +6560,7 @@
 "brazo extendido",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -6038,6 +6570,7 @@
 "path": "~Duck/Bent Over/Casual Cute 2.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -6049,6 +6582,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -6060,6 +6594,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -6074,6 +6609,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -6088,6 +6624,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -6099,6 +6636,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6110,6 +6648,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -6121,6 +6660,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -6133,6 +6673,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -6145,6 +6686,7 @@
 "path": "~Duck/Combat/Brawler 5.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6156,6 +6698,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6167,6 +6710,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6179,6 +6723,7 @@
 "brazo extendido",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6191,6 +6736,7 @@
 "brazo extendido",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -6203,6 +6749,7 @@
 "brazo arriba",
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6214,6 +6761,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -6227,6 +6775,7 @@
 "mano en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6238,6 +6787,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6247,6 +6797,7 @@
 "path": "~Duck/Combat/Caster 7.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6259,6 +6810,7 @@
 "brazos cruzados",
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "acción"
 ],
@@ -6274,6 +6826,7 @@
 "brazo arriba",
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6285,6 +6838,7 @@
 "gesture": [
 "brazos arriba"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6296,6 +6850,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6305,6 +6860,7 @@
 "path": "~Duck/Combat/Charge 4.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6316,6 +6872,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6327,6 +6884,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6339,6 +6897,7 @@
 "brazo arriba",
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6350,6 +6909,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6361,6 +6921,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6372,6 +6933,7 @@
 "gesture": [
 "brazos arriba"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6381,6 +6943,7 @@
 "path": "~Duck/Combat/FlowingWater.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -6392,6 +6955,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6403,6 +6967,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6414,6 +6979,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ],
@@ -6428,6 +6994,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6440,6 +7007,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6451,6 +7019,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6463,6 +7032,7 @@
 "brazo extendido",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -6474,6 +7044,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6485,6 +7056,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6494,6 +7066,7 @@
 "path": "~Duck/Combat/Highkick 2.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6505,6 +7078,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -6517,6 +7091,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -6529,6 +7104,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ],
@@ -6544,6 +7120,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6553,6 +7130,7 @@
 "path": "~Duck/Combat/KatanaReady.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6564,6 +7142,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6575,6 +7154,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6586,6 +7166,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6595,6 +7176,7 @@
 "path": "~Duck/Combat/LD Mili.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -6606,6 +7188,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -6617,6 +7200,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ],
@@ -6632,6 +7216,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6643,6 +7228,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6654,6 +7240,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -6663,6 +7250,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6675,6 +7263,7 @@
 "brazo extendido",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6686,6 +7275,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -6697,6 +7287,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6708,6 +7299,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6720,6 +7312,7 @@
 "brazo extendido",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6732,6 +7325,7 @@
 "brazo suelto",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6743,6 +7337,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6754,6 +7349,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6763,6 +7359,7 @@
 "path": "~Duck/Combat/Weapon Pose 2.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6774,6 +7371,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -6785,6 +7383,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -6796,6 +7395,7 @@
 "gesture": [
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "acción"
 ],
@@ -6811,6 +7411,7 @@
 "mano en la cadera",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -6827,6 +7428,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6838,6 +7440,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6849,6 +7452,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6861,6 +7465,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "sorprendida"
@@ -6876,6 +7481,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -6888,6 +7494,7 @@
 "brazo extendido",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6899,6 +7506,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -6910,6 +7518,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6922,6 +7531,7 @@
 "brazo extendido",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6934,6 +7544,7 @@
 "mano en la cara",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "pensativa",
 "cansada"
@@ -6947,6 +7558,7 @@
 "brazo extendido",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -6956,6 +7568,7 @@
 "path": "~Duck/Meme/STX 158 Rap.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ],
@@ -6968,6 +7581,7 @@
 "path": "~Duck/Meme/STX 159 Rap.dat",
 "posture": "arrodillada",
 "gesture": [],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -6979,6 +7593,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -6990,6 +7605,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -7001,6 +7617,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7011,6 +7628,9 @@
 "posture": "sentada en el suelo",
 "gesture": [
 "brazo extendido"
+],
+"legs": [
+"rodillas a su derecha"
 ],
 "mood": [
 "relajada"
@@ -7027,6 +7647,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -7042,6 +7663,7 @@
 "brazo suelto",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "relajada",
 "triste"
@@ -7057,6 +7679,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -7068,6 +7691,7 @@
 "gesture": [
 "brazos extendidos"
 ],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -7077,6 +7701,7 @@
 "path": "~Duck/Sitting/Crouch 5.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ],
@@ -7092,6 +7717,7 @@
 "brazo suelto",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "triste"
 ],
@@ -7109,6 +7735,7 @@
 "brazo suelto",
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [
 "triste"
 ],
@@ -7125,6 +7752,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -7141,6 +7769,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7152,6 +7781,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ],
@@ -7168,6 +7798,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7177,6 +7808,7 @@
 "path": "~Duck/Sitting/SD Selfie2.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -7186,6 +7818,7 @@
 "path": "~Duck/Sitting/SD Selfie3.dat",
 "posture": "en movimiento",
 "gesture": [],
+"legs": [],
 "mood": [
 "acción"
 ]
@@ -7198,6 +7831,10 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [
+"cruzadas, derecha encima",
+"rodillas a su derecha"
+],
 "mood": []
 },
 {
@@ -7207,6 +7844,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -7223,6 +7861,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -7232,6 +7871,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 2.5 cm en su propio right_forearm"
@@ -7245,6 +7885,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -7254,6 +7895,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ],
@@ -7270,6 +7912,7 @@
 "brazo arriba",
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -7282,6 +7925,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7293,6 +7937,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -7305,6 +7950,7 @@
 "brazo extendido",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura",
 "hablando"
@@ -7317,6 +7963,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -7324,6 +7971,7 @@
 "path": "~Duck/Standing/ST 142 QT Leg.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -7335,6 +7983,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -7346,6 +7995,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -7357,6 +8007,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "sorprendida"
 ]
@@ -7368,6 +8019,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 1.5 cm en su propio right_forearm"
@@ -7381,6 +8033,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -7392,6 +8045,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -7402,6 +8056,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -7413,6 +8068,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -7424,6 +8080,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "elegante"
 ]
@@ -7436,6 +8093,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -7446,6 +8104,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -7461,6 +8120,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -7472,6 +8132,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -7487,6 +8148,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa",
 "hablando"
@@ -7499,6 +8161,7 @@
 "gesture": [
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -7509,6 +8172,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "triste"
 ]
@@ -7521,6 +8185,7 @@
 "brazos extendidos",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -7532,6 +8197,7 @@
 "gesture": [
 "mano en la rodilla"
 ],
+"legs": [],
 "mood": [],
 "issues": [
 "left_forearm entra 2.7 cm en su propio left_thigh",
@@ -7542,11 +8208,12 @@
 {
 "n": 723,
 "path": "~Duck/v11 Kyle/Sits/Poolup.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -7562,6 +8229,7 @@
 "brazos sueltos",
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -7577,6 +8245,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7584,11 +8253,12 @@
 {
 "n": 727,
 "path": "~Duck/v11 Kyle/Sits/Sit2.dat",
-"posture": "sentada en el suelo",
+"posture": "sentada en silla",
 "gesture": [
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7600,6 +8270,7 @@
 "gesture": [
 "brazo arriba"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -7611,6 +8282,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "triste",
@@ -7625,6 +8297,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "pensativa"
@@ -7637,6 +8310,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7648,6 +8322,7 @@
 "gesture": [
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -7662,6 +8337,7 @@
 "gesture": [
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -7676,6 +8352,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [],
 "needs": "pared",
 "issues": [
@@ -7689,6 +8366,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -7698,6 +8376,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7710,6 +8389,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7722,6 +8402,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7734,6 +8415,7 @@
 "manos en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7745,6 +8427,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -7757,6 +8440,7 @@
 "brazo extendido",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -7769,6 +8453,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7780,6 +8465,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "alegre"
 ]
@@ -7791,6 +8477,7 @@
 "gesture": [
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -7802,6 +8489,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ],
@@ -7817,6 +8505,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -7824,6 +8513,7 @@
 "path": "~Duck/v11 Kyle/Stands/Masculine1.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -7836,6 +8526,7 @@
 "brazo suelto",
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -7847,6 +8538,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -7858,6 +8550,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -7869,6 +8562,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta",
 "pensativa"
@@ -7886,6 +8580,7 @@
 "brazo suelto",
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -7897,6 +8592,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -7908,6 +8604,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -7919,6 +8616,7 @@
 "gesture": [
 "brazos cruzados"
 ],
+"legs": [],
 "mood": [
 "molesta"
 ]
@@ -7930,6 +8628,7 @@
 "gesture": [
 "brazos sueltos"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -7942,6 +8641,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "pensativa"
 ]
@@ -7953,6 +8653,7 @@
 "gesture": [
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -7962,6 +8663,7 @@
 "path": "~Duck/v11 Kyle/Stands/Summ2.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -7973,6 +8675,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -7984,6 +8687,7 @@
 "gesture": [
 "mano en la cadera"
 ],
+"legs": [],
 "mood": [
 "segura"
 ]
@@ -7996,6 +8700,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ],
@@ -8008,6 +8713,7 @@
 "path": "~Duck/v12/B4 Yawn.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "triste",
 "cansada"
@@ -8021,6 +8727,7 @@
 "brazo suelto",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -8030,6 +8737,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "segura",
 "molesta"
@@ -8043,6 +8751,7 @@
 "brazo suelto",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -8054,6 +8763,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ]
@@ -8065,6 +8775,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -8074,6 +8785,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "triste"
@@ -8090,6 +8802,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -8101,6 +8814,7 @@
 "gesture": [
 "manos en la cara"
 ],
+"legs": [],
 "mood": [
 "cansada"
 ],
@@ -8115,6 +8829,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ],
@@ -8130,6 +8845,7 @@
 "brazo arriba",
 "mano en la cara"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -8140,6 +8856,7 @@
 "brazo suelto",
 "manos atrás"
 ],
+"legs": [],
 "mood": [
 "relajada"
 ]
@@ -8152,6 +8869,7 @@
 "mano en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "pensativa",
 "hablando"
@@ -8164,6 +8882,7 @@
 "gesture": [
 "manos juntas"
 ],
+"legs": [],
 "mood": []
 },
 {
@@ -8174,6 +8893,7 @@
 "brazos cruzados",
 "manos en las rodillas"
 ],
+"legs": [],
 "mood": [
 "segura",
 "elegante"
@@ -8193,6 +8913,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "coqueta"
 ]
@@ -8204,6 +8925,7 @@
 "gesture": [
 "mano en la cara"
 ],
+"legs": [],
 "mood": [
 "molesta",
 "pensativa"
@@ -8214,6 +8936,7 @@
 "path": "~Duck/v12/Wine Glass 2.dat",
 "posture": "de pie",
 "gesture": [],
+"legs": [],
 "mood": [
 "hablando"
 ]
@@ -8226,6 +8949,7 @@
 "mano en la cara",
 "manos juntas"
 ],
+"legs": [],
 "mood": [
 "tímida"
 ]
@@ -8237,6 +8961,7 @@
 "gesture": [
 "brazo suelto"
 ],
+"legs": [],
 "mood": [
 "tímida",
 "hablando"
@@ -8249,6 +8974,7 @@
 "gesture": [
 "brazo extendido"
 ],
+"legs": [],
 "mood": []
 }
 ]

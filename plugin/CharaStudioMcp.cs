@@ -265,6 +265,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "sit_on": return SitOn(a);
             case "refresh_contacts": return RefreshContacts();
             case "check": return CheckScene(a);
+            case "has_skirt": return HasSkirt(GetChar(a));
+            case "exposed": return Exposed(a);
             case "face": return SetFace(a);
             case "hand": return SetHand(a);
             case "options": return Options(a);
@@ -1267,6 +1269,9 @@ public class CharaStudioMcpBridge : MonoBehaviour
             float off = SegmentDistance(mass, mass, p + toe, q + toe);
             if (off > 0.13f * k && !Leaning(c, chest, k)) issues.Add(Issue("balance", id, "peso a " + Cm(off) + " de los pies: se caeria sin apoyo"));
         }
+        float fall = Vector3.Angle(chest.position - hip, Vector3.up);
+        if (fall > 45f && hip.y - low > 0.25f * k)
+            issues.Add(Issue("torso", id, "tronco volcado " + fall.ToString("0") + " grados: si no es a proposito, revisa cf_j_hips"));
         if (c.charFileStatus.eyesLookPtn == 4)
         {
             float turn = Vector3.Angle(head.forward, c.lookAtInfo.guideObject.transformTarget.position - Face(c));
@@ -1382,7 +1387,24 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 ca.rot = rel ? ca.rot + Vec(t[2]) : Vec(t[2]);
             }
         }
-        return "ok";
+        Work after = delegate
+        {
+            // Un objetivo que el hueso no alcanza tira de la cadera y el torso.
+            Transform root = c.guideObject.transformTarget;
+            Obj far = new Obj();
+            foreach (OCIChar.IKInfo i in c.listIKTarget)
+            {
+                bool asked = i.boneObject.name == "cf_j_hips";
+                foreach (string[] t in targets) if (t[0] == i.boneObject.name && t[1] != "") asked = true;
+                float off = Vector3.Distance(root.InverseTransformPoint(i.boneObject.position), i.targetInfo.changeAmount.pos);
+                if (asked && off > 0.03f && IkOn(c, i.boneGroup)) far[i.boneObject.name] = off;
+            }
+            Obj r = new Obj();
+            r["ok"] = far.Count == 0;
+            if (far.Count > 0) r["off_target"] = far;
+            return r;
+        };
+        return after;
     }
 
     // Huesos FK utiles para posar; deja fuera los genitales y el pecho.
@@ -1841,6 +1863,96 @@ public class CharaStudioMcpBridge : MonoBehaviour
         return r;
     }
 
+    // ---------------------------------------------------------------- falda
+
+    // Solo sirve el FK de falda si la malla usa esos huesos; algunas de mods llevan los suyos.
+    static bool HasSkirt(OCIChar c)
+    {
+        for (int n = 0; n < 2; n++) // prenda superior (vestidos) e inferior
+        {
+            GameObject g = c.charInfo.objClothes[n];
+            if (g == null) continue;
+            foreach (SkinnedMeshRenderer m in g.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+                foreach (Transform b in m.bones) if (b != null && b.name.Contains("_sk_")) return true;
+        }
+        return false;
+    }
+
+    // Que parte de la ropa interior inferior se ve desde la camara: se pinta de negro y de blanco y se comparan los dos cuadros.
+    static object Exposed(Args a)
+    {
+        List<object> found = new List<object>();
+        Shader shader = Shader.Find("Unlit/Color");
+        if (shader == null) shader = Shader.Find("Hidden/Internal-Colored");
+        if (shader == null) return found;
+        Camera cam = St.cameraCtrl.mainCmaera;
+        RenderTexture oldTarget = cam.targetTexture, oldActive = RenderTexture.active;
+        int oldMask = cam.cullingMask;
+        float aspect = a.ContainsKey("aspect") ? Num(a["aspect"]) : 16f / 9f;
+        int w = 640, h = Mathf.Clamp(Mathf.RoundToInt(w / aspect), 64, 1280);
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        Material paint = new Material(shader);
+        List<MonoBehaviour> effects = new List<MonoBehaviour>();
+        foreach (MonoBehaviour m in cam.GetComponents<MonoBehaviour>())
+            if (m != null && m.enabled && m.GetType().GetMethod("OnRenderImage",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) != null) effects.Add(m);
+        try
+        {
+            foreach (MonoBehaviour m in effects) m.enabled = false;
+            cam.cullingMask = oldMask & ~LayerMask.GetMask("Studio/Col", "Studio/Select");
+            foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+            {
+                OCIChar c = kv.Value as OCIChar;
+                if (c == null || Dead(c) || !c.treeNodeObject.visible) continue;
+                GameObject[] worn = c.charInfo.objClothes;
+                if (worn[3] == null || (worn[0] == null && worn[1] == null)) continue; // sin ropa encima (banador) no es un descuido
+                List<Renderer> rends = new List<Renderer>();
+                List<Material[]> old = new List<Material[]>();
+                foreach (Renderer x in worn[3].GetComponentsInChildren<Renderer>(false))
+                    if (x.enabled) { rends.Add(x); old.Add(x.sharedMaterials); }
+                if (rends.Count == 0) continue;
+                Color32[] dark, light;
+                try
+                {
+                    foreach (Renderer x in rends)
+                    {
+                        Material[] all = new Material[x.sharedMaterials.Length];
+                        for (int i = 0; i < all.Length; i++) all[i] = paint;
+                        x.sharedMaterials = all;
+                    }
+                    paint.SetColor("_Color", Color.black);
+                    Shoot(cam, tex);
+                    dark = tex.GetPixels32();
+                    paint.SetColor("_Color", Color.white);
+                    Shoot(cam, tex);
+                    light = tex.GetPixels32();
+                }
+                finally { for (int i = 0; i < rends.Count; i++) rends[i].sharedMaterials = old[i]; }
+                int count = 0;
+                float sx = 0f, sy = 0f;
+                for (int i = 0; i < dark.Length; i++)
+                    if (light[i].g - dark[i].g > 100) { count++; sx += i % w; sy += i / w; }
+                if (count < 8) continue;
+                Obj o = new Obj();
+                o["id"] = kv.Key;
+                o["pixels"] = count;
+                o["x"] = sx / count / w;
+                o["y"] = 1f - sy / count / h;
+                found.Add(o);
+            }
+        }
+        finally
+        {
+            foreach (MonoBehaviour m in effects) m.enabled = true;
+            cam.targetTexture = oldTarget;
+            cam.cullingMask = oldMask;
+            RenderTexture.active = oldActive;
+            Destroy(tex);
+            Destroy(paint);
+        }
+        return found;
+    }
+
     // ---------------------------------------------------------------- cara y manos
 
     static int Pattern(Args a, string key, FBSBase ctrl)
@@ -2235,6 +2347,11 @@ public class CharaStudioMcpBridge : MonoBehaviour
             o["world"] = world;
             o["view"] = view;
             o["forward"] = head.forward;
+            o["up"] = head.up;
+            o["eyes"] = c.charFileStatus.eyesPtn;
+            if (c.charFileStatus.eyesLookPtn == 4)
+                o["eyes_angle"] = Vector3.Angle(c.lookAtInfo.guideObject.transformTarget.position - face, eye - face);
+            else if (c.charFileStatus.eyesLookPtn == 1) o["eyes_angle"] = 0f;
             o["body_forward"] = Vector3.ProjectOnPlane(Bone(c, "cf_j_spine03").forward, Vector3.up).normalized;
             o["face_angle"] = Vector3.Angle(head.forward, eye - face);
             Vector3 to = face - eye;
