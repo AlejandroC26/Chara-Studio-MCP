@@ -210,13 +210,14 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `find_items`, `add_item` | Buscar y agregar ítems, incluidos los de mods |
 | `set_transform`, `remove_object` | Mover, rotar, escalar; quitar lo que agregó el MCP |
 | `find_poses`, `blend_pose` | Buscar en el catálogo con miniaturas; combinar piernas, torso y brazos de varias poses |
-| `compare_reference` | Referencia y captura con la misma cuadrícula, y ficha medida de cada personaje |
+| `compare_reference` | Referencia y captura con la misma cuadrícula y ficha medida; con `marks`, nota de parecido y qué hueso mover |
 | `align_to_image` | Mover personajes hasta que su cara, pecho o cadera caiga en un punto del encuadre |
 | `drape_skirt` | Colocar la falda de alguien sentado sobre sus muslos |
 | `relax_pose` | Actitud, peso en una pierna y dedos en reposo |
 | `load_pose`, `get_rig`, `set_ik`, `set_fk` | Cargar una pose y ajustarla |
 | `place_relative`, `sit_on` | Colocar a un personaje respecto a otro o en un asiento |
-| `reach` | Llevar una mano o pie a otro personaje, un ítem o un punto |
+| `reach` | Llevar una mano o pie a otro personaje, un ítem o un punto; la mano se cierra hasta tocar la piel o la ropa |
+| `rest_cheek` | Apoyar la mejilla en la propia mano, midiendo la piel para tocar sin atravesar |
 | `look_at` | Dirigir la mirada, repartida entre ojos, cabeza y torso |
 | `set_expression` | Expresión completa o por partes: cejas, ojos, boca, rubor, lágrimas |
 | `set_hand` | Pose de los dedos: puño, señalar, agarrar... |
@@ -224,7 +225,7 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `add_light`, `set_light` | Luces direccionales, puntuales y focos |
 | `find_maps`, `set_map` | Escenarios |
 | `refresh_contacts` | Repetir los contactos de `reach` después de mover algo |
-| `check_scene` | Avisar de choques, contactos perdidos, articulaciones forzadas, tronco volcado, ropa interior visible y pies sin apoyo; dice adónde mira cada uno |
+| `check_scene` | Medir en la piel choques, manos, asiento y suelas; avisar de contactos perdidos, articulaciones forzadas, tronco volcado, ropa interior visible y pies sin apoyo; dice adónde mira cada uno |
 | `save_scene`, `find_scenes`, `apply_scene` | Escenas y poses de grupo reutilizables, con otro reparto si se quiere |
 | `save_studio_scene` | Guardar la escena como archivo propio de CharaStudio |
 | `export_image` | Exportar a WebP en `EXPORT_DIR`, con fondo o transparente |
@@ -255,7 +256,7 @@ Pídelas con tus palabras; entre paréntesis, lo que el agente usa por debajo.
 1. **Imagen fija.** «Asmon sentado a la mesa de la cafetería, cansado, mirando a Emma; plano medio, luz de tarde.»
    (`find_poses` → `load_pose` → `sit_on` → `relax_pose` → `look_at` → `set_expression` → `frame_shot` → `apply_look` → `check_scene` → `export_image`)
    **Copiar una referencia.** «Recrea esta imagen: C:\ruta\referencia.png.» Da la ruta del archivo: una imagen pegada en el chat no se puede medir.
-   (ficha por personaje → cámara → `align_to_image` → `find_poses` con `legs` → `reach` → `look_at` → `drape_skirt` → `compare_reference` tras cada paso)
+   (ficha por personaje → cámara → `align_to_image` → `find_poses` con `legs` → `reach` → `look_at` → `drape_skirt` → `compare_reference` con `marks` tras cada paso)
 2. **Bucle vivo.** «Dale vida a esta escena en un bucle de 6 segundos.» (`add_idle` → `check_motion` → `export_video`)
 3. **Gesto entre bucles.** «Que salude y diga "¡Hola!", y vuelva al bucle.»
    (`animate_face` → `add_speech` → `add_gesture` → `export_video` con `after` y `before`)
@@ -287,7 +288,11 @@ de vez en cuando con `save_studio_scene`: una vez CharaStudio se cerró solo con
 - `load_pose` congela la animación de base: si no, cadera y piernas derivan varios centímetros.
 - Los contactos no se actualizan solos: si mueves a un personaje, usa `refresh_contacts`.
 - `reach` no evita que un brazo atraviese un cuerpo o un mueble; `check_scene` lo avisa.
-- `check_scene` aproxima los cuerpos con cápsulas: no ve ropa, pelo ni dedos.
+- `check_scene` busca choques con cápsulas y luego los mide en la piel (`contact.py`): los que solo se rozan no salen. Los cruces con
+  ítems siguen usando el eje de cada hueso. No ve pelo ni falda suelta. Tarda unos ocho segundos con cinco personajes.
+- `reach` con una mano tarda de cinco a ocho segundos por el ajuste a la superficie; `fit=False` lo omite. Si después cambia la postura de
+  quien recibe la mano, `refresh_contacts` la devuelve a su sitio pero no la reajusta: repite `reach` si `check_scene` avisa.
+- La nota de `compare_reference` compara articulaciones en la imagen: no juzga profundidad, dedos ni expresión, y depende de lo bien puestas que estén las marcas.
 - El historial de `undo` y los contactos se pierden al recargar el plugin o cerrar CharaStudio.
 - `load_pose` suelta la falda para que caiga con su física, en vez de los valores fijos de la pose.
 - `list_scene` omite las piezas del mapa (ObjectMap las agrega como objetos); `check_scene` sí las revisa.

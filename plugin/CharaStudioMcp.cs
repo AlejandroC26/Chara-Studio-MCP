@@ -266,6 +266,16 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "refresh_contacts": return RefreshContacts();
             case "check": return CheckScene(a);
             case "has_skirt": return HasSkirt(GetChar(a));
+            case "skin": return Skin(a);
+            case "surface": return Surface(a);
+            case "below": return Below(a);
+            case "fit_contact": return FitContact(a);
+            case "soles":
+            {
+                OCIChar who = GetChar(a);
+                Work read = delegate { return new object[] { SoleMesh(who, "_L"), SoleMesh(who, "_R") }; };
+                return read;
+            }
             case "exposed": return Exposed(a);
             case "face": return SetFace(a);
             case "hand": return SetHand(a);
@@ -990,7 +1000,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         foreach (string s in new string[] { "_L", "_R" })
         {
             Vector3 hip = Bone(c, "cf_j_thigh00" + s).position, knee = Bone(c, "cf_j_leg01" + s).position, foot = Bone(c, "cf_j_leg03" + s).position;
-            float off = Sole(c, s, k) - floor, l1 = Vector3.Distance(hip, knee), l2 = Vector3.Distance(knee, foot);
+            float off = SoleAt(c, s, k) - floor, l1 = Vector3.Distance(hip, knee), l2 = Vector3.Distance(knee, foot);
             if (Mathf.Abs(off) < 0.01f || Mathf.Abs(off) > 0.25f * k) continue; // un pie muy alto esta asi a proposito
             Vector3 to = foot - Vector3.up * off, flat = Vector3.ProjectOnPlane(to - hip, Vector3.up);
             float drop = hip.y - to.y, reach = (l1 + l2) * 0.97f;
@@ -1299,7 +1309,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
     static Obj CheckFeet(OCIChar c, int id, float floor, List<object> issues)
     {
         float k = c.guideObject.transformTarget.lossyScale.y;
-        float l = Sole(c, "_L", k) - floor, r = Sole(c, "_R", k) - floor, low = Mathf.Min(l, r);
+        float l = SoleAt(c, "_L", k) - floor, r = SoleAt(c, "_R", k) - floor, low = Mathf.Min(l, r);
         Vector3 hip = Bone(c, "cf_j_thigh00_L").position, knee = Bone(c, "cf_j_leg01_L").position;
         bool upright = (hip.y - knee.y) > 0.7f * Vector3.Distance(hip, knee);
         if (low < -0.03f) issues.Add(Issue("feet", id, "un pie esta " + Cm(-low) + " bajo el suelo"));
@@ -1309,6 +1319,38 @@ public class CharaStudioMcpBridge : MonoBehaviour
         o["left_height"] = l;
         o["right_height"] = r;
         return o;
+    }
+
+    // Punto mas bajo del pie tal como se ve, con su zapato. Sin malla legible, NaN.
+    static float SoleMesh(OCIChar c, string s)
+    {
+        Transform foot = Bone(c, "cf_j_leg03" + s);
+        float low = float.PositiveInfinity;
+        foreach (Renderer r in Renderers(c))
+        {
+            SkinnedMeshRenderer sk = r as SkinnedMeshRenderer;
+            if (sk == null || sk.sharedMesh == null || InHair(r.transform) || r.bounds.min.y > foot.position.y) continue;
+            Transform[] bones = sk.bones;
+            bool[] mine = new bool[bones.Length];
+            bool any = false;
+            for (int i = 0; i < mine.Length; i++) if (bones[i] != null && bones[i].IsChildOf(foot)) any = mine[i] = true;
+            if (!any) continue;
+            BoneWeight[] w = sk.sharedMesh.boneWeights;
+            Mesh mesh = new Mesh();
+            sk.BakeMesh(mesh);
+            Matrix4x4 m = Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
+            Vector3[] v = mesh.vertices;
+            for (int i = 0; i < v.Length && i < w.Length; i++)
+                if (mine[w[i].boneIndex0]) low = Mathf.Min(low, m.MultiplyPoint3x4(v[i]).y);
+            DestroyImmediate(mesh);
+        }
+        return float.IsInfinity(low) ? float.NaN : low;
+    }
+
+    static float SoleAt(OCIChar c, string s, float k)
+    {
+        float y = SoleMesh(c, s);
+        return float.IsNaN(y) ? Sole(c, s, k) : y;
     }
 
     static float Sole(OCIChar c, string s, float k)
@@ -3643,6 +3685,196 @@ public class CharaStudioMcpBridge : MonoBehaviour
             if (sk != null) DestroyImmediate(mesh);
         }
         return hit;
+    }
+
+    // Piel desnuda (sin pelo ni ropa) que mueve un hueso y sus hijos, tal como esta ahora, en el mundo.
+    // joints: en que tramo cae cada vertice (indice en bones). tris: solo los triangulos con sus tres vertices dentro.
+    static object Skin(Args a)
+    {
+        OCIChar c = GetChar(a);
+        Transform root = Bone(c, Str(a, "bone"));
+        EnableBoth(c);
+        Work after = delegate
+        {
+            List<object> names = new List<object>(), pos = new List<object>(), rot = new List<object>();
+            Dictionary<Transform, int> joint = new Dictionary<Transform, int>();
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t != root && !t.name.StartsWith("cf_j_")) continue;
+                joint[t] = names.Count;
+                names.Add(t.name);
+                pos.Add(t.position);
+                rot.Add(new object[] { t.rotation.x, t.rotation.y, t.rotation.z, t.rotation.w });
+            }
+            List<object> verts = new List<object>(), owner = new List<object>(), tris = new List<object>(), used = new List<object>();
+            foreach (SkinnedMeshRenderer sk in c.charInfo.gameObject.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+            {
+                if (!sk.enabled || sk.sharedMesh == null) continue;
+                if (!BodySkin(sk)) continue;
+                BoneWeight[] w = sk.sharedMesh.boneWeights;
+                Transform[] bones = sk.bones;
+                int[] own = new int[bones.Length];
+                for (int i = 0; i < own.Length; i++)
+                {
+                    own[i] = -1;
+                    for (Transform t = bones[i]; t != null; t = t.parent) if (joint.TryGetValue(t, out own[i])) break; else own[i] = -1;
+                }
+                Mesh mesh = new Mesh();
+                sk.BakeMesh(mesh);
+                Matrix4x4 m = Matrix4x4.TRS(sk.transform.position, sk.transform.rotation, Vector3.one);
+                Vector3[] v = mesh.vertices;
+                int[] tri = mesh.triangles, map = new int[v.Length];
+                for (int i = 0; i < v.Length; i++)
+                {
+                    int o = i < w.Length ? own[w[i].boneIndex0] : -1;
+                    map[i] = o < 0 ? -1 : verts.Count;
+                    if (o < 0) continue;
+                    verts.Add(m.MultiplyPoint3x4(v[i]));
+                    owner.Add(o);
+                }
+                for (int i = 0; i + 2 < tri.Length; i += 3)
+                    if (map[tri[i]] >= 0 && map[tri[i + 1]] >= 0 && map[tri[i + 2]] >= 0)
+                        for (int k = 0; k < 3; k++) tris.Add(map[tri[i + k]]);
+                DestroyImmediate(mesh);
+                used.Add(sk.name);
+            }
+            Obj r = new Obj();
+            r["bones"] = names; r["positions"] = pos; r["rotations"] = rot;
+            r["verts"] = verts; r["joints"] = owner; r["tris"] = tris; r["meshes"] = used;
+            return r;
+        };
+        return after;
+    }
+
+    // Superficie de un personaje o item alrededor de un punto. layer: "skin" (cuerpo) o "clothes" (lo que lleva encima, sin pelo ni falda suelta).
+    // skip: hueso cuyo trozo no cuenta (la propia mano). Los triangulos grandes se parten para que haya vertices cerca del punto.
+    static object Surface(Args a)
+    {
+        ObjectCtrlInfo o = GetObj(a);
+        OCIChar c = o as OCIChar;
+        Vector3 center = Vec(Str(a, "center"));
+        float radius = Num(Str(a, "radius"));
+        bool clothes = Str(a, "layer") == "clothes";
+        Transform skip = c != null && a.ContainsKey("skip") ? Bone(c, a["skip"]) : null;
+        List<object> verts = new List<object>();
+        bool readable = true;
+        foreach (Renderer r in Renderers(o))
+        {
+            Bounds rb = r.bounds;
+            rb.Expand(0.1f);
+            if (rb.SqrDistance(center) > radius * radius) continue;
+            SkinnedMeshRenderer sk = r as SkinnedMeshRenderer;
+            Mesh mesh;
+            Matrix4x4 m;
+            bool[] off = null;
+            if (sk != null)
+            {
+                if (sk.sharedMesh == null) continue;
+                if (c != null)
+                {
+                    if (InHair(r.transform) || clothes == BodySkin(sk)) continue;
+                    string rn = sk.name.ToLowerInvariant();
+                    if (!BodySkin(sk) && (rn.StartsWith("cf_o_") || rn.StartsWith("o_tang") || rn.StartsWith("cf_ohi"))) continue; // ojos, pestanas, dientes
+                    BoneWeight[] w = sk.sharedMesh.boneWeights;
+                    Transform[] bones = sk.bones;
+                    bool[] bad = new bool[bones.Length];
+                    for (int i = 0; i < bad.Length; i++)
+                        bad[i] = bones[i] == null || bones[i].name.Contains("_sk_") || (skip != null && bones[i].IsChildOf(skip));
+                    off = new bool[sk.sharedMesh.vertexCount];
+                    for (int i = 0; i < off.Length && i < w.Length; i++) off[i] = bad[w[i].boneIndex0];
+                }
+                mesh = new Mesh();
+                sk.BakeMesh(mesh);
+                m = Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
+            }
+            else
+            {
+                MeshFilter mf = r.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                if (!mf.sharedMesh.isReadable) { readable = false; continue; }
+                mesh = mf.sharedMesh;
+                m = r.transform.localToWorldMatrix;
+            }
+            Vector3[] v = mesh.vertices;
+            int[] tri = mesh.triangles;
+            if (sk != null) DestroyImmediate(mesh);
+            for (int i = 0; i < v.Length; i++) v[i] = m.MultiplyPoint3x4(v[i]);
+            bool mirrored = m.determinant < 0f; // una escala negativa da la vuelta a las caras
+            for (int i = 0; i + 2 < tri.Length && verts.Count < 90000; i += 3)
+            {
+                if (off != null && (off[tri[i]] || off[tri[i + 1]] || off[tri[i + 2]])) continue;
+                Split(v[tri[i]], v[tri[mirrored ? i + 2 : i + 1]], v[tri[mirrored ? i + 1 : i + 2]], center, radius, 0, verts);
+            }
+        }
+        Obj res = new Obj();
+        res["points"] = verts;
+        res["readable"] = readable;
+        return res;
+    }
+
+    static bool BodySkin(SkinnedMeshRenderer sk)
+    {
+        string n = sk.name.ToLowerInvariant();
+        return n.StartsWith("o_body") || n.StartsWith("cf_o_face");
+    }
+
+    static void Split(Vector3 a, Vector3 b, Vector3 c, Vector3 center, float radius, int depth, List<object> to)
+    {
+        Bounds box = new Bounds(a, Vector3.zero);
+        box.Encapsulate(b);
+        box.Encapsulate(c);
+        if (box.SqrDistance(center) > radius * radius) return;
+        float ab = (a - b).sqrMagnitude, bc = (b - c).sqrMagnitude, ca = (c - a).sqrMagnitude, max = Mathf.Max(ab, Mathf.Max(bc, ca));
+        if (max < 0.025f * 0.025f || depth > 22) { to.Add(a); to.Add(b); to.Add(c); return; }
+        Vector3 m;
+        if (max == ab) { m = (a + b) * 0.5f; Split(a, m, c, center, radius, depth + 1, to); Split(m, b, c, center, radius, depth + 1, to); }
+        else if (max == bc) { m = (b + c) * 0.5f; Split(a, b, m, center, radius, depth + 1, to); Split(a, m, c, center, radius, depth + 1, to); }
+        else { m = (c + a) * 0.5f; Split(a, b, m, center, radius, depth + 1, to); Split(m, b, c, center, radius, depth + 1, to); }
+    }
+
+    // Altura del primer item que hay bajo cada punto (se busca desde up metros por encima), o null.
+    static object Below(Args a)
+    {
+        float up = Num(Str(a, "up")), max = Num(Str(a, "max")) + up;
+        List<object> l = new List<object>();
+        List<ObjectCtrlInfo> items = new List<ObjectCtrlInfo>();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+            if (kv.Value is OCIItem && !Dead(kv.Value) && kv.Value.treeNodeObject.visible && !(((OCIItem)kv.Value).parentInfo is OCIChar)) items.Add(kv.Value);
+        foreach (string s in Str(a, "points").Split(';'))
+        {
+            Vector3 p = Vec(s) + Vector3.up * up;
+            float best = max, d;
+            int id = -1;
+            foreach (ObjectCtrlInfo o in items) if (RayObject(o, p, Vector3.down, best, out d)) { best = d; id = o.objectInfo.dicKey; }
+            if (id < 0) { l.Add(null); continue; }
+            Obj r = new Obj();
+            r["id"] = id;
+            r["y"] = p.y - best;
+            l.Add(r);
+        }
+        return l;
+    }
+
+    // Corrige un contacto de reach con la muneca y el giro ya ajustados a la superficie; refresh_contacts lo repetira asi.
+    static object FitContact(Args a)
+    {
+        OCIChar c = GetChar(a);
+        string limb = Str(a, "limb");
+        Vector3 wrist = Vec(Str(a, "wrist"));
+        string[] q = Str(a, "rotation").Split(',');
+        Quaternion rot = new Quaternion(Num(q[0]), Num(q[1]), Num(q[2]), Num(q[3]));
+        foreach (Contact k in contacts)
+        {
+            if (k.Char != c || k.Limb != limb) continue;
+            k.Wrist = k.Anchor != null ? k.Anchor.InverseTransformPoint(wrist) : wrist;
+            k.Rot = k.Anchor != null ? Quaternion.Inverse(k.Anchor.rotation) * rot : rot;
+        }
+        string s = limb.StartsWith("left") ? "_L" : "_R";
+        OCIChar.IKInfo end = Ik(c, "cf_j_hand" + s);
+        SetWorldRot(end.guideObject, end.targetInfo.changeAmount, rot);
+        PlaceLimb(c, limb, wrist, Bone(c, "cf_j_arm00" + s).position, rot);
+        Work after = delegate { return "ok"; };
+        return after;
     }
 
     static bool InHair(Transform t)

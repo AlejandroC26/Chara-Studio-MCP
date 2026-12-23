@@ -24,6 +24,7 @@ from PIL import Image as Picture, ImageChops, ImageDraw, ImageMath, ImageStat
 from pydantic import BaseModel, Field
 
 import animation as an
+import contact
 import gestures as ge
 import idle
 import looks
@@ -53,8 +54,8 @@ mcp = MCPServer(
         "COPIAR UNA REFERENCIA: antes de tocar nada escribe una ficha por personaje: posición (x, y de la cara en la imagen, de 0 a 1), "
         "inclinación del tronco, qué pierna cruza y hacia dónde apuntan rodillas y pies, dónde está cada mano, giro y ladeo de la cabeza, y adónde "
         "van los ojos. No des por hecho que miran a cámara. Orden: cámara → align_to_image → piernas y torso (find_poses con legs) → contactos → miradas → "
-        "ropa (drape_skirt), fondo y luz. Tras cada paso, compare_reference y corrige lo que difiera de la ficha; check_scene sin avisos no significa que "
-        "se parezca. Si una pose base no encaja, cámbiala antes de retocar brazos.\n"
+        "ropa (drape_skirt), fondo y luz. Marca las articulaciones en compare_reference(marks) y, tras cada paso, repítelo: corrige primero swapped, luego bones y joints, hasta que la nota no suba; check_scene sin avisos no significa que "
+        "se parezca. Si una pose base no encaja, cámbiala antes de retocar brazos. Mano en la mejilla: rest_cheek, no reach. Un contacto se juzga con medidas y desde dos ángulos, no con una foto de frente.\n"
         "BUCLE: escena lista → add_idle por personaje → check_motion → export_video.\n"
         "GESTO O DIÁLOGO: con el bucle ya exportado y sin quitar add_idle → animate_face → add_speech y add_gesture → check_motion y "
         "capture_motion → export_video(loop=False, after=bucle, before=bucle).\n"
@@ -469,20 +470,164 @@ def reach(
     id: int, limb: Literal["left_hand", "right_hand", "left_foot", "right_foot"],
     target_id: int | None = None, body_part: BodyPart | None = None, point: Vec3 | None = None,
     side: Literal["auto", "above", "below", "front", "back", "left", "right"] = "auto",
-    gap: float = 0.0, offset: Vec3 | None = None, fingers: Vec3 | None = None, body: bool = True,
+    gap: float = 0.0, offset: Vec3 | None = None, fingers: Vec3 | None = None, body: bool = True, fit: bool = True,
 ) -> str:
     """Lleva una mano o pie hasta tocar a otro personaje, un ítem o un punto del mundo.
 
     side: lado del objetivo que se toca (respecto a su frente); la palma queda mirando a la superficie.
     gap: separación en metros. offset: desplaza el punto, en ejes del mundo. fingers: dirección de los dedos.
     body: si el brazo queda casi estirado, el torso se inclina para ayudar (body_lean, en grados).
+    fit: una mano sobre target_id se ajusta después a su piel, ropa o malla real y cierra los dedos hasta tocar, sin atravesar. No uses
+    set_hand luego: los volvería a abrir. gaps_mm: distancia final de cada zona. Ponlo en False para un puño o un gesto propio de dedos.
     Coloca primero a los personajes: si luego se mueven, usa refresh_contacts.
-    El pelo cuenta como superficie: para una mano en la mejilla usa point junto a la cara.
+    El pelo cuenta como superficie. Para apoyar la mejilla en la mano usa rest_cheek.
     Un brazo en alto queda torcido y fino si se fuerza: tómalo de una pose con blend_pose(left_arm=...) y retócalo con set_fk.
     Si reachable es false, acércalos; miss_distance es cuánto faltó para llegar.
     """
-    return dump(call("reach", id=id, limb=limb, side=side, gap=gap, fingers=fingers, body=body,
-                     **goal(target_id, body_part, point, offset)))
+    ask = dict(id=id, limb=limb, side=side, gap=gap, fingers=fingers, body=body, **goal(target_id, body_part, point, offset))
+    if not (fit and limb.endswith("hand") and target_id is not None and not gap):
+        return dump(call("reach", **ask))
+
+    def work():
+        done = call("reach", continued=True, **ask)
+        if not done["reachable"] or done["miss_distance"] > .03: return done
+        s = "L" if limb == "left_hand" else "R"
+        surface = around(target_id, done["contact"], .17, f"cf_j_arm00_{s}" if target_id == id else None)
+        if surface is None: return done
+        state = want = None
+        for rounds in (400, 150):  # la segunda pasada corrige lo que la piel real difiere del modelo
+            hand = contact.Hand(call("skin", id=id, bone=f"cf_j_hand_{s}"), s)
+            want = want or (hand.pos[0], *contact.axes(hand, hand.rot[0]))
+            state = contact.rest(hand, surface, surface, *want, rounds=rounds, curl=(12, 18, 12), start=state)
+            pos, rot, curl = state
+            call("fit_contact", id=id, limb=limb, wrist=vec(pos), rotation=vec(contact.quaternion(rot)), continued=True)
+            bend_fingers(id, s, curl)
+        gaps = skin_gaps(id, s, surface)
+        done["gaps_mm"] = {k: round(v * 1000, 1) for k, v in gaps.items()}
+        if text := contact.verdict(gaps, .01): done["problem"] = text
+        return done
+    return dump(once(work, "reach", seek=False))
+
+
+def bend_fingers(id: int, side: str, curl: dict[str, list[float]]) -> None:
+    call("set_fk", id=id, continued=True, targets=";".join(
+        f"cf_j_{f}0{k + 1}_{side}:{vec([0, 0, v])}" for f in contact.FINGERS for k, v in enumerate(curl[f])))
+
+
+@mcp.tool()
+def rest_cheek(id: int, side: Literal["left", "right"] = "left") -> str:
+    """Apoya la mejilla del personaje en su propia mano, midiendo la piel: palma y dedos tocan sin atravesar la cara.
+
+    Coloca antes torso y cabeza (look_at con tilt de 10 a 20 hacia esa mano) y repítelo si luego los cambias. Sustituye a reach + set_hand en este gesto.
+    gaps_mm: distancia de cada zona a la piel (negativo: se hunde). Tarda unos segundos. No tiene en cuenta el pelo.
+    """
+    s = side[0].upper()
+
+    def work():
+        call("reach", id=id, limb=f"{side}_hand", point=person(id)["world"]["chin"], side=side, body=False, continued=True)
+        neck, state = call("skin", id=id, bone="cf_j_neck"), None
+        surface, face = contact.Surface(neck), contact.Surface(neck, only="cf_j_head")
+        head = contact.matrix(neck["rotations"][neck["bones"].index("cf_j_head")])
+        me = person(id)
+        start = contact.cheek(head, tuple(me["world"]["chin"]), s)
+        root = next(o for o in call("dump")["objects"] if o["id"] == id)
+        turn, origin, size = contact.matrix(an.quaternion(root["rotation"])), root["position"], root["scale"][1]
+        local = lambda p: [x / size for x in contact.apply(contact.flip(turn), contact.sub(p, origin))]
+        for rounds in (600, 200):  # la segunda pasada corrige lo que la piel real difiere del modelo
+            hand = contact.Hand(call("skin", id=id, bone=f"cf_j_hand_{s}"), s)
+            state = contact.rest(hand, surface, face, **start, rounds=rounds, start=state)
+            pos, rot, curl = state
+            elbow = contact.add(pos, contact.apply(turn, (.09 if side == "right" else -.09, -.3, .02)))
+            spin = contact.euler(contact.mul(contact.flip(turn), rot))
+            call("set_ik", id=id, continued=True, targets=f"cf_j_hand_{s}:{vec(local(pos))}:{vec(spin)};cf_j_forearm01_{s}:{vec(local(elbow))}:")
+            bend_fingers(id, s, curl)
+        gaps, whole = skin_gaps(id, s, face), skin_gaps(id, s, surface)
+        return {k: min(v, whole[k]) if whole[k] < 0 else v for k, v in gaps.items()}  # apoyarse, en la cara; hundirse, también en el cuello
+    gaps = once(work, "rest_cheek", seek=False)
+    return dump({"gaps_mm": {k: round(v * 1000, 1) for k, v in gaps.items()}, "problem": contact.verdict(gaps)})
+
+
+def person(id: int) -> dict:
+    return next((c for c in call("shot") if c["id"] == id), None) or fail("Ese personaje no está visible.")
+
+
+def fail(text: str):
+    raise ToolError(text)
+
+
+def skin_gaps(id: int, side: str, surface: contact.Surface) -> dict[str, float]:
+    """Distancia real, en metros, de cada zona de la mano a esa piel."""
+    skin = call("skin", id=id, bone=f"cf_j_hand_{side}")
+    hand = contact.Hand(skin, side)
+    return contact.measure([(hand.part[j], "", v) for v, j in zip(skin["verts"], skin["joints"])], surface)
+
+
+def around(id: int, center: list[float], radius: float = .16, skip: str | None = None) -> contact.Layers | None:
+    """Superficie visible de un objeto cerca de un punto (cuerpo y ropa, o la malla del ítem). None si no se puede leer."""
+    kinds = ("skin", "clothes") if any(c["id"] == id for c in call("shot")) else ("item",)
+    found = [call("surface", id=id, center=center, radius=radius, layer=k, skip=skip) for k in kinds]
+    if not all(f["readable"] for f in found): return None
+    made = [contact.Surface(f, cloth=k == "clothes") for k, f in zip(kinds, found)]
+    if len(made) > 1: contact.outer(made[1], made[0])
+    layers = contact.Layers(*made)
+    return layers if layers.all else None
+
+
+def measured(found: dict, chars: list[dict], floor: float | None) -> None:
+    """Cambia lo que check estima con cápsulas por lo medido en la piel, y añade manos y asiento."""
+    bodies, by_id = {}, {c["id"]: c for c in chars}
+
+    def body(id: int) -> contact.Body:
+        if id not in bodies: bodies[id] = contact.Body(call("skin", id=id, bone="cf_j_hips"))
+        return bodies[id]
+
+    issues = []
+    for i in found["issues"]:
+        m = i["type"] in ("self_overlap", "character_overlap") and re.match(r"(\w+) entra .* en (?:su propio )?(\w+)$", i["detail"])
+        if m and i["id"] in by_id and i.get("other_id", i["id"]) in by_id:
+            deep = contact.overlap(body(i["id"]), m[1], body(i.get("other_id", i["id"])), m[2])
+            if deep < .005: continue  # solo se tocan
+            i["detail"] = f"{m[1]} se hunde {deep * 100:.1f} cm en {'su propio ' if i['type'] == 'self_overlap' else ''}{m[2]}"
+        issues.append(i)
+
+    hands = []
+    for c in chars:
+        for s, side in (("L", "left"), ("R", "right")):
+            at, limb = c["world"][f"hand_{s}"], f"{side}_hand"
+            held = next((k for k in found["contacts"] if k["id"] == c["id"] and k["limb"] == limb), None)
+            face = math.dist(at, c["world"]["face"]) < .2 and (not held or held.get("target_id") == c["id"])
+            if face: near = c["id"]
+            elif held: near = held.get("target_id")
+            else:  # sin contacto declarado: ¿descansa sobre otra persona?
+                others = [o["id"] for o in chars if o is not c and math.dist(at, o["world"]["chest"]) < .7]
+                near = min(others, key=lambda o: body(o).without().exact(at), default=None)
+                if near is not None and body(near).without().exact(at) > .045: near = None
+            if near is None: continue
+            surface = contact.Surface(call("skin", id=near, bone="cf_j_neck")) if face else around(near, at, skip=f"cf_j_arm00_{s}" if near == c["id"] else None)
+            if surface is None: continue
+            gaps = skin_gaps(c["id"], s, surface)
+            text = contact.verdict(gaps, .004 if face else .01)
+            if text and (face or held or "hunde" in text):
+                o = {"type": "hand_contact", "id": c["id"], "detail": f"{limb}: {text}"}
+                issues.append(o if near == c["id"] else o | {"other_id": near})
+            hands.append({"id": c["id"], "hand": side, "on": near, "palm_mm": round(gaps["palm"] * 1000), "nearest_finger_mm": round(min(gaps[f] for f in contact.FINGERS) * 1000)})
+
+    seats = []
+    for c in chars:
+        w = c["world"]
+        if w["hips"][1] - max(w["knee_L"][1], w["knee_R"][1]) > .25: continue  # de pie
+        low = body(c["id"]).seat()
+        under = call("below", points=";".join(vec(p) for p in low), up=.12, max=.25)
+        gaps = [(p[1] - u["y"], u["id"]) for p, u in zip(low, under) if u]
+        if floor is not None: gaps += [(p[1] - floor, None) for p, u in zip(low, under) if not u and p[1] - floor < .25]
+        if not gaps: continue
+        gap, on = min(gaps, key=lambda g: g[0])
+        seats.append({"id": c["id"], "on": on if on is not None else "suelo", "gap_mm": round(gap * 1000)})
+        if gap > .012: issues.append({"type": "seat", "id": c["id"], "detail": f"no llega a apoyarse: queda a {gap * 100:.1f} cm del asiento"})
+        if gap < -.045: issues.append({"type": "seat", "id": c["id"], "detail": f"se hunde {-gap * 100:.1f} cm en el asiento"})
+    found["issues"] = issues
+    if hands: found["hands"] = hands
+    if seats: found["seats"] = seats
 
 
 @mcp.tool()
@@ -711,13 +856,17 @@ def check_scene(floor: float | None = 0.0) -> str:
     """Busca problemas: cuerpos que se atraviesan, huesos que cruzan ítems, contactos perdidos, codos,
     rodillas o muñecas forzados, falta de equilibrio, rigidez, ojos forzados y pies que flotan o se hunden (floor es la altura del suelo; null lo omite).
 
-    Los cuerpos se aproximan con cápsulas: no ve ropa, pelo ni dedos. Confirma con capture_views.
+    Choques entre cuerpos, manos, asiento y suelas se miden en la piel y el calzado; los cruces con ítems usan solo el eje de cada hueso.
+    No ve pelo ni falda. Confirma con capture_views.
+    hands: manos apoyadas en alguien y su distancia (0 toca, negativo se hunde). hand_contact: se hunde, o se queda a punto de tocar; si es a propósito, ignóralo.
+    seats: distancia de nalgas y muslos al asiento; hasta -30 mm es normal.
     framing: defectos del encuadre actual (cabezas cortadas, caras tapadas o de espaldas, ropa interior visible).
     animated: personajes con pistas del MCP; su pose cambia al reproducir o exportar vídeo. Para una imagen fija, clear_tracks(id).
     gaze: adónde miran cara y ojos de cada uno, en términos de la imagen; compáralo con lo que se pidió.
     """
     found = call("check", floor=floor)
     chars = call("shot")
+    measured(found, chars, floor)
     found["framing"] = framing(chars)
     found["gaze"] = {c["id"]: reference.gaze(c, call("camera")) for c in chars}
     moving = {t.get("object") for t in mine(timeline()) if t["alias"] != "mcp:torso"} & {c["id"] for c in chars}
@@ -847,9 +996,16 @@ def capture(
     return Image(data=base64.b64decode(call("capture", width=width, height=height)), format="jpeg")
 
 
+class PoseMarks(BaseModel):
+    id: int
+    at: dict[Literal[*reference.JOINTS], list[float]] = Field(description="Articulación → [x, y] en la referencia, de 0 a 1, y hacia abajo. "
+        "L y R son SU izquierda y derecha, no las de la imagen. face es el entrecejo, hand los nudillos, foot la suela bajo el tobillo, hips el centro de la cadera")
+
+
 @mcp.tool()
 def compare_reference(
     path: str | None = None, focus: Annotated[list[float], Field(min_length=4, max_length=4)] | None = None,
+    marks: list[PoseMarks] | None = None,
 ):
     """Pone la imagen de referencia junto a la captura actual, con la misma cuadrícula (0.1 por línea), y mide a cada personaje.
 
@@ -857,6 +1013,10 @@ def compare_reference(
     focus: [x0, y0, x1, y1] de 0 a 1, para ampliar la misma zona en las dos. Origen arriba a la izquierda.
     cast va de izquierda a derecha de la imagen, con todo descrito como se ve: posición de cara y manos, tronco, piernas, cabeza y ojos. Contrástalo
     dato a dato con la ficha de la referencia.
+    marks: dónde está cada articulación en la referencia, por personaje. Da likeness: nota de 0 a 100 y, de mayor a menor, qué segmento está mal girado y
+    qué articulación fuera de sitio, con move para pasarlo tal cual a set_ik(relative=True). Marca solo lo que se ve o se deduce bien, amplía con
+    focus para afinar y comprueba en la imagen que las líneas caen sobre el dibujo. Se recuerdan para esa ruta: después basta con repetir path.
+    La nota no juzga profundidad, manos ni expresión.
     """
     ref = None
     if path:
@@ -868,8 +1028,30 @@ def compare_reference(
     w, h = (1600, round(1600 / ratio)) if ratio >= 1 else (round(1600 * ratio), 1600)
     now = Picture.open(io.BytesIO(base64.b64decode(call("capture", width=w, height=h)))).convert("RGB")
     chars = call("shot", aspect=ratio)
-    cast = reference.cast(chars, call("camera"))
-    return [Image(data=reference.sheet([ref, now] if ref else [now], focus or [0, 0, 1, 1]), format="jpeg"), dump({"aspect": round(ratio, 3), "cast": cast})]
+    camera = call("camera")
+    out = {"aspect": round(ratio, 3), "cast": reference.cast(chars, camera)}
+    key, lines = str(path or ""), None
+    if marks is not None:
+        if any(m.id not in {c["id"] for c in chars} for m in marks): raise ToolError("Todos los id de marks deben ser personajes visibles.")
+        if any(len(p) != 2 or not all(-.5 <= v <= 1.5 for v in p) for m in marks for p in m.at.values()): raise ToolError("Cada marca es [x, y], de 0 a 1.")
+        marked.setdefault(key, {}).update({m.id: m.at for m in marks})
+    if known := {c["id"]: marked[key][c["id"]] for c in chars if c["id"] in marked.get(key, {})}:
+        rows = {o["id"]: o for o in call("dump")["objects"] if o["id"] in known}
+        found, lines = [], [[], []]
+        for c in chars:
+            if c["id"] not in known: continue
+            r = reference.likeness(known[c["id"]], c, camera, ratio)
+            turn = contact.flip(contact.matrix(an.quaternion(rows[c["id"]]["rotation"])))
+            for j in r["joints"]:
+                if "move" in j: j["move"] = [round(v / rows[c["id"]]["scale"][1], 3) for v in contact.apply(turn, j["move"])]
+            found.append(r)
+            lines[0].append(known[c["id"]])
+            lines[1].append(reference.spots(c))
+        out["likeness"] = {"score": round(sum(r["score"] for r in found) / len(found)), "each": found}
+    return [Image(data=reference.sheet([ref, now] if ref else [now], focus or [0, 0, 1, 1], lines if ref else None), format="jpeg"), dump(out)]
+
+
+marked: dict[str, dict[int, dict]] = {}  # marcas de cada referencia, por personaje
 
 
 class ImageSpot(BaseModel):

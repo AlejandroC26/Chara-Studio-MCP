@@ -372,6 +372,63 @@ def test_avisos(a, b):
     assert J(s.check_scene())["animated"] == [a]
 
 
+def test_parecido(a, b):
+    s.load_pose(a, poses.search(legs="cruzadas, derecha encima")[0]["path"]); s.set_transform(a, rotation=[0, 25, 0])
+    s.set_ik(a, [s.IkTarget(bone="cf_j_hand_L", position=bones(a)["cf_j_hand_L"])])
+    s.frame_shot("entero", a)
+    pic = str(TMP / "ref2.jpg"); (TMP / "ref2.jpg").write_bytes(s.capture(1600, 900).data)
+    me = s.person(a); marks = s.reference.spots(me)
+    like = lambda *m: J(s.compare_reference(pic, marks=list(m) or None)[1])["likeness"]["each"][0]
+    r = like(s.PoseMarks(id=a, at=marks))
+    assert r["score"] >= 98 and not r["bones"] and not r["joints"] and not r["swapped"], r
+    s.set_ik(a, [s.IkTarget(bone="cf_j_hand_L", position=[-.03, .16, .05]), s.IkTarget(bone="cf_j_forearm01_L", position=[-.1, .05, 0])], relative=True)
+    off = like(); assert off["score"] < r["score"] - 3, off  # recuerda las marcas de esa ruta
+    for _ in range(3):
+        fix = [s.IkTarget(bone=j["bone"], position=j["move"]) for j in like()["joints"] if j.get("bone", "").endswith(("hand_L", "forearm01_L"))]
+        if fix: s.set_ik(a, fix, relative=True)
+    back = like(); assert back["score"] > off["score"] + 2, (off["score"], back)
+    swap = {k[:-1] + {"L": "R", "R": "L"}[k[-1]] if k[-2:-1] == "_" else k: v for k, v in marks.items()}
+    assert like(s.PoseMarks(id=a, at=swap))["swapped"]
+    fails(s.compare_reference, pic, None, [s.PoseMarks(id=9999, at=marks)]); fails(s.compare_reference, pic, None, [s.PoseMarks(id=a, at={"face": [3, 1]})])
+
+
+def test_piel(a, b):
+    for x in (a, b): s.load_pose(x, pose("de pie", "brazos sueltos"))
+    s.set_transform(a, position=[-.2, 0, 0]); s.set_transform(b, position=[.2, 0, 0])
+    r = J(s.reach(b, "left_hand", target_id=a, body_part="right_shoulder", side="above"))
+    assert min(r["gaps_mm"].values()) > -10 and sum(abs(v) < 6 for v in r["gaps_mm"].values()) >= 3, r
+    check = lambda: J(s.check_scene())
+    c = check(); assert not [i for i in c["issues"] if i["type"] == "hand_contact" and i["id"] == b], c["issues"]
+    assert any(h["id"] == b and h["on"] == a for h in c["hands"])
+    s.set_transform(a, position=[0, 0, 0]); s.set_transform(b, position=[.1, 0, 0])
+    assert any(i["type"] == "character_overlap" and "se hunde" in i["detail"] for i in check()["issues"])
+    s.set_transform(a, position=[-2, 0, 0])
+    assert not [i for i in check()["issues"] if i["type"] == "character_overlap"]
+    foot = check()["feet"][0]["left_height"]
+    s.set_transform(a, position=[-2, .1, 0]); assert abs(check()["feet"][0]["left_height"] - foot - .1) < .003
+    s.load_pose(a, SIT); s.set_transform(a, position=[-2, -.8, 0])  # la pose viene a 80 cm del suelo
+    seat = lambda: next(x["gap_mm"] for x in check()["seats"] if x["id"] == a)
+    low = seat(); s.set_transform(a, position=[-2, -.7, 0]); assert abs(seat() - low - 100) < 4
+    assert any(i["type"] == "seat" and i["id"] == a for i in check()["issues"])
+
+
+def test_mejilla(a, b):
+    s.set_transform(a, rotation=[0, 70, 0])
+    on_face = lambda: [i for i in J(s.check_scene())["issues"] if i["type"] == "hand_contact" and i["id"] == a]
+    for side, at in (("left", "hand_L"), ("right", "hand_R")):
+        steps = J(s.undo(1))["remaining"]; s.set_transform(a, rotation=[0, 70, 0])
+        r = J(s.rest_cheek(a, side)); g = r["gaps_mm"]
+        assert r["problem"] is None and min(g.values()) > -4 and g["palm"] < 6, (side, r)
+        assert sum(abs(g[f]) < 4 for f in ("index", "middle", "ring", "little")) >= 3, (side, g)
+        assert math.dist(s.person(a)["world"][at], s.person(a)["world"]["chin"]) < .16
+        assert not on_face(), (side, r, on_face())
+        hand = bones(a)[f"cf_j_{at}"]
+        s.set_ik(a, [s.IkTarget(bone=f"cf_j_{at}", position=[hand[0] + (.02 if side == "right" else -.02), hand[1] - .01, hand[2] + .01])])
+        assert on_face(), side  # separada un par de centímetros: ya no se apoya
+        s.undo(1)
+        assert J(s.undo(1))["remaining"] == steps + 1  # todo rest_cheek es un solo undo
+
+
 if __name__ == "__main__":
     bad = 0
     for name, f in [(k, v) for k, v in list(globals().items()) if k.startswith("test_") and (len(sys.argv) < 2 or sys.argv[1] in k)]:
