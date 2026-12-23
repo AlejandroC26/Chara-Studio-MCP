@@ -1,7 +1,7 @@
 # CharaStudio MCP
 
-Controla la escena abierta en CharaStudio (Koikatsu) desde un agente de IA: Claude, Codex, Cursor, VS Code, Gemini o
-cualquier otro cliente [MCP](https://modelcontextprotocol.io) que admita servidores locales (stdio).
+Controla la escena abierta en CharaStudio (Koikatsu) desde un agente de IA: Claude, Codex, Cursor, VS Code, Gemini,
+Antigravity o cualquier otro cliente [MCP](https://modelcontextprotocol.io) que admita servidores locales (stdio).
 
     Agente <-stdio-> server.py <-TCP 127.0.0.1-> CharaStudioMcp.cs (dentro de CharaStudio)
 
@@ -132,6 +132,31 @@ VIDEO_DIR = 'C:\ruta\a\exportados\video'
 
 No quites `tool_timeout_sec`: por defecto Codex corta a los 60 segundos y exportar un vídeo puede tardar más.
 
+### Google Antigravity
+
+En `~/.gemini/config/mcp_config.json` (todos los proyectos). En Antigravity IDE también se abre desde el panel del agente:
+**… → MCP Servers → Manage MCP Servers → View raw config**. Es la configuración común más `timeoutSeconds`:
+
+```json
+{
+  "mcpServers": {
+    "charastudio": {
+      "command": "C:\\ruta\\a\\Chara-Studio-MCP\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\ruta\\a\\Chara-Studio-MCP\\server.py"],
+      "env": {
+        "KOIKATSU_DIR": "C:\\ruta\\a\\Koikatsu",
+        "EXPORT_DIR": "C:\\ruta\\a\\exportados\\imagenes",
+        "VIDEO_DIR": "C:\\ruta\\a\\exportados\\video"
+      },
+      "timeoutSeconds": 600
+    }
+  }
+}
+```
+
+Sin `timeoutSeconds`, Antigravity corta cada herramienta a los 3 minutos. Más detalles en
+[su documentación](https://antigravity.google/docs/mcp).
+
 ### OpenCode
 
 En `opencode.json`. El comando es una sola lista y las variables van en `environment`:
@@ -162,6 +187,8 @@ Sirve cualquiera que admita servidores MCP por **stdio**: indica el mismo comand
 servidores remotos por URL no pueden conectarse directamente.
 
 El agente necesita ver imágenes para revisar las capturas. Con uno que solo lea texto podrás mover cosas, pero no comprobar el resultado.
+
+Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifican la misma escena abierta.
 
 ### Si no conecta
 
