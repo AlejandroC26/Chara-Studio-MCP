@@ -1,0 +1,701 @@
+"""Servidor MCP (stdio) para CharaStudio. Habla con plugin/CharaStudioMcp.cs."""
+
+import base64
+import io
+import json
+import math
+import re
+import os
+import socket
+from pathlib import Path
+from typing import Annotated, Literal
+from urllib.parse import quote
+
+from mcp.server.mcpserver import Image, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from PIL import Image as Picture, ImageMath
+from pydantic import BaseModel, Field
+
+KOIKATSU_DIR = Path(os.environ.get("KOIKATSU_DIR", r"D:\Juegos\Koikatsu"))
+ENDPOINT = KOIKATSU_DIR / "BepInEx" / "config" / "CharaStudioMcp.endpoint"
+SCENES = Path(os.environ.get("SCENES_DIR", Path(__file__).parent / "scenes"))
+EXPORT_DIR = Path(os.environ.get("EXPORT_DIR", r"D:\Juegos\Proyectos\Wired Dreams\game\images"))
+
+Vec3 = Annotated[list[float], Field(min_length=3, max_length=3, description="[x, y, z]")]
+Rate = Annotated[float, Field(ge=0, le=1)] | None
+Color = Annotated[list[float], Field(min_length=3, max_length=3, description="[r, g, b] de 0 a 1")] | None
+
+mcp = MCPServer(
+    "charastudio",
+    instructions=(
+        "Controla la escena abierta en CharaStudio (Koikatsu). Ejes de Unity: Y arriba, "
+        "rotaciones en grados, distancias en metros. Orden para escenas con varios personajes: "
+        "1) load_pose, 2) place_relative o sit_on, 3) reach para los contactos, 4) look_at, "
+        "5) set_expression, set_hand y attach para los detalles, 6) check_scene y capture_views para revisar y corregir; undo si algo empeora. Flujo para poses: busca una pose guardada parecida, cárgala, "
+        "ajústala con set_ik (manos, pies, cuerpo) o set_fk (rotación de huesos) y revisa cada "
+        "cambio con capture. Usa get_rig para conocer los nombres de los huesos y sus valores."
+    ),
+)
+
+
+BODY_PARTS = {
+    "face": "face", "head": "cf_j_head", "neck": "cf_j_neck", "upper_back": "cf_j_spine03", "waist": "cf_j_waist01",
+    **{f"{side}_{part}": f"cf_j_{bone}_{side[0].upper()}"
+       for side in ("left", "right")
+       for part, bone in {"shoulder": "arm00", "elbow": "forearm01", "hand": "hand", "knee": "leg01", "foot": "leg03"}.items()},
+}
+BodyPart = Literal[
+    "face", "head", "neck", "upper_back", "waist",
+    "left_shoulder", "left_elbow", "left_hand", "left_knee", "left_foot",
+    "right_shoulder", "right_elbow", "right_hand", "right_knee", "right_foot",
+]
+
+
+# Números internos de CharaStudio, identificados con capturas.
+EYEBROWS = {"neutral": 0, "angry": 1, "sad": 2, "flat": 3, "furious": 9, "worried": 13, "raised": 14,
+            "left_raised": 15, "right_raised": 16}
+EYES = {"neutral": 0, "closed": 1, "happy_closed": 3, "wink_left": 5, "wink_right": 6, "narrowed": 7,
+        "sleepy": 12, "surprised": 17, "blank": 22, "dizzy": 23, "sparkling": 24, "hearts": 26}
+MOUTHS = {"neutral": 0, "smile": 1, "grin": 2, "displeased": 8, "surprised": 10, "shout": 11, "clenched_teeth": 12,
+          "small": 16, "round": 17, "wide_open": 22, "laugh": 39}
+HANDS = {"animation": 0, "fist": 1, "peace": 2, "spread": 3, "grip_tight": 4, "grip": 5, "grip_loose": 6,
+         "relaxed": 8, "pinch": 10, "point": 14, "finger_gun": 15, "thumbs_up": 16, "ok": 17, "cupped": 18,
+         "two_fingers": 19, "claw": 20, "open": 21}
+
+
+def face(brows="neutral", eyes="neutral", mouth="neutral", eyes_open=1.0, mouth_open=0.0, blush=0.0, tears=0) -> dict:
+    return dict(eyebrows=brows, eyes=eyes, mouth=mouth, eyes_open=eyes_open, mouth_open=mouth_open, blush=blush, tears=tears)
+
+
+EXPRESSIONS = {
+    "neutral": face(),
+    "smile": face(mouth="smile"),
+    "happy": face("raised", mouth="grin", mouth_open=0.6, blush=0.2),
+    "laughing": face("raised", "happy_closed", "laugh", mouth_open=0.9, blush=0.3),
+    "sad": face("sad", mouth="displeased", eyes_open=0.75),
+    "crying": face("sad", mouth="clenched_teeth", eyes_open=0.6, mouth_open=0.5, blush=0.4, tears=2),
+    "worried": face("worried", mouth="small", mouth_open=0.2),
+    "angry": face("angry", "narrowed", "displeased"),
+    "furious": face("furious", mouth="shout", mouth_open=0.9),
+    "surprised": face("raised", "surprised", "surprised", mouth_open=0.7),
+    "scared": face("worried", "surprised", "clenched_teeth", mouth_open=0.6),
+    "embarrassed": face("worried", mouth="small", eyes_open=0.8, mouth_open=0.3, blush=0.9),
+    "serious": face("flat", mouth="neutral", eyes_open=0.9),
+    "skeptical": face("left_raised", "narrowed", "displeased"),
+    "smug": face("angry", "narrowed", "smile"),
+    "sleepy": face("raised", "sleepy", "small", mouth_open=0.2),
+    "asleep": face(eyes="closed"),
+    "wink": face("raised", "wink_left", "smile"),
+}
+
+ATTACH_POINTS = {
+    "right_hand": "a_n_hand_R", "left_hand": "a_n_hand_L", "right_wrist": "a_n_wrist_R", "left_wrist": "a_n_wrist_L",
+    "right_shoulder": "a_n_shoulder_R", "left_shoulder": "a_n_shoulder_L", "back": "a_n_back", "neck": "a_n_neck",
+    "mouth": "a_n_mouth", "head_top": "a_n_headtop", "face": "a_n_megane", "waist_left": "a_n_waist_L",
+    "waist_right": "a_n_waist_R", "waist_back": "a_n_waist_b",
+}
+
+
+class IkTarget(BaseModel):
+    bone: str = Field(description="Nombre del hueso en la sección ik de get_rig")
+    position: Vec3 | None = Field(None, description="Posición local al personaje")
+    rotation: Vec3 | None = Field(None, description="Grados; solo donde get_rig da target_rotation")
+
+
+class FkTarget(BaseModel):
+    bone: str = Field(description="Nombre del hueso en la sección fk de get_rig")
+    rotation: Vec3 = Field(description="Rotación local en grados")
+
+
+def vec(v: list[float]) -> str:
+    return ",".join(f"{x:.5f}" for x in v)
+
+
+def call(cmd: str, **args):
+    """Envía un comando al plugin; los argumentos None se omiten."""
+    try:
+        port, token = ENDPOINT.read_text().split()
+    except (OSError, ValueError):
+        raise ToolError("CharaStudio no está abierto o el plugin no cargó. Abre CharaStudio e inténtalo de nuevo.")
+    pairs = []
+    for k, v in args.items():
+        if v is None:
+            continue
+        if isinstance(v, bool):
+            v = int(v)
+        elif isinstance(v, list):
+            v = vec(v)
+        pairs.append(f"{k}={quote(str(v), safe='')}")
+    try:
+        with socket.create_connection(("127.0.0.1", int(port)), timeout=5) as s:
+            s.settimeout(130)
+            s.sendall(f"{token}\t{cmd}\t{'&'.join(pairs)}\n".encode())
+            with s.makefile("rb") as f:
+                line = f.readline()
+    except OSError as e:
+        raise ToolError(f"No se pudo hablar con CharaStudio: {e}")
+    if not line:
+        raise ToolError("CharaStudio cerró la conexión sin responder.")
+    reply = json.loads(line)
+    if not reply["ok"]:
+        raise ToolError(reply["error"])
+    return reply["result"]
+
+
+def dump(value) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+@mcp.tool()
+def list_scene() -> str:
+    """Lista los objetos de la escena (id, tipo, nombre, transformación) y el estado de la cámara."""
+    return dump(call("scene"))
+
+
+@mcp.tool()
+def find_files(kind: Literal["character", "pose"], query: str = "", offset: int = 0, limit: int = 40) -> str:
+    """Busca tarjetas de personaje o poses guardadas por palabras de su ruta (y nombre, en poses).
+
+    Los personajes están en /female/ y /male/; usa esas barras para filtrar por sexo.
+    """
+    return dump(call("find_files", kind=kind, query=query or None, offset=offset, limit=limit))
+
+
+@mcp.tool()
+def add_character(path: str, position: Vec3 | None = None, rotation: Vec3 | None = None) -> str:
+    """Agrega un personaje. path viene de find_files(kind="character"). Puede tardar varios segundos."""
+    return dump(call("add_character", path=path, position=position, rotation=rotation))
+
+
+@mcp.tool()
+def find_items(query: str, offset: int = 0, limit: int = 40) -> str:
+    """Busca ítems del Studio (incluidos los de mods) por nombre o carpeta. Prueba en inglés y japonés."""
+    return dump(call("find_items", query=query or None, offset=offset, limit=limit))
+
+
+@mcp.tool()
+def add_item(
+    group: int, category: int, no: int,
+    position: Vec3 | None = None, rotation: Vec3 | None = None, scale: Vec3 | None = None,
+) -> str:
+    """Agrega un ítem usando group, category y no tal como los devuelve find_items."""
+    return dump(call("add_item", group=group, category=category, no=no,
+                     position=position, rotation=rotation, scale=scale))
+
+
+@mcp.tool()
+def set_transform(
+    id: int, position: Vec3 | None = None, rotation: Vec3 | None = None, scale: Vec3 | None = None,
+) -> str:
+    """Mueve, rota o escala un objeto. Lo que no se indique queda igual."""
+    return dump(call("transform", id=id, position=position, rotation=rotation, scale=scale))
+
+
+@mcp.tool()
+def remove_object(id: int) -> str:
+    """Quita un objeto, solo si lo agregó este MCP desde que se cargó el plugin."""
+    return dump(call("remove", id=id))
+
+
+@mcp.tool()
+def load_pose(id: int, path: str) -> str:
+    """Aplica a un personaje una pose guardada. path viene de find_files(kind="pose")."""
+    return dump(call("load_pose", id=id, path=path))
+
+
+@mcp.tool()
+def get_rig(id: int, include_fingers_and_hair: bool = False) -> str:
+    """Huesos de un personaje: objetivos IK (posición local) y huesos FK (rotación local)."""
+    rig = call("rig", id=id)
+    if not include_fingers_and_hair:
+        hidden = {"Hair", "Skirt", "RightHand", "LeftHand"}
+        rig["fk"] = {k: v for k, v in rig["fk"].items() if v["group"] not in hidden}
+    return dump(rig)
+
+
+@mcp.tool()
+def set_ik(id: int, targets: list[IkTarget], relative: bool = False) -> str:
+    """Mueve manos, pies, codos, rodillas o cuerpo con IK. Congela la animación.
+
+    relative=True suma los valores a los actuales.
+    """
+    parts = []
+    for t in targets:
+        if t.position is None and t.rotation is None:
+            raise ToolError(f"{t.bone}: indica position o rotation")
+        parts.append(f"{t.bone}:{vec(t.position) if t.position else ''}:{vec(t.rotation) if t.rotation else ''}")
+    return dump(call("set_ik", id=id, targets=";".join(parts), relative=relative))
+
+
+@mcp.tool()
+def set_fk(id: int, targets: list[FkTarget], relative: bool = False) -> str:
+    """Rota huesos con FK. relative=True suma a los valores actuales.
+
+    Una extremidad girada con FK deja de seguir su objetivo IK hasta el próximo set_ik o reach.
+    Doblar natural: codo izquierdo Y positivo, codo derecho Y negativo, rodilla X positivo. Al revés, el IK
+    corrige el doblez pero la muñeca queda torcida.
+    Girar el torso (spine, waist, hips) suelta también los dos brazos: usa después refresh_contacts o repite reach.
+    """
+    return dump(call("set_fk", id=id, relative=relative,
+                     targets=";".join(f"{t.bone}:{vec(t.rotation)}" for t in targets)))
+
+
+def goal(target_id: int | None, body_part: str | None, point: list[float] | None, offset: list[float] | None) -> dict:
+    if (target_id is None) == (point is None):
+        raise ToolError("Indica target_id o point, uno de los dos.")
+    return dict(target_id=target_id, target_bone=body_part and BODY_PARTS[body_part], point=point, offset=offset)
+
+
+@mcp.tool()
+def place_relative(
+    id: int, anchor_id: int, distance: float = 1.0, angle: float = 0.0,
+    facing: Literal["toward", "away", "same"] = "toward",
+) -> str:
+    """Coloca un objeto o personaje respecto a otro. angle: 0 = delante del ancla, 90 = a su derecha, 180 = detrás.
+
+    distance en metros. facing: mirando hacia el ancla, en contra, o igual que ella.
+    """
+    return dump(call("place_relative", id=id, anchor_id=anchor_id, distance=distance, angle=angle, facing=facing))
+
+
+@mcp.tool()
+def sit_on(
+    id: int, seat_id: int, forward: float = 0.0, yaw: float = 0.0, height: float | None = None,
+) -> str:
+    """Apoya la cadera de un personaje en un asiento. Carga ANTES una pose sentada: esto solo lo coloca.
+
+    forward: metros hacia el frente desde el centro del asiento. yaw: giro respecto al ítem.
+    height: altura del asiento, solo si no se puede leer su malla.
+    """
+    return dump(call("sit_on", id=id, seat_id=seat_id, forward=forward, yaw=yaw, height=height))
+
+
+@mcp.tool()
+def reach(
+    id: int, limb: Literal["left_hand", "right_hand", "left_foot", "right_foot"],
+    target_id: int | None = None, body_part: BodyPart | None = None, point: Vec3 | None = None,
+    side: Literal["auto", "above", "below", "front", "back", "left", "right"] = "auto",
+    gap: float = 0.0, offset: Vec3 | None = None, fingers: Vec3 | None = None,
+) -> str:
+    """Lleva una mano o pie hasta tocar a otro personaje, un ítem o un punto del mundo.
+
+    side: lado del objetivo que se toca (respecto a su frente); la palma queda mirando a la superficie.
+    gap: separación en metros. offset: desplaza el punto, en ejes del mundo. fingers: dirección de los dedos.
+    Coloca primero a los personajes: si luego se mueven, usa refresh_contacts.
+    Si reachable es false, acércalos; miss_distance es cuánto faltó para llegar.
+    """
+    return dump(call("reach", id=id, limb=limb, side=side, gap=gap, fingers=fingers,
+                     **goal(target_id, body_part, point, offset)))
+
+
+@mcp.tool()
+def look_at(
+    id: int, target_id: int | None = None, body_part: BodyPart | None = None, point: Vec3 | None = None,
+    head: bool = True, eyes: bool = True,
+) -> str:
+    """Dirige la cabeza (máximo 70° respecto al pecho) y los ojos a un personaje, ítem o punto del mundo."""
+    return dump(call("look_at", id=id, head=head, eyes=eyes, **goal(target_id, body_part, point, None)))
+
+
+@mcp.tool()
+def set_expression(
+    id: int, expression: Literal[*EXPRESSIONS] | None = None,
+    eyebrows: Literal[*EYEBROWS] | None = None, eyes: Literal[*EYES] | None = None, mouth: Literal[*MOUTHS] | None = None,
+    eyes_open: Rate = None, mouth_open: Rate = None, blush: Rate = None,
+    tears: Annotated[int, Field(ge=0, le=3)] | None = None, blink: bool | None = None,
+) -> str:
+    """Cambia la cara: parte de expression (si se da) y ajusta encima lo demás. Lo omitido queda igual.
+
+    La boca clenched_teeth, shout, laugh, etc. solo se nota con mouth_open mayor que 0.
+    """
+    values = dict(EXPRESSIONS[expression]) if expression else {}
+    values |= {k: v for k, v in dict(eyebrows=eyebrows, eyes=eyes, mouth=mouth, eyes_open=eyes_open,
+                                     mouth_open=mouth_open, blush=blush, tears=tears, blink=blink).items() if v is not None}
+    if not values:
+        raise ToolError("Indica expression o algún ajuste.")
+    for key, table in (("eyebrows", EYEBROWS), ("eyes", EYES), ("mouth", MOUTHS)):
+        if key in values:
+            values[key] = table[values[key]]
+    call("face", id=id, **values)
+    return "ok"
+
+
+@mcp.tool()
+def set_hand(id: int, side: Literal["left", "right"], pose: Literal[*HANDS]) -> str:
+    """Pose de los dedos. Para sujetar algo: grip_tight (lápiz), grip (mango), grip_loose (vaso), pinch (papel)."""
+    return dump(call("hand", id=id, side=side, pattern=HANDS[pose]))
+
+
+@mcp.tool()
+def attach(
+    id: int, parent_id: int, point: Literal[*ATTACH_POINTS] | None = None, keep_place: bool = False,
+    upright: bool = False, position: Vec3 | None = None, rotation: Vec3 | None = None, scale: Vec3 | None = None,
+) -> str:
+    """Sujeta un ítem o luz a un personaje (con point) o a otro ítem o carpeta, para que se mueva con él.
+
+    position y rotation pasan a ser locales al punto de sujeción (por defecto, cero). keep_place=True lo deja
+    donde está. Para un objeto en la mano: coloca la mano con reach, luego set_hand y attach con upright=True, que lo
+    centra en el agarre y lo deja vertical; ahí position y rotation son ajustes en ejes del personaje.
+    """
+    return dump(call("attach", id=id, parent_id=parent_id, point=point and ATTACH_POINTS[point], keep_place=keep_place,
+                     upright=upright, position=position, rotation=rotation, scale=scale))
+
+
+@mcp.tool()
+def detach(id: int) -> str:
+    """Suelta un objeto sujeto y lo deja donde está."""
+    return dump(call("detach", id=id))
+
+
+@mcp.tool()
+def add_light(
+    kind: Literal["directional", "point", "spot"], position: Vec3 | None = None, rotation: Vec3 | None = None,
+    color: Color = None, intensity: float | None = None, range: float | None = None,
+    spot_angle: float | None = None, shadow: bool | None = None,
+) -> str:
+    """Agrega una luz. CharaStudio limita cuántas admite. rotation orienta directional y spot."""
+    return dump(call("add_light", no={"directional": 0, "point": 1, "spot": 2}[kind], position=position, rotation=rotation,
+                     color=color, intensity=intensity, range=range, spot_angle=spot_angle, shadow=shadow))
+
+
+@mcp.tool()
+def set_light(
+    id: int, position: Vec3 | None = None, rotation: Vec3 | None = None, color: Color = None,
+    intensity: float | None = None, range: float | None = None, spot_angle: float | None = None, shadow: bool | None = None,
+) -> str:
+    """Ajusta una luz existente. Lo que no se indique queda igual."""
+    return dump(call("set_light", id=id, position=position, rotation=rotation, color=color, intensity=intensity,
+                     range=range, spot_angle=spot_angle, shadow=shadow))
+
+
+@mcp.tool()
+def find_maps(query: str = "", offset: int = 0, limit: int = 40) -> str:
+    """Busca mapas (escenarios) por nombre, incluidos los de mods."""
+    return dump(call("options", kind="maps", query=query or None, offset=offset, limit=limit))
+
+
+@mcp.tool()
+def set_map(map_id: int, position: Vec3 | None = None, rotation: Vec3 | None = None) -> str:
+    """Carga un mapa de find_maps (-1 lo quita). position y rotation mueven el mapa, no a los personajes."""
+    return dump(call("set_map", no=map_id, position=position, rotation=rotation))
+
+
+@mcp.tool()
+def refresh_contacts() -> str:
+    """Repite los contactos creados con reach tras mover personajes, torsos o ítems. off_by: lo que falta, en metros."""
+    return refresh()
+
+
+def refresh(first_continued: bool = False) -> str:
+    best = call("refresh_contacts", continued=first_continued)
+    for _ in range(3):  # contactos mutuos: cada pasada acerca a los dos
+        if max(c["off_by"] for c in best) < 0.005:
+            break
+        best = call("refresh_contacts", continued=True)
+    return dump(best)
+
+
+@mcp.tool()
+def check_scene(floor: float | None = 0.0) -> str:
+    """Busca problemas: cuerpos que se atraviesan, huesos que cruzan ítems, contactos perdidos, codos,
+    rodillas o muñecas forzados y pies que flotan o se hunden (floor es la altura del suelo; null lo omite).
+
+    Los cuerpos se aproximan con cápsulas: no ve ropa, pelo ni dedos. Confirma con capture_views.
+    """
+    return dump(call("check", floor=floor))
+
+
+@mcp.tool()
+def undo(steps: Annotated[int, Field(ge=1, le=30)] = 1) -> str:
+    """Deshace los últimos cambios hechos con este MCP (hasta 30) y quita lo que agregaron.
+
+    Vuelve la escena al estado previo, así que también revierte lo que se haya movido a mano desde entonces.
+    No recupera objetos quitados ni cambia la cámara.
+    """
+    return dump(call("undo", steps=steps))
+
+
+@mcp.tool()
+def capture_views(
+    focus: Vec3 | None = None, radius: float | None = None, yaw: float = 0.0,
+    size: Annotated[int, Field(ge=128, le=960)] = 512,
+) -> Image:
+    """Cuatro vistas en una imagen: frente y lado +X arriba; atrás y cenital abajo. No mueve la cámara.
+
+    Sin focus encuadra a todos los personajes. Para revisar un contacto usa focus y un radius de 0.2 a 0.4.
+    yaw gira las cuatro vistas (0 = "frente" es ver a quien mira hacia +Z).
+    """
+    data = call("capture_views", focus=focus, radius=radius, yaw=yaw, size=size)
+    return Image(data=base64.b64decode(data), format="jpeg")
+
+
+@mcp.tool()
+def set_camera(
+    target: Vec3 | None = None, rotation: Vec3 | None = None,
+    distance: float | None = None, fov: float | None = None,
+) -> str:
+    """Mueve la cámara: gira alrededor de target a cierta distancia. Devuelve el estado resultante."""
+    return dump(call("camera", target=target, rotation=rotation, distance=distance, fov=fov))
+
+
+@mcp.tool()
+def capture(
+    width: Annotated[int, Field(ge=64, le=1920)] = 960,
+    height: Annotated[int, Field(ge=64, le=1920)] = 720,
+) -> Image:
+    """Captura lo que ve la cámara, sin interfaz ni guías."""
+    return Image(data=base64.b64decode(call("capture", width=width, height=height)), format="jpeg")
+
+
+def scene_file(name: str) -> Path:
+    if not re.fullmatch(r"[\w-]{1,60}", name):
+        raise ToolError("El nombre solo puede tener letras, números, guiones y guiones bajos.")
+    return SCENES / f"{name}.json"
+
+
+def find_card(char: dict) -> str | None:
+    if char.get("card"):
+        return char["card"]
+    stem = Path(char["card_name"]).stem
+    if not stem:
+        return None
+    hits = [f["path"] for f in call("find_files", kind="character", query=stem, offset=0, limit=200)["results"]]
+    exact = [h for h in hits if Path(h).stem == stem]
+    return exact[0] if len(exact) == 1 else None
+
+
+@mcp.tool()
+def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list[int] | None = None,
+               cards: dict[int, str] = {}, overwrite: bool = False) -> str:
+    """Guarda la escena (o solo ids) en scenes/<name>.json, con miniatura, para repetirla o variarla con apply_scene.
+
+    Sirve también como biblioteca de poses: guarda solo los personajes, por ejemplo tags=["pareja", "abrazo"].
+    CharaStudio olvida la tarjeta de los personajes al reabrir una escena suya; si notes avisa de ello, repite con
+    cards={id: "female/X.png"} (búscala con find_files).
+    Guarda personajes, poses, contactos, caras, manos, ítems, luces, mapa y cámara. No guarda ropa cambiada en el
+    Studio, carpetas, animación de ítems ni efectos: para eso usa save_studio_scene.
+    """
+    path = scene_file(name)
+    if path.exists() and not overwrite:
+        raise ToolError(f"Ya existe la escena {name}; usa otro nombre u overwrite=True.")
+    state = call("dump")
+    objects = [o for o in state["objects"] if o["kind"] in ("character", "item", "light") and (ids is None or o["id"] in ids)]
+    if ids is not None and len(objects) != len(set(ids)):
+        raise ToolError("Algún id no existe o no es un personaje, ítem o luz.")
+    if not objects:
+        raise ToolError("No hay nada que guardar.")
+    valid = {i for i in cards if any(o["id"] == i and o["kind"] == "character" for o in objects)}
+    if valid != set(cards):
+        raise ToolError("cards tiene ids que no son personajes de lo que se guarda.")
+    for card in cards.values():
+        if card not in [f["path"] for f in call("find_files", kind="character", query=Path(card).stem, offset=0, limit=200)["results"]]:
+            raise ToolError(f"No existe la tarjeta {card}.")
+    alias, notes, counters = {}, [], {}
+    for o in objects:
+        prefix = {"character": "char", "item": "item", "light": "light"}[o["kind"]]
+        counters[prefix] = counters.get(prefix, 0) + 1
+        alias[o["id"]] = f"{prefix}{counters[prefix]}"
+    out = []
+    for o in objects:
+        parent = alias.get(o.get("parent"))
+        entry = {"alias": alias[o["id"]], "kind": o["kind"], "name": o["name"], "scale": o["scale"],
+                 "position": o["position"] if parent else o["world_position"],
+                 "rotation": o["rotation"] if parent else o["world_rotation"]}
+        if parent:
+            entry |= {"parent": parent, "point": o.get("point")}
+        if o["kind"] == "character":
+            entry["card"] = cards.get(o["id"]) or find_card(o)
+            if not entry["card"]:
+                notes.append(f"{entry['alias']} ({o['name']}): tarjeta no encontrada; indícala con cards y overwrite=True, o con cast al aplicar")
+            keys = ("anime", "anime_time", "fk", "hip", "ankle", "upright", "eyes_look", "eyes_target", "face", "hands")
+        elif o["kind"] == "item":
+            keys = ("item", "colors")
+        else:
+            keys = ("light_no", "color", "intensity", "range", "spot_angle", "shadow")
+        entry |= {k: o[k] for k in keys if k in o}
+        out.append(entry)
+    contacts = [
+        {"char": alias[c["id"]], "target": alias.get(c.get("target_id")), **{k: c[k] for k in ("limb", "bone", "wrist", "rotation") if k in c}}
+        for c in state["contacts"] if c["id"] in alias and ("target_id" not in c or c["target_id"] in alias)
+    ]
+    scene = {"version": 1, "name": name, "description": description, "tags": tags, "objects": out, "contacts": contacts}
+    if ids is None:
+        scene |= {k: state[k] for k in ("map", "map_position", "map_rotation", "camera")}
+    SCENES.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(scene, ensure_ascii=False, indent=1), encoding="utf-8")
+    path.with_suffix(".jpg").write_bytes(base64.b64decode(call("capture", width=640, height=360)))
+    return dump({"file": str(path), "objects": [{k: o[k] for k in ("alias", "name")} for o in out], "notes": notes})
+
+
+@mcp.tool()
+def find_scenes(query: str = "") -> str:
+    """Busca escenas y poses guardadas con save_scene por nombre, descripción o etiquetas."""
+    found = []
+    for f in sorted(SCENES.glob("*.json")):
+        s = json.loads(f.read_text(encoding="utf-8"))
+        text = " ".join([s["name"], s["description"], *s["tags"]]).lower()
+        if all(w in text for w in query.lower().split()):
+            found.append({"name": f.stem, "description": s["description"], "tags": s["tags"], "has_map": s.get("map", -1) != -1,
+                          "characters": {o["alias"]: o["name"] for o in s["objects"] if o["kind"] == "character"},
+                          "others": len([o for o in s["objects"] if o["kind"] != "character"])})
+    return dump(found)
+
+
+def place(position: list[float], rotation: list[float], origin: list[float], yaw: float, to: list[float]):
+    """Gira un objeto raíz alrededor de origin en Y y lo lleva a to."""
+    a = math.radians(yaw)
+    x, y, z = (p - o for p, o in zip(position, origin))
+    moved = [x * math.cos(a) + z * math.sin(a) + to[0], y + to[1], -x * math.sin(a) + z * math.cos(a) + to[2]]
+    return moved, [rotation[0], rotation[1] + yaw, rotation[2]]  # Unity aplica Y al final: basta con sumarlo
+
+
+@mcp.tool()
+def apply_scene(
+    name: str, cast: dict[str, int | str] = {}, characters_only: bool = False,
+    move: Vec3 | None = None, yaw: float = 0.0, anchor_first: bool = False,
+) -> str:
+    """Recrea una escena de save_scene AÑADIÉNDOLA a la actual (no borra nada). Todo se deshace con un solo undo.
+
+    cast cambia el reparto: {"char1": 12} usa el personaje ya presente con id 12; {"char2": "female/X.png"} otra tarjeta.
+    characters_only: solo personajes y contactos entre ellos, para usarla como pose de grupo.
+    anchor_first: char1 (que debe venir en cast con un id) se queda donde está y los demás se colocan a su alrededor.
+    move y yaw desplazan y giran todo el conjunto. Con cuerpos de otra talla revisa luego con check_scene.
+    """
+    path = scene_file(name)
+    if not path.exists():
+        raise ToolError(f"No existe la escena {name}; mira find_scenes.")
+    scene = json.loads(path.read_text(encoding="utf-8"))
+    objects = [o for o in scene["objects"] if o["kind"] == "character" or not characters_only]
+    chars = {o["alias"]: o for o in objects if o["kind"] == "character"}
+    if unknown := set(cast) - set(chars):
+        raise ToolError(f"cast tiene alias que no están en la escena: {', '.join(sorted(unknown))}")
+    if missing := [a for a, o in chars.items() if a not in cast and not o["card"]]:
+        raise ToolError(f"Indica en cast una tarjeta o id para: {', '.join(missing)}")
+    present = {o["id"]: o for o in call("dump")["objects"]}
+    used = [v for v in cast.values() if isinstance(v, int)]
+    if any(present.get(i, {}).get("kind") != "character" for i in used) or len(used) != len(set(used)):
+        raise ToolError("Los id de cast deben ser personajes distintos presentes en la escena.")
+    origin, to = [0, 0, 0], move or [0, 0, 0]
+    if anchor_first:
+        first = next(iter(chars.values()), None)
+        if first is None or not isinstance(cast.get(first["alias"]), int):
+            raise ToolError("anchor_first necesita que cast asigne un id al primer personaje.")
+        now = present[cast[first["alias"]]]
+        origin = first["position"]
+        to = [a + b for a, b in zip(now["world_position"], to)]
+        yaw += now["world_rotation"][1] - first["rotation"][1]
+
+    call("apply_scene")  # punto de deshacer
+    ids: dict[str, int] = {}
+    try:
+        pending = list(objects)
+        while pending:
+            ready = [o for o in pending if not o.get("parent") or o["parent"] in ids]
+            if not ready:
+                raise ToolError("El archivo de escena tiene objetos con un padre inexistente.")
+            for o in ready:
+                pending.remove(o)
+                ids[o["alias"]] = add_saved(o, ids, cast, origin, yaw, to)
+        links = [c for c in scene["contacts"] if c["char"] in ids and (c["target"] is None or c["target"] in ids)]
+        for c in links:
+            call("add_contact", continued=True, id=ids[c["char"]], target_id=ids.get(c["target"]), limb=c["limb"],
+                 bone=c.get("bone"), wrist=c["wrist"], rotation=c["rotation"])
+        off = json.loads(refresh(first_continued=True)) if links else []
+        if not characters_only and "map" in scene:
+            map_pos, map_rot = place(scene["map_position"], scene["map_rotation"], origin, yaw, to)
+            call("set_map", continued=True, no=scene["map"], position=map_pos, rotation=map_rot)
+            cam = scene["camera"]
+            target, rot = place(cam["target"], cam["rotation"], origin, yaw, to)
+            call("camera", target=target, rotation=rot, distance=cam["distance"], fov=cam["fov"])
+    except ToolError as e:
+        call("undo", steps=1)
+        raise ToolError(f"No se aplicó la escena y se deshizo lo hecho: {e}")
+    return dump({"ids": ids, "contacts_off": [c for c in off if c["off_by"] > 0.02]})
+
+
+def add_saved(o: dict, ids: dict, cast: dict, origin: list, yaw: float, to: list) -> int:
+    where = dict(position=o["position"], rotation=o["rotation"])
+    if not o.get("parent"):
+        where["position"], where["rotation"] = place(o["position"], o["rotation"], origin, yaw, to)
+    if o["kind"] == "character":
+        who = cast.get(o["alias"], o["card"])
+        id = who if isinstance(who, int) else call("add_character", continued=True, path=who)["id"]
+        call("transform", continued=True, id=id, **where, scale=o["scale"])
+        call("pose_state", continued=True, id=id, anime=o["anime"], anime_time=o["anime_time"], eyes_look=o["eyes_look"],
+             eyes_target=o["eyes_target"], hip=o.get("hip"), ankle=o.get("ankle"), upright=o.get("upright"),
+             targets=";".join(f"{b}:{vec(r)}" for b, r in o["fk"].items()) if "fk" in o else None)
+        call("face", continued=True, id=id, **o["face"])
+        for side, pattern in zip(("left", "right"), o["hands"]):
+            if pattern:
+                call("hand", continued=True, id=id, side=side, pattern=pattern)
+        return id
+    if o["kind"] == "item":
+        group, category, no = o["item"]
+        id = call("add_item", continued=True, group=group, category=category, no=no)["id"]
+        call("item_colors", continued=True, id=id, colors=";".join(vec(c) for c in o["colors"]))
+    else:
+        id = call("add_light", continued=True, no=o["light_no"], color=o["color"], intensity=o["intensity"],
+                  range=o["range"], spot_angle=o["spot_angle"], shadow=o["shadow"])["id"]
+    if o.get("parent"):
+        call("attach", continued=True, id=id, parent_id=ids[o["parent"]], point=o.get("point"), **where, scale=o["scale"])
+    else:
+        call("transform", continued=True, id=id, **where, scale=o["scale"])
+    return id
+
+
+@mcp.tool()
+def save_studio_scene() -> str:
+    """Guarda la escena completa como archivo propio de CharaStudio (siempre uno nuevo, en UserData/studio/scene)."""
+    return call("save_studio_scene")
+
+
+@mcp.tool()
+def export_image(
+    folder: str, prefix: str | None = None, number: Annotated[int, Field(ge=0, le=9999)] | None = None,
+    transparent: bool = False, width: int = 1920, height: int = 1080,
+) -> str:
+    """Exporta lo que ve la cámara como WebP a la carpeta de imágenes de Wired Dreams. Nunca sobrescribe.
+
+    folder es relativo a game/images. Para "cg/day03/scene_02" el nombre sale solo, como en el juego:
+    "cg day03_scene_02_010.webp", y number sigue de 10 en 10 desde el último. En otras carpetas indica prefix.
+    transparent=True deja solo personajes y objetos sobre fondo transparente; quita antes el mapa con set_map(-1).
+    """
+    base = EXPORT_DIR.resolve()
+    target = (base / folder).resolve()
+    if not target.is_relative_to(base) or target == base:
+        raise ToolError("folder debe ser una subcarpeta de game/images.")
+    if not base.is_dir():
+        raise ToolError(f"No existe la carpeta de imágenes: {base}")
+    if not (64 <= width <= 2048 and 64 <= height <= 2048):
+        raise ToolError("width y height deben estar entre 64 y 2048.")
+    parts = target.relative_to(base).parts
+    if prefix is None:
+        if parts[0] != "cg" or len(parts) < 2:
+            raise ToolError("Fuera de cg/ indica prefix.")
+        prefix = "cg " + "_".join(parts[1:])
+    if not re.fullmatch(r"[\w -]{1,80}", prefix):
+        raise ToolError("prefix solo puede tener letras, números, espacios, guiones y guiones bajos.")
+    if number is None:
+        taken = [int(m[1]) for f in target.glob("*") if (m := re.fullmatch(re.escape(prefix) + r"_(\d+)", f.stem))]
+        number = (max(taken) // 10 + 1) * 10 if taken else 10
+    out = target / f"{prefix}_{number:03d}.webp"
+    if list(target.glob(f"{out.stem}.*")):
+        raise ToolError(f"Ya existe {out.name}; usa otro number.")
+    shots = [Picture.open(io.BytesIO(base64.b64decode(b)))
+             for b in call("render", width=width, height=height, transparent=transparent).split(",")]
+    image = shots[0].convert("RGB")
+    if transparent:
+        mask = shots[1].convert("L")
+        if mask.getextrema()[0] > 250:
+            raise ToolError("No hay fondo que quitar: la imagen está llena (¿hay un mapa cargado?).")
+        # El color viene mezclado con negro en los bordes; se deshace para no dejar un halo oscuro.
+        image = Picture.merge("RGBA", [ImageMath.lambda_eval(
+            lambda v: v["convert"](v["min"](v["c"] * 255 / v["max"](v["a"], 1), 255), "L"), c=c, a=mask) for c in image.split()] + [mask])
+    target.mkdir(parents=True, exist_ok=True)
+    with open(out, "xb") as f:
+        image.save(f, "WEBP", quality=92, method=6)
+    return dump({"file": str(out), "size": [width, height], "kb": out.stat().st_size // 1024})
+
+
+if __name__ == "__main__":
+    mcp.run()

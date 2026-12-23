@@ -1,0 +1,65 @@
+# CharaStudio MCP
+
+Controla la escena abierta en CharaStudio (Koikatsu) desde Claude.
+
+    Claude <-stdio-> server.py <-TCP 127.0.0.1-> CharaStudioMcp.cs (dentro de CharaStudio)
+
+## Instalación
+
+1. Copia `plugin/CharaStudioMcp.cs` a `<Koikatsu>/scripts/` (requiere BepInEx ScriptLoader).
+   Si CharaStudio está abierto, se recarga solo al cambiar el archivo.
+2. `python -m venv .venv` y `.venv\Scripts\python -m pip install -r requirements.txt`
+3. Abre Claude Code en esta carpeta: `.mcp.json` ya registra el servidor.
+
+Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
+
+## Herramientas
+
+| Herramienta | Uso |
+|---|---|
+| `list_scene` | Objetos y cámara |
+| `find_files`, `add_character` | Buscar y agregar personajes (`/female/`, `/male/`) |
+| `find_items`, `add_item` | Buscar y agregar ítems, incluidos los de mods |
+| `set_transform`, `remove_object` | Mover, rotar, escalar; quitar lo que agregó el MCP |
+| `load_pose`, `get_rig`, `set_ik`, `set_fk` | Cargar una pose y ajustarla |
+| `place_relative`, `sit_on` | Colocar a un personaje respecto a otro o en un asiento |
+| `reach` | Llevar una mano o pie a otro personaje, un ítem o un punto |
+| `look_at` | Dirigir cabeza y ojos |
+| `set_expression` | Expresión completa o por partes: cejas, ojos, boca, rubor, lágrimas |
+| `set_hand` | Pose de los dedos: puño, señalar, agarrar... |
+| `attach`, `detach` | Sujetar un objeto a la mano, la espalda, otro ítem... |
+| `add_light`, `set_light` | Luces direccionales, puntuales y focos |
+| `find_maps`, `set_map` | Escenarios |
+| `refresh_contacts` | Repetir los contactos de `reach` después de mover algo |
+| `check_scene` | Avisar de choques, contactos perdidos, articulaciones forzadas y pies sin apoyo |
+| `save_scene`, `find_scenes`, `apply_scene` | Escenas y poses de grupo reutilizables, con otro reparto si se quiere |
+| `save_studio_scene` | Guardar la escena como archivo propio de CharaStudio |
+| `export_image` | Exportar a WebP en la carpeta de imágenes de Wired Dreams, con fondo o transparente |
+| `undo` | Deshacer hasta 30 cambios del MCP |
+| `set_camera`, `capture` | Encuadrar y ver el resultado |
+| `capture_views` | Frente, lado, atrás y arriba en una sola imagen |
+
+Orden recomendado: pose, colocación, contactos, miradas y revisión con `check_scene` y `capture_views`.
+
+## Notas
+
+- El plugin escucha solo en 127.0.0.1, con puerto y token nuevos en cada carga
+  (`BepInEx/config/CharaStudioMcp.endpoint`).
+- Las escenas de `save_scene` son JSON en `scenes/` (cambia la carpeta con `SCENES_DIR`). No guardan ropa cambiada
+  en el Studio, carpetas, animación de ítems ni efectos; `save_studio_scene` sí guarda todo.
+- CharaStudio olvida la tarjeta de cada personaje al reabrir una escena suya: pásalas a `save_scene` en `cards`.
+- `export_image` nunca sobrescribe. La carpeta se cambia con `EXPORT_DIR`.
+- `remove_object` olvida lo que agregó si el plugin se recarga.
+- FK e IK funcionan a la vez (requiere el plugin KK_FKIK). CharaStudio aplica el FK del cuerpo
+  después del IK y lo pisa, así que el plugin escribe esas rotaciones justo antes del IK. Ese ajuste
+  vive en memoria: al recargar el plugin o abrir una escena guardada, el torso puede variar un poco.
+- Los contactos no se actualizan solos: si mueves a un personaje, usa `refresh_contacts`.
+- `reach` no evita que un brazo atraviese un cuerpo o un mueble; `check_scene` lo avisa.
+- `check_scene` aproxima los cuerpos con cápsulas: no ve ropa, pelo ni dedos.
+- El historial de `undo` y los contactos se pierden al recargar el plugin o cerrar CharaStudio.
+- `load_pose` suelta la falda para que caiga con su física, en vez de los valores fijos de la pose.
+- `list_scene` omite las piezas del mapa (ObjectMap las agrega como objetos); `check_scene` sí las revisa.
+- Los nombres de expresiones y manos salen de tablas en `server.py`: CharaStudio solo usa números.
+- El compilador de ScriptLoader falla con `foreach` sobre `Dictionary.Values`; recorre los pares.
+- `dev.sh` comprueba que el plugin compila, lo instala y espera la recarga.
+- Los cambios del MCP a posiciones y huesos no entran en el Ctrl+Z de CharaStudio: usa `undo`.

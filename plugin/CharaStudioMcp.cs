@@ -1,0 +1,2341 @@
+// #name CharaStudio MCP bridge
+// #desc Puente local (127.0.0.1) entre CharaStudio y el servidor MCP
+//
+// Lo carga BepInEx ScriptLoader desde <Koikatsu>/scripts. Solo C# 3 / .NET 3.5.
+// Protocolo: una linea "token \t comando \t clave=valor&clave=valor" (valores con
+// percent-encoding) -> una linea JSON {"ok":true,"result":...} o {"ok":false,"error":"..."}.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using Studio;
+using UnityEngine;
+using Args = System.Collections.Generic.Dictionary<string, string>;
+using Obj = System.Collections.Generic.Dictionary<string, object>;
+
+public static class CharaStudioMcp
+{
+    static GameObject host;
+
+    public static void Main()
+    {
+        // La carpeta scripts tambien la lee el juego principal: ahi no hacemos nada.
+        if (!Process.GetCurrentProcess().ProcessName.ToLowerInvariant().StartsWith("charastudio")) return;
+        host = new GameObject("CharaStudioMcpBridge");
+        UnityEngine.Object.DontDestroyOnLoad(host);
+        host.AddComponent<CharaStudioMcpBridge>();
+    }
+
+    public static void Unload()
+    {
+        if (host != null) UnityEngine.Object.DestroyImmediate(host);
+        host = null;
+    }
+}
+
+public class CharaStudioMcpBridge : MonoBehaviour
+{
+    class Job
+    {
+        public string Cmd;
+        public Args Args;
+        public string Response;
+        public volatile bool Cancelled;
+        public readonly ManualResetEvent Done = new ManualResetEvent(false);
+    }
+
+    const int JobTimeoutMs = 120000;
+    const int BodyGroups = 1 | 2 | 4 | 8 | 16; // Body, piernas y brazos comparten el interruptor FK "Body"
+
+    readonly Queue<Job> jobs = new Queue<Job>();
+    readonly HashSet<ObjectCtrlInfo> created = new HashSet<ObjectCtrlInfo>();
+    TcpListener listener;
+    volatile bool running;
+    string token, root, endpointFile;
+    List<Obj> itemCache;
+
+    void Awake()
+    {
+        root = Path.GetDirectoryName(Path.GetFullPath(Application.dataPath));
+        endpointFile = Path.Combine(root, "BepInEx/config/CharaStudioMcp.endpoint");
+        token = Guid.NewGuid().ToString("N");
+        listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        running = true;
+        File.WriteAllText(endpointFile, ((IPEndPoint)listener.LocalEndpoint).Port + "\n" + token);
+        Thread t = new Thread(AcceptLoop);
+        t.IsBackground = true;
+        t.Start();
+        UnityEngine.Debug.Log("[CharaStudioMcp] escuchando en 127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port);
+    }
+
+    void OnDestroy()
+    {
+        running = false;
+        Unhook(null);
+        if (listener != null) listener.Stop();
+        try { File.Delete(endpointFile); } catch (IOException) { }
+    }
+
+    // ---------------------------------------------------------------- red
+
+    void AcceptLoop()
+    {
+        while (running)
+        {
+            try
+            {
+                TcpClient c = listener.AcceptTcpClient();
+                Thread t = new Thread(delegate() { Serve(c); });
+                t.IsBackground = true;
+                t.Start();
+            }
+            catch (Exception) { if (running) Thread.Sleep(100); }
+        }
+    }
+
+    void Serve(TcpClient client)
+    {
+        try
+        {
+            client.ReceiveTimeout = 10000;
+            using (NetworkStream s = client.GetStream())
+            {
+                StreamReader reader = new StreamReader(s, new UTF8Encoding(false));
+                string line = reader.ReadLine();
+                byte[] data = new UTF8Encoding(false).GetBytes(Dispatch(line) + "\n");
+                s.Write(data, 0, data.Length);
+                s.Flush();
+            }
+        }
+        catch (Exception) { /* cliente desconectado */ }
+        finally { client.Close(); }
+    }
+
+    string Dispatch(string line)
+    {
+        string[] parts = (line ?? "").Split('\t');
+        if (parts.Length != 3 || parts[0] != token) return Fail("no autorizado");
+        Job job = new Job();
+        job.Cmd = parts[1];
+        job.Args = new Args();
+        foreach (string pair in parts[2].Split('&'))
+        {
+            int eq = pair.IndexOf('=');
+            if (eq > 0) job.Args[pair.Substring(0, eq)] = Uri.UnescapeDataString(pair.Substring(eq + 1));
+        }
+        lock (jobs) jobs.Enqueue(job);
+        if (job.Done.WaitOne(JobTimeoutMs, false)) return job.Response;
+        job.Cancelled = true;
+        return Fail("CharaStudio no respondio a tiempo (puede estar cargando)");
+    }
+
+    void Update()
+    {
+        Job job = null;
+        lock (jobs) if (jobs.Count > 0) job = jobs.Dequeue();
+        if (job == null || job.Cancelled) return;
+        if (job.Cmd == "capture") { StartCoroutine(Capture(job)); return; }
+        if (job.Cmd == "capture_views") { StartCoroutine(CaptureViews(job)); return; }
+        Work after = null;
+        Finish(job, delegate
+        {
+            object res = Run(job.Cmd, job.Args);
+            after = res as Work;
+            return after == null ? res : null;
+        }, delegate { return after == null; });
+        if (after != null) StartCoroutine(FinishLater(job, after));
+    }
+
+    // Los comandos que miden su resultado esperan a que FK e IK se hayan aplicado.
+    static IEnumerator FinishLater(Job job, Work after)
+    {
+        for (int i = 0; i < 3; i++) yield return new WaitForEndOfFrame();
+        while (Singleton<Map>.IsInstance() && Singleton<Map>.Instance.isLoading && !job.Cancelled) yield return null;
+        for (int i = 0; i < 300 && AnyDead(); i++) yield return null; // al quitar un mapa sus objetos tardan en irse
+        Finish(job, after);
+    }
+
+    delegate object Work();
+
+    delegate bool Check();
+
+    static void Finish(Job job, Work work) { Finish(job, work, delegate { return true; }); }
+
+    static void Finish(Job job, Work work, Check done)
+    {
+        try
+        {
+            Obj ok = new Obj();
+            ok["ok"] = true;
+            ok["result"] = work();
+            if (!done()) return;
+            job.Response = Json(ok);
+        }
+        catch (Exception e)
+        {
+            if (!(e is ArgumentException)) UnityEngine.Debug.LogException(e);
+            job.Response = Fail(e is ArgumentException ? e.Message : e.GetType().Name + ": " + e.Message);
+        }
+        job.Done.Set();
+    }
+
+    static string Fail(string msg)
+    {
+        Obj o = new Obj();
+        o["ok"] = false;
+        o["error"] = msg;
+        return Json(o);
+    }
+
+    // ---------------------------------------------------------------- comandos
+
+    static Studio.Studio St { get { return Singleton<Studio.Studio>.Instance; } }
+
+    static void RequireReady()
+    {
+        if (!Singleton<Studio.Studio>.IsInstance() || !Singleton<Info>.IsInstance() || !Singleton<Info>.Instance.isLoadList)
+            throw new ArgumentException("CharaStudio todavia esta cargando");
+    }
+
+    static readonly string[] Mutating = { "add_character", "add_item", "transform", "remove", "load_pose", "set_ik",
+        "set_fk", "reach", "look_at", "place_relative", "sit_on", "refresh_contacts",
+        "face", "hand", "attach", "detach", "add_light", "set_light", "set_map", "apply_scene" };
+
+    object Run(string cmd, Args a)
+    {
+        RequireReady();
+        if (Array.IndexOf(Mutating, cmd) < 0 || Flag(a, "continued")) return Execute(cmd, a);
+        Snapshot s = new Snapshot(cmd);
+        object res = Execute(cmd, a); // si falla no se guarda nada en el historial
+        history.Add(s);
+        if (history.Count > MaxHistory) history.RemoveAt(0);
+        return res;
+    }
+
+    object Execute(string cmd, Args a)
+    {
+        switch (cmd)
+        {
+            case "scene": return Scene();
+            case "find_files": return FindFiles(a);
+            case "add_character": return AddCharacter(a);
+            case "find_items": return FindItems(a);
+            case "add_item": return AddItem(a);
+            case "transform": return SetTransform(a);
+            case "remove": return Remove(a);
+            case "load_pose": return LoadPose(a);
+            case "rig": return Rig(GetChar(a));
+            case "set_ik": return SetIk(a);
+            case "set_fk": return SetFk(a);
+            case "reach": return Reach(a);
+            case "look_at": return LookAt(a);
+            case "place_relative": return PlaceRelative(a);
+            case "sit_on": return SitOn(a);
+            case "refresh_contacts": return RefreshContacts();
+            case "check": return CheckScene(a);
+            case "face": return SetFace(a);
+            case "hand": return SetHand(a);
+            case "options": return Options(a);
+            case "attach": return Attach(a);
+            case "detach": return Detach(a);
+            case "add_light": return AddLight(a);
+            case "set_light": return SetLight(a);
+            case "set_map": return SetMap(a);
+            case "apply_scene": return "ok"; // solo crea el punto de deshacer; el servidor manda el resto con "continued"
+            case "dump": return Dump(a);
+            case "pose_state": return PoseState(a);
+            case "add_contact": return AddContact(a);
+            case "item_colors": return ItemColors(a);
+            case "save_studio_scene": return SaveStudioScene();
+            case "render": return Render(a);
+            case "undo": return Undo(a);
+            case "camera": return SetCamera(a);
+        }
+        throw new ArgumentException("comando desconocido: " + cmd);
+    }
+
+    static GameObject Body(ObjectCtrlInfo o)
+    {
+        return o is OCIItem ? ((OCIItem)o).objectItem : o is OCILight ? ((OCILight)o).objectLight
+            : o is OCIFolder ? ((OCIFolder)o).objectItem : o.guideObject != null ? o.guideObject.gameObject : null;
+    }
+
+    static bool Dead(ObjectCtrlInfo o) { return Body(o) == null; }
+
+    static bool AnyDead()
+    {
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl) if (Dead(kv.Value)) return true;
+        return false;
+    }
+
+    // El plugin ObjectMap mete cada pieza del mapa (cientos) en la lista de objetos.
+    static bool MapPart(ObjectCtrlInfo o)
+    {
+        if (!(o is OCIItem || o is OCIFolder || o is OCILight) || !Singleton<Map>.IsInstance()) return false;
+        GameObject map = Singleton<Map>.Instance.mapRoot, go = Body(o);
+        return map != null && go != null && go.transform.IsChildOf(map.transform);
+    }
+
+    // Objetos propios de la escena, sin piezas del mapa ni restos a medio borrar.
+    static List<KeyValuePair<int, ObjectCtrlInfo>> Objects()
+    {
+        List<KeyValuePair<int, ObjectCtrlInfo>> l = new List<KeyValuePair<int, ObjectCtrlInfo>>();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+            if (!Dead(kv.Value) && !MapPart(kv.Value)) l.Add(kv);
+        return l;
+    }
+
+    object Scene()
+    {
+        List<object> objs = new List<object>();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in Objects()) objs.Add(Describe(kv.Key, kv.Value));
+        Obj r = new Obj();
+        r["objects"] = objs;
+        r["map"] = St.sceneInfo.map;
+        r["camera"] = CameraState();
+        return r;
+    }
+
+    static Obj Describe(int id, ObjectCtrlInfo o)
+    {
+        string[] kinds = { "character", "item", "light", "folder", "route", "camera" };
+        Obj d = new Obj();
+        d["id"] = id;
+        d["kind"] = o.kind >= 0 && o.kind < kinds.Length ? kinds[o.kind] : o.kind.ToString();
+        d["name"] = o.treeNodeObject != null ? o.treeNodeObject.textName : "";
+        d["position"] = o.objectInfo.changeAmount.pos;
+        d["rotation"] = o.objectInfo.changeAmount.rot;
+        d["scale"] = o.objectInfo.changeAmount.scale;
+        d["visible"] = o.treeNodeObject == null || o.treeNodeObject.visible;
+        if (o.parentInfo != null) d["parent"] = o.parentInfo.objectInfo.dicKey;
+        OCIChar c = o as OCIChar;
+        Bounds b;
+        if (o is OCIItem && WorldBounds(o, out b))
+        {
+            d["bounds_center"] = b.center;
+            d["bounds_size"] = b.size;
+        }
+        OCILight li = o as OCILight;
+        if (li != null)
+        {
+            Color q = li.lightInfo.color;
+            d["light"] = li.lightType.ToString();
+            d["color"] = new Vector3(q.r, q.g, q.b);
+            d["intensity"] = li.lightInfo.intensity;
+            d["range"] = li.lightInfo.range;
+            d["spot_angle"] = li.lightInfo.spotAngle;
+        }
+        if (c != null)
+        {
+            d["pose_mode"] = Mode(c);
+            d["sex"] = c.sex == 0 ? "male" : "female";
+        }
+        return d;
+    }
+
+    static string Mode(OCIChar c)
+    {
+        OICharInfo i = c.oiCharInfo;
+        return i.enableIK && i.enableFK ? "FK+IK" : i.enableIK ? "IK" : i.enableFK ? "FK" : "animation";
+    }
+
+    string BaseDir(string kind)
+    {
+        if (kind == "character") return Path.Combine(root, "UserData/chara");
+        if (kind == "pose") return Path.Combine(root, "UserData/studio/pose");
+        throw new ArgumentException("kind debe ser character o pose");
+    }
+
+    // Solo se abren archivos dentro de la carpeta esperada.
+    string ResolveFile(string kind, string rel)
+    {
+        string dir = Path.GetFullPath(BaseDir(kind)) + Path.DirectorySeparatorChar;
+        string full = Path.GetFullPath(Path.Combine(dir, rel));
+        if (!full.StartsWith(dir, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+            throw new ArgumentException("no existe ese archivo: " + rel);
+        return full;
+    }
+
+    object FindFiles(Args a)
+    {
+        string kind = Str(a, "kind");
+        string dir = Path.GetFullPath(BaseDir(kind));
+        List<object> all = new List<object>();
+        foreach (string f in Directory.GetFiles(dir, kind == "pose" ? "*.dat" : "*.png", SearchOption.AllDirectories))
+        {
+            string rel = f.Substring(dir.Length + 1).Replace('\\', '/');
+            string label = "/" + rel;
+            if (kind == "pose")
+            {
+                // El nombre visible de la pose va dentro del archivo.
+                try { label = label + " " + PauseCtrl.LoadName(f); } catch (Exception) { }
+            }
+            if (!Matches(label, a)) continue;
+            Obj o = new Obj();
+            o["path"] = rel;
+            if (label.Length > rel.Length + 1) o["name"] = label.Substring(rel.Length + 2);
+            all.Add(o);
+        }
+        return Page(all, a);
+    }
+
+    object AddCharacter(Args a)
+    {
+        string rel = Str(a, "path");
+        string full = ResolveFile("character", rel);
+        bool male = rel.Replace('\\', '/').StartsWith("male/", StringComparison.OrdinalIgnoreCase);
+        Obj d = (Obj)Added(a, delegate { if (male) St.AddMale(full); else St.AddFemale(full); });
+        cards[St.dicObjectCtrl[(int)d["id"]]] = rel.Replace('\\', '/');
+        return d;
+    }
+
+    object AddItem(Args a)
+    {
+        int g = Int(a, "group"), c = Int(a, "category"), n = Int(a, "no");
+        Dictionary<int, Dictionary<int, Dictionary<int, Info.ItemLoadInfo>>> d = Singleton<Info>.Instance.dicItemLoadInfo;
+        if (!d.ContainsKey(g) || !d[g].ContainsKey(c) || !d[g][c].ContainsKey(n))
+            throw new ArgumentException("ese item no existe; busca uno con find_items");
+        return Added(a, delegate { St.AddItem(g, c, n); });
+    }
+
+    object Added(Args a, Action add)
+    {
+        HashSet<int> before = new HashSet<int>(St.dicObjectCtrl.Keys);
+        add();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in new Dictionary<int, ObjectCtrlInfo>(St.dicObjectCtrl))
+        {
+            if (before.Contains(kv.Key)) continue;
+            created.Add(kv.Value);
+            ApplyTransform(kv.Value, a);
+            return Describe(kv.Key, kv.Value);
+        }
+        throw new ArgumentException("CharaStudio no agrego el objeto (revisa output_log.txt)");
+    }
+
+    object FindItems(Args a)
+    {
+        if (itemCache == null) itemCache = BuildItems();
+        List<object> hits = new List<object>();
+        foreach (Obj o in itemCache)
+            if (Matches(o["name"] + " " + o["folder"], a)) hits.Add(o);
+        return Page(hits, a);
+    }
+
+    static List<Obj> BuildItems()
+    {
+        Info info = Singleton<Info>.Instance;
+        List<Obj> list = new List<Obj>();
+        foreach (KeyValuePair<int, Dictionary<int, Dictionary<int, Info.ItemLoadInfo>>> g in info.dicItemLoadInfo)
+            foreach (KeyValuePair<int, Dictionary<int, Info.ItemLoadInfo>> c in g.Value)
+            {
+                Info.GroupInfo gi;
+                string folder = "";
+                if (info.dicItemGroupCategory.TryGetValue(g.Key, out gi))
+                {
+                    string cat;
+                    folder = Translate(gi.name) + "/" + (gi.dicCategory.TryGetValue(c.Key, out cat) ? Translate(cat) : "");
+                }
+                foreach (KeyValuePair<int, Info.ItemLoadInfo> n in c.Value)
+                {
+                    Obj o = new Obj();
+                    o["group"] = g.Key;
+                    o["category"] = c.Key;
+                    o["no"] = n.Key;
+                    o["name"] = Translate(n.Value.name);
+                    o["folder"] = folder;
+                    list.Add(o);
+                }
+            }
+        return list;
+    }
+
+    object SetTransform(Args a)
+    {
+        ObjectCtrlInfo o = GetObj(a);
+        ApplyTransform(o, a);
+        return Describe(Int(a, "id"), o);
+    }
+
+    static void ApplyTransform(ObjectCtrlInfo o, Args a)
+    {
+        ChangeAmount ca = o.objectInfo.changeAmount;
+        if (a.ContainsKey("position")) ca.pos = Vec(a["position"]);
+        if (a.ContainsKey("rotation")) ca.rot = Vec(a["rotation"]);
+        if (a.ContainsKey("scale")) ca.scale = Vec(a["scale"]);
+    }
+
+    object Remove(Args a)
+    {
+        ObjectCtrlInfo o = GetObj(a);
+        if (!created.Contains(o))
+            throw new ArgumentException("solo se pueden quitar objetos agregados por el MCP en esta sesion");
+        if (HasChildren(o)) throw new ArgumentException("el objeto lleva otros sujetos; usa antes detach o quitalos");
+        Delete(o);
+        return "ok";
+    }
+
+    static bool HasChildren(ObjectCtrlInfo o)
+    {
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl) if (kv.Value.parentInfo == o) return true;
+        return false;
+    }
+
+    void Delete(ObjectCtrlInfo o)
+    {
+        // Igual que el boton Borrar: seleccionar primero evita dejar un nodo muerto en la seleccion.
+        St.treeNodeCtrl.SelectSingle(o.treeNodeObject, false);
+        St.treeNodeCtrl.DeleteNode();
+        Singleton<UndoRedoManager>.Instance.Clear();
+        created.Remove(o);
+    }
+
+    static bool Alive(ObjectCtrlInfo o)
+    {
+        ObjectCtrlInfo now;
+        return St.dicObjectCtrl.TryGetValue(o.objectInfo.dicKey, out now) && now == o; // los id se reutilizan
+    }
+
+    // ---------------------------------------------------------------- deshacer
+
+    const int MaxHistory = 30;
+    readonly List<Snapshot> history = new List<Snapshot>();
+
+    class Snapshot
+    {
+        public readonly string Label;
+        public readonly List<ObjectCtrlInfo> Objects = new List<ObjectCtrlInfo>();
+        readonly List<Action> restore = new List<Action>();
+        readonly List<Contact> savedContacts = new List<Contact>(contacts);
+        readonly int map = St.sceneInfo.map;
+        readonly Vector3 mapPos = St.sceneInfo.caMap.pos, mapRot = St.sceneInfo.caMap.rot;
+
+        public Snapshot(string label)
+        {
+            Label = label;
+            foreach (KeyValuePair<int, ObjectCtrlInfo> kv in CharaStudioMcpBridge.Objects())
+            {
+                ObjectCtrlInfo o = kv.Value;
+                Objects.Add(o);
+                Action change = Save(o.objectInfo.changeAmount, true);
+                TreeNodeObject parent = o.treeNodeObject.parent;
+                Action light = o is OCILight ? SaveLight((OCILight)o) : null;
+                Action pose = o is OCIChar ? SavePose((OCIChar)o) : null;
+                restore.Add(delegate
+                {
+                    if (!Alive(o)) return;
+                    if (o.treeNodeObject.parent != parent) St.treeNodeCtrl.SetParent(o.treeNodeObject, parent);
+                    change();
+                    if (light != null) light();
+                    if (pose != null) pose();
+                });
+            }
+        }
+
+        public void Restore()
+        {
+            foreach (Action a in restore) a();
+            if (St.sceneInfo.map != map) St.AddMap(map, true, true, true);
+            contacts.Clear();
+            foreach (Contact k in savedContacts) if (k.Valid) contacts.Add(k);
+        }
+
+        // Cargar un mapa lo devuelve al origen, asi que se recoloca cuando ya termino.
+        public void PlaceMap()
+        {
+            St.sceneInfo.caMap.pos = mapPos;
+            St.sceneInfo.caMap.rot = mapRot;
+        }
+
+        static Action Save(ChangeAmount ca, bool all)
+        {
+            Vector3 pos = ca.pos, rot = ca.rot, scale = ca.scale;
+            return delegate
+            {
+                if (ca.pos != pos) ca.pos = pos;
+                if (ca.rot != rot) ca.rot = rot;
+                if (all && ca.scale != scale) ca.scale = scale;
+            };
+        }
+
+        static Action SaveLight(OCILight o)
+        {
+            OILightInfo i = o.lightInfo;
+            Color color = i.color;
+            float intensity = i.intensity, range = i.range, angle = i.spotAngle;
+            bool shadow = i.shadow;
+            return delegate
+            {
+                o.SetColor(color);
+                o.SetIntensity(intensity, true);
+                o.SetRange(range, true);
+                o.SetSpotAngle(angle, true);
+                o.SetShadow(shadow, true);
+            };
+        }
+
+        static Action SaveFace(OCIChar c)
+        {
+            ChaControl h = c.charInfo;
+            ChaFileStatus f = c.charFileStatus;
+            int brow = f.eyebrowPtn, eyes = f.eyesPtn, mouth = f.mouthPtn;
+            float eyesOpen = f.eyesOpenMax, mouthOpen = c.oiCharInfo.mouthOpen, blush = f.hohoAkaRate;
+            bool blink = f.eyesBlink;
+            byte tears = f.tearsLv;
+            int left = c.oiCharInfo.handPtn[0], right = c.oiCharInfo.handPtn[1];
+            return delegate
+            {
+                if (f.eyebrowPtn != brow) h.ChangeEyebrowPtn(brow, false);
+                if (f.eyesPtn != eyes) h.ChangeEyesPtn(eyes, false);
+                if (f.mouthPtn != mouth) h.ChangeMouthPtn(mouth, false);
+                if (f.eyesOpenMax != eyesOpen) c.ChangeEyesOpen(eyesOpen);
+                if (c.oiCharInfo.mouthOpen != mouthOpen) c.ChangeMouthOpen(mouthOpen);
+                if (f.hohoAkaRate != blush) c.SetHohoAkaRate(blush);
+                if (f.tearsLv != tears) c.SetTearsLv(tears);
+                if (f.eyesBlink != blink) c.ChangeBlink(blink);
+                if (c.oiCharInfo.handPtn[0] != left) c.ChangeHandAnime(0, left);
+                if (c.oiCharInfo.handPtn[1] != right) c.ChangeHandAnime(1, right);
+            };
+        }
+
+        static Action SavePose(OCIChar c)
+        {
+            Action face = SaveFace(c);
+            OICharInfo info = c.oiCharInfo;
+            bool fk = info.enableFK, ik = info.enableIK;
+            bool[] aFk = (bool[])info.activeFK.Clone(), aIk = (bool[])info.activeIK.Clone(), expr = (bool[])info.expression.Clone();
+            int g = info.animeInfo.group, cat = info.animeInfo.category, no = info.animeInfo.no;
+            float speed = c.animeSpeed;
+            int eyes = c.charFileStatus.eyesLookPtn;
+            List<Action> values = new List<Action>();
+            foreach (OCIChar.BoneInfo b in c.listBones) values.Add(Save(b.boneInfo.changeAmount, false));
+            foreach (OCIChar.IKInfo i in c.listIKTarget) values.Add(Save(i.targetInfo.changeAmount, false));
+            values.Add(Save(c.lookAtInfo.targetInfo.changeAmount, false));
+            return delegate
+            {
+                Unhook(c);
+                if (info.animeInfo.group != g || info.animeInfo.category != cat || info.animeInfo.no != no) c.LoadAnime(g, cat, no, 0f);
+                for (int i = 0; i < expr.Length; i++) if (info.expression[i] != expr[i]) c.EnableExpressionCategory(i, expr[i]);
+                if (fk && ik) EnableBoth(c);
+                else
+                {
+                    if (info.enableIK && !ik) c.ActiveKinematicMode(OICharInfo.KinematicMode.IK, false, true);
+                    if (info.enableFK && !fk) c.ActiveKinematicMode(OICharInfo.KinematicMode.FK, false, true);
+                }
+                aFk.CopyTo(info.activeFK, 0);
+                aIk.CopyTo(info.activeIK, 0);
+                if (fk && ik)
+                {
+                    for (int i = 0; i < aFk.Length; i++) SetFkGroup(c, FKCtrl.parts[i], aFk[i]);
+                    for (int i = 0; i < aIk.Length; i++) SetIkGroup(c, i, aIk[i]);
+                }
+                else if (fk) c.ActiveKinematicMode(OICharInfo.KinematicMode.FK, true, true);
+                else if (ik) c.ActiveKinematicMode(OICharInfo.KinematicMode.IK, true, true);
+                foreach (Action a in values) a();
+                c.animeSpeed = speed;
+                face();
+                if (c.charFileStatus.eyesLookPtn != eyes) c.ChangeLookEyesPtn(eyes, false);
+            };
+        }
+    }
+
+    object Undo(Args a)
+    {
+        int steps = Int(a, "steps");
+        if (steps < 1) throw new ArgumentException("steps debe ser 1 o mas");
+        if (history.Count == 0) throw new ArgumentException("no hay cambios del MCP para deshacer");
+        steps = Math.Min(steps, history.Count);
+        int first = history.Count - steps;
+        List<object> undone = new List<object>(), notes = new List<object>();
+        for (int i = history.Count - 1; i >= first; i--)
+        {
+            undone.Add(history[i].Label);
+            if (history[i].Label == "remove") notes.Add("un objeto quitado con remove_object no se puede recuperar");
+        }
+        Snapshot s = history[first];
+        history.RemoveRange(first, steps);
+        s.Restore();
+        List<ObjectCtrlInfo> extra = new List<ObjectCtrlInfo>();
+        foreach (ObjectCtrlInfo o in created) if (!s.Objects.Contains(o) && Alive(o)) extra.Add(o);
+        for (bool again = true; again; )
+        {
+            again = false;
+            foreach (ObjectCtrlInfo o in extra.ToArray())
+            {
+                if (HasChildren(o)) continue; // primero los hijos
+                Delete(o);
+                extra.Remove(o);
+                again = true;
+            }
+        }
+        foreach (ObjectCtrlInfo o in extra) notes.Add("no se quito " + o.treeNodeObject.textName + ": lleva otros objetos sujetos");
+        Obj r = new Obj();
+        r["undone"] = undone;
+        r["remaining"] = history.Count;
+        if (notes.Count > 0) r["notes"] = notes;
+        Work after = delegate { s.PlaceMap(); return r; };
+        return after;
+    }
+
+    // ---------------------------------------------------------------- contactos
+
+    // Recuerda donde debe estar una mano o pie respecto a lo que toca.
+    class Contact
+    {
+        public OCIChar Char;
+        public string Limb;
+        public int Group;
+        public ObjectCtrlInfo Target; // null = punto fijo del mundo
+        public Transform Anchor;
+        public Vector3 Wrist;
+        public Quaternion Rot;
+
+        public bool Valid { get { return Alive(Char) && (Target == null || (Alive(Target) && Anchor != null)); } }
+        public Vector3 WorldWrist { get { return Anchor != null ? Anchor.TransformPoint(Wrist) : Wrist; } }
+        public Quaternion WorldRot { get { return Anchor != null ? Anchor.rotation * Rot : Rot; } }
+    }
+
+    static readonly List<Contact> contacts = new List<Contact>();
+
+    static void DropContact(OCIChar c, int group)
+    {
+        contacts.RemoveAll(delegate(Contact k) { return k.Char == c && (group == 0 || k.Group == group); });
+    }
+
+    static List<object> ContactReport()
+    {
+        contacts.RemoveAll(delegate(Contact k) { return !k.Valid; });
+        List<object> l = new List<object>();
+        foreach (Contact k in contacts)
+        {
+            Obj o = new Obj();
+            o["id"] = k.Char.objectInfo.dicKey;
+            o["limb"] = k.Limb;
+            if (k.Target != null) o["target_id"] = k.Target.objectInfo.dicKey;
+            o["off_by"] = Vector3.Distance(Bone(k.Char, EndBone(k.Limb)).position, k.WorldWrist);
+            l.Add(o);
+        }
+        return l;
+    }
+
+    static string EndBone(string limb)
+    {
+        return (limb.EndsWith("hand") ? "cf_j_hand" : "cf_j_leg03") + (limb.StartsWith("left") ? "_L" : "_R");
+    }
+
+    static object RefreshContacts()
+    {
+        ContactReport();
+        if (contacts.Count == 0) throw new ArgumentException("no hay contactos recordados; se crean con reach");
+        foreach (Contact k in contacts)
+        {
+            EnableBoth(k.Char);
+            UseIk(k.Char, (OIBoneInfo.BoneGroup)k.Group);
+            OCIChar.IKInfo ik = Ik(k.Char, EndBone(k.Limb));
+            if (k.Limb.EndsWith("hand")) SetWorldRot(ik.guideObject, ik.targetInfo.changeAmount, k.WorldRot);
+            PlaceLimb(k.Char, k.Limb, k.WorldWrist);
+        }
+        Work after = delegate { return ContactReport(); };
+        return after;
+    }
+
+    // Lleva muneca o tobillo a un punto y orienta codo (abajo y afuera) o rodilla (al frente).
+    static void PlaceLimb(OCIChar c, string limb, Vector3 wrist)
+    {
+        bool hand = limb.EndsWith("hand");
+        string s = limb.StartsWith("left") ? "_L" : "_R";
+        Transform body = c.guideObject.transformTarget;
+        Vector3 start = Bone(c, (hand ? "cf_j_arm00" : "cf_j_thigh00") + s).position;
+        OCIChar.IKInfo end = Ik(c, EndBone(limb)), mid = Ik(c, (hand ? "cf_j_forearm01" : "cf_j_leg01") + s);
+        Vector3 outward = body.right * (s == "_R" ? 1f : -1f);
+        SetWorldPos(end.guideObject, end.targetInfo.changeAmount, wrist);
+        SetWorldPos(mid.guideObject, mid.targetInfo.changeAmount,
+            (start + wrist) * 0.5f + (hand ? Vector3.down * 0.12f + outward * 0.06f : body.forward * 0.2f));
+    }
+
+    // ---------------------------------------------------------------- revision
+
+    class Part
+    {
+        public string Name;
+        public Vector3 A, B;
+        public float R;
+    }
+
+    static List<Part> Parts(OCIChar c)
+    {
+        Dictionary<string, Transform> t = new Dictionary<string, Transform>();
+        foreach (Transform x in c.charInfo.GetComponentsInChildren<Transform>(true)) if (!t.ContainsKey(x.name)) t[x.name] = x;
+        float k = c.guideObject.transformTarget.lossyScale.y;
+        List<Part> l = new List<Part>();
+        Transform head = t["cf_j_head"];
+        AddPart(l, "head", head.position + head.up * 0.06f * k, head.position + head.up * 0.14f * k, 0.08f * k);
+        AddPart(l, "torso", t["cf_j_waist01"].position, t["cf_j_spine03"].position, 0.075f * k);
+        foreach (string side in new string[] { "left", "right" })
+        {
+            string s = side == "left" ? "_L" : "_R";
+            Vector3 hand = t["cf_j_hand" + s].position, mid = t["cf_j_middle01" + s].position;
+            AddPart(l, side + "_upper_arm", t["cf_j_arm00" + s].position, t["cf_j_forearm01" + s].position, 0.035f * k);
+            AddPart(l, side + "_forearm", t["cf_j_forearm01" + s].position, hand, 0.03f * k);
+            AddPart(l, side + "_hand", hand, hand + (mid - hand) * 1.5f, 0.02f * k);
+            AddPart(l, side + "_thigh", t["cf_j_thigh00" + s].position, t["cf_j_leg01" + s].position, 0.06f * k);
+            AddPart(l, side + "_shin", t["cf_j_leg01" + s].position, t["cf_j_leg03" + s].position, 0.045f * k);
+        }
+        return l;
+    }
+
+    static void AddPart(List<Part> l, string name, Vector3 a, Vector3 b, float r)
+    {
+        Part p = new Part();
+        p.Name = name; p.A = a; p.B = b; p.R = r;
+        l.Add(p);
+    }
+
+    static float SegmentDistance(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
+    {
+        Vector3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+        float a = Mathf.Max(Vector3.Dot(d1, d1), 1e-9f), e = Mathf.Max(Vector3.Dot(d2, d2), 1e-9f);
+        float f = Vector3.Dot(d2, r), c = Vector3.Dot(d1, r), b = Vector3.Dot(d1, d2), den = a * e - b * b;
+        float s = den > 1e-9f ? Mathf.Clamp01((b * f - c * e) / den) : 0f;
+        float u = (b * s + f) / e;
+        if (u < 0f) { u = 0f; s = Mathf.Clamp01(-c / a); }
+        else if (u > 1f) { u = 1f; s = Mathf.Clamp01((b - c) / a); }
+        return Vector3.Distance(p1 + d1 * s, p2 + d2 * u);
+    }
+
+    // Pares del mismo cuerpo que no deberian tocarse.
+    static bool SelfPair(string a, string b)
+    {
+        if (a == "left_shin" || a == "left_forearm") { if (b == a.Replace("left", "right")) return true; }
+        bool arm = a.EndsWith("hand") || a.EndsWith("forearm");
+        if (!arm) return false;
+        return b == "torso" || b == "head" || b.EndsWith("thigh");
+    }
+
+    static bool Touching(OCIChar c, string part, ObjectCtrlInfo target)
+    {
+        foreach (Contact k in contacts)
+        {
+            if (k.Char != c || k.Target != target) continue;
+            string side = k.Limb.Substring(0, k.Limb.IndexOf('_'));
+            if (part == side + (k.Limb.EndsWith("hand") ? "_hand" : "_shin")) return true;
+        }
+        return false;
+    }
+
+    static Obj Issue(string type, int id, string detail)
+    {
+        Obj o = new Obj();
+        o["type"] = type;
+        o["id"] = id;
+        o["detail"] = detail;
+        return o;
+    }
+
+    static string Cm(float m) { return (m * 100f).ToString("0.#", CultureInfo.InvariantCulture) + " cm"; }
+
+    static object CheckScene(Args a)
+    {
+        const float Tolerance = 0.015f;
+        Stopwatch clock = Stopwatch.StartNew();
+        List<object> issues = new List<object>(), feet = new List<object>(), skipped = new List<object>();
+        List<object> held = ContactReport();
+        List<OCIChar> chars = new List<OCIChar>();
+        List<OCIItem> items = new List<OCIItem>();
+        List<List<Part>> bodies = new List<List<Part>>();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+        {
+            if (Dead(kv.Value) || (kv.Value.treeNodeObject != null && !kv.Value.treeNodeObject.visible)) continue;
+            if (kv.Value is OCIChar) { chars.Add((OCIChar)kv.Value); bodies.Add(Parts((OCIChar)kv.Value)); }
+            else if (kv.Value is OCIItem) items.Add((OCIItem)kv.Value);
+        }
+        foreach (object h in held)
+        {
+            Obj o = (Obj)h;
+            if ((float)o["off_by"] > 0.02f)
+                issues.Add(Issue("contact_lost", (int)o["id"], o["limb"] + " esta a " + Cm((float)o["off_by"]) + " de su contacto"));
+        }
+        for (int i = 0; i < chars.Count; i++)
+        {
+            int id = chars[i].objectInfo.dicKey;
+            foreach (Part p in bodies[i])
+            {
+                foreach (Part q in bodies[i])
+                {
+                    if (p == q || !SelfPair(p.Name, q.Name)) continue;
+                    // Una mano apoyada a proposito en el propio cuerpo no es un choque (ni su antebrazo).
+                    if (Touching(chars[i], p.Name.Replace("forearm", "hand"), chars[i])) continue;
+                    float depth = p.R + q.R - SegmentDistance(p.A, p.B, q.A, q.B);
+                    if (depth > Tolerance) issues.Add(Issue("self_overlap", id, p.Name + " entra " + Cm(depth) + " en su propio " + q.Name));
+                }
+                for (int j = i + 1; j < chars.Count; j++)
+                    foreach (Part q in bodies[j])
+                    {
+                        if (Touching(chars[i], p.Name, chars[j]) || Touching(chars[j], q.Name, chars[i])) continue;
+                        float depth = p.R + q.R - SegmentDistance(p.A, p.B, q.A, q.B);
+                        if (depth <= Tolerance) continue;
+                        Obj o = Issue("character_overlap", id, p.Name + " entra " + Cm(depth) + " en " + q.Name);
+                        o["other_id"] = chars[j].objectInfo.dicKey;
+                        issues.Add(o);
+                    }
+            }
+            CheckJoints(chars[i], id, issues);
+            if (a.ContainsKey("floor")) feet.Add(CheckFeet(chars[i], id, Num(a["floor"]), issues));
+        }
+        bool complete = true;
+        foreach (OCIItem item in items)
+        {
+            if (!MapPart(item) && Unreadable(item)) skipped.Add(item.objectInfo.dicKey);
+            for (int i = 0; i < chars.Count; i++)
+            {
+                if (item.parentInfo == chars[i]) continue; // lo lleva puesto o en la mano
+                List<string> hits = new List<string>();
+                foreach (Part p in bodies[i])
+                {
+                    if (clock.ElapsedMilliseconds > 8000) { complete = false; break; }
+                    if (Touching(chars[i], p.Name, item)) continue;
+                    float len = Vector3.Distance(p.A, p.B), dist;
+                    if (len > 0.001f && RayObject(item, p.A, (p.B - p.A) / len, len, out dist)) hits.Add(p.Name);
+                }
+                if (hits.Count == 0) continue;
+                Obj o = Issue("item_overlap", chars[i].objectInfo.dicKey, string.Join(", ", hits.ToArray()) + " atraviesa " + item.treeNodeObject.textName);
+                o["other_id"] = item.objectInfo.dicKey;
+                issues.Add(o);
+            }
+        }
+        Obj r = new Obj();
+        r["issues"] = issues;
+        r["contacts"] = held;
+        if (feet.Count > 0) r["feet"] = feet;
+        if (skipped.Count > 0) r["items_not_checked"] = skipped;
+        r["complete"] = complete;
+        return r;
+    }
+
+    static bool Unreadable(OCIItem item)
+    {
+        foreach (Renderer r in Renderers(item))
+        {
+            MeshFilter mf = r.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null && !mf.sharedMesh.isReadable) return true;
+        }
+        return false;
+    }
+
+    static void CheckJoints(OCIChar c, int id, List<object> issues)
+    {
+        foreach (string side in new string[] { "left", "right" })
+        {
+            string s = side == "left" ? "_L" : "_R";
+            Transform arm = Bone(c, "cf_j_arm00" + s), fore = Bone(c, "cf_j_forearm01" + s), hand = Bone(c, "cf_j_hand" + s);
+            Transform thigh = Bone(c, "cf_j_thigh00" + s), shin = Bone(c, "cf_j_leg01" + s), foot = Bone(c, "cf_j_leg03" + s);
+            // En reposo el antebrazo dobla hacia +Z del brazo y la pantorrilla hacia -Z del muslo.
+            float elbow = Vector3.Dot(arm.forward, (hand.position - fore.position).normalized);
+            float knee = Vector3.Dot(thigh.forward, (foot.position - shin.position).normalized);
+            if (elbow < -0.25f) issues.Add(Issue("joint", id, side + "_elbow doblado al reves"));
+            if (knee > 0.25f) issues.Add(Issue("joint", id, side + "_knee doblada al reves"));
+            float wrist = Vector3.Angle(hand.position - fore.position, Bone(c, "cf_j_middle01" + s).position - hand.position);
+            if (wrist > 85f) issues.Add(Issue("joint", id, side + "_hand: muneca doblada " + wrist.ToString("0") + " grados"));
+        }
+    }
+
+    static Obj CheckFeet(OCIChar c, int id, float floor, List<object> issues)
+    {
+        float k = c.guideObject.transformTarget.lossyScale.y;
+        float l = Sole(c, "_L", k) - floor, r = Sole(c, "_R", k) - floor, low = Mathf.Min(l, r);
+        Vector3 hip = Bone(c, "cf_j_thigh00_L").position, knee = Bone(c, "cf_j_leg01_L").position;
+        bool upright = (hip.y - knee.y) > 0.7f * Vector3.Distance(hip, knee);
+        if (low < -0.03f) issues.Add(Issue("feet", id, "un pie esta " + Cm(-low) + " bajo el suelo"));
+        else if (low > 0.04f) issues.Add(Issue("feet", id, (upright ? "de pie pero flotando a " : "pies sin apoyar, a ") + Cm(low) + " del suelo"));
+        Obj o = new Obj();
+        o["id"] = id;
+        o["left_height"] = l;
+        o["right_height"] = r;
+        return o;
+    }
+
+    static float Sole(OCIChar c, string s, float k)
+    {
+        return Mathf.Min(Bone(c, "cf_j_leg03" + s).position.y - 0.08f * k, Bone(c, "cf_j_toes" + s).position.y - 0.02f * k);
+    }
+
+    // ---------------------------------------------------------------- poses
+
+    object LoadPose(Args a)
+    {
+        OCIChar c = GetChar(a);
+        string full = ResolveFile("pose", Str(a, "path"));
+        Unhook(c);
+        DropContact(c, 0);
+        if (!PauseCtrl.Load(c, full)) throw new ArgumentException("CharaStudio no pudo leer esa pose");
+        // Muchas poses fijan la falda con valores de otro cuerpo; asi vuelve a caer con su fisica.
+        SetFkGroup(c, OIBoneInfo.BoneGroup.Skirt, false);
+        return Describe(Int(a, "id"), c);
+    }
+
+    static object Rig(OCIChar c)
+    {
+        Transform baseT = c.guideObject.transformTarget;
+        Obj ik = new Obj();
+        foreach (OCIChar.IKInfo i in c.listIKTarget)
+        {
+            Obj o = new Obj();
+            o["target_position"] = i.targetInfo.changeAmount.pos;
+            if (i.guideObject.enableRot) o["target_rotation"] = i.targetInfo.changeAmount.rot;
+            o["bone_position"] = baseT.InverseTransformPoint(i.boneObject.position);
+            ik[i.boneObject.name] = o;
+        }
+        Obj fk = new Obj();
+        foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
+        {
+            Obj o = new Obj();
+            o["rotation"] = kv.Value.boneInfo.changeAmount.rot;
+            o["group"] = ((int)kv.Value.boneGroup & BodyGroups) != 0 ? "Body" : kv.Value.boneGroup.ToString();
+            fk[kv.Key] = o;
+        }
+        Obj r = new Obj();
+        r["pose_mode"] = Mode(c);
+        r["ik"] = ik;
+        r["fk"] = fk;
+        return r;
+    }
+
+    // targets: "hueso:px,py,pz[:rx,ry,rz]" separados por ';'. Posicion vacia = no tocar.
+    object SetIk(Args a)
+    {
+        OCIChar c = GetChar(a);
+        bool rel = Flag(a, "relative");
+        Dictionary<string, OCIChar.IKInfo> map = new Dictionary<string, OCIChar.IKInfo>();
+        foreach (OCIChar.IKInfo i in c.listIKTarget) map[i.boneObject.name] = i;
+        List<string[]> targets = ParseTargets(Str(a, "targets"), map.Keys);
+
+        EnableBoth(c);
+        foreach (string[] t in targets)
+        {
+            UseIk(c, map[t[0]].boneGroup);
+            if (map[t[0]].guideObject.enableRot) DropContact(c, (int)map[t[0]].boneGroup); // mano o pie recolocados a mano
+        }
+        foreach (string[] t in targets)
+        {
+            OCIChar.IKInfo i = map[t[0]];
+            ChangeAmount ca = i.targetInfo.changeAmount;
+            if (t[1] != "") ca.pos = rel ? ca.pos + Vec(t[1]) : Vec(t[1]);
+            if (t.Length > 2 && t[2] != "")
+            {
+                if (!i.guideObject.enableRot) throw new ArgumentException(t[0] + " no admite rotacion");
+                ca.rot = rel ? ca.rot + Vec(t[2]) : Vec(t[2]);
+            }
+        }
+        return "ok";
+    }
+
+    // Huesos FK utiles para posar; deja fuera los genitales y el pecho.
+    static Dictionary<string, OCIChar.BoneInfo> FkBones(OCIChar c)
+    {
+        Dictionary<string, OCIChar.BoneInfo> map = new Dictionary<string, OCIChar.BoneInfo>();
+        foreach (OCIChar.BoneInfo b in c.listBones)
+        {
+            Info.BoneInfo bi;
+            if (!Singleton<Info>.Instance.dicBoneInfo.TryGetValue(b.boneID, out bi)) continue;
+            if (b.boneGroup == OIBoneInfo.BoneGroup.Breast || bi.bone.StartsWith("cm_J_dan")) continue;
+            map[bi.bone] = b;
+        }
+        return map;
+    }
+
+    // targets: "hueso:rx,ry,rz" separados por ';'
+    object SetFk(Args a)
+    {
+        OCIChar c = GetChar(a);
+        bool rel = Flag(a, "relative");
+        Dictionary<string, OCIChar.BoneInfo> map = FkBones(c);
+        List<string[]> targets = ParseTargets(Str(a, "targets"), map.Keys);
+
+        EnableBoth(c);
+        foreach (string[] t in targets)
+        {
+            int g = (int)map[t[0]].boneGroup;
+            if ((g & BodyGroups) == 0) { UseFk(c, (OIBoneInfo.BoneGroup)g); continue; }
+            // Una extremidad girada con FK deja de seguir su objetivo IK hasta el proximo set_ik o reach.
+            // El torso arrastra los brazos, asi que tambien los suelta.
+            int limb = g & BodyGroups & ~1;
+            ReleaseIk(c, limb != 0 ? limb : 1 | 8 | 16);
+        }
+        foreach (string[] t in targets)
+        {
+            ChangeAmount ca = map[t[0]].boneInfo.changeAmount;
+            ca.rot = rel ? ca.rot + Vec(t[1]) : Vec(t[1]);
+        }
+        return "ok";
+    }
+
+    // ---------------------------------------------------------------- FK + IK
+
+    static MethodInfo enableFkIk;
+
+    // CharaStudio aplica el FK del cuerpo despues del IK y lo pisa. Por eso el FK "Body" queda apagado
+    // y este enganche escribe sus rotaciones justo antes de que el IK resuelva.
+    class BodyFk
+    {
+        public OCIChar Char;
+        readonly List<OCIChar.BoneInfo> bones = new List<OCIChar.BoneInfo>();
+
+        public BodyFk(OCIChar c)
+        {
+            Char = c;
+            foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
+                if (((int)kv.Value.boneGroup & BodyGroups) != 0) bones.Add(kv.Value);
+            c.finalIK.solver.OnPreUpdate += Apply;
+        }
+
+        public void Remove() { if (Char.finalIK != null) Char.finalIK.solver.OnPreUpdate -= Apply; }
+
+        void Apply()
+        {
+            if (!Char.oiCharInfo.enableFK || !Char.oiCharInfo.enableIK) return;
+            foreach (OCIChar.BoneInfo b in bones)
+                b.guideObject.transformTarget.localRotation = Quaternion.Euler(b.boneInfo.changeAmount.rot);
+        }
+    }
+
+    static readonly List<BodyFk> hooks = new List<BodyFk>();
+
+    static void Unhook(OCIChar c)
+    {
+        for (int i = hooks.Count - 1; i >= 0; i--)
+        {
+            if (c != null && hooks[i].Char != c && hooks[i].Char.finalIK != null) continue;
+            hooks[i].Remove();
+            hooks.RemoveAt(i);
+        }
+    }
+
+    // Activa FK e IK juntos (plugin KK_FKIK) partiendo de la postura visible.
+    static void EnableBoth(OCIChar c)
+    {
+        OICharInfo info = c.oiCharInfo;
+        bool hooked = false;
+        foreach (BodyFk h in hooks) if (h.Char == c) hooked = true;
+        bool both = info.enableFK && info.enableIK;
+        if (hooked && both) return;
+        if (enableFkIk == null)
+        {
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (asm.GetName().Name != "KK_FKIK") continue;
+                enableFkIk = asm.GetType("KK_Plugins.FKIK").GetMethod("EnableFKIK", new Type[] { typeof(OCIChar) });
+            }
+            if (enableFkIk == null) throw new ArgumentException("falta el plugin KK_FKIK");
+        }
+        if (!info.enableIK) foreach (OCIChar.IKInfo i in c.listIKTarget) CopyIk(i);
+        c.fkCtrl.CopyBone((OIBoneInfo.BoneGroup)(BodyGroups | (int)OIBoneInfo.BoneGroup.Neck));
+        if (!hooked)
+        {
+            Unhook(c);
+            hooks.Add(new BodyFk(c));
+        }
+        if (both)
+        {
+            SetFkGroup(c, OIBoneInfo.BoneGroup.Body, false);
+            return;
+        }
+        c.animeSpeed = 0f;
+        enableFkIk.Invoke(null, new object[] { c });
+        SetFkGroup(c, OIBoneInfo.BoneGroup.Body, false);
+        SetFkGroup(c, OIBoneInfo.BoneGroup.Neck, true);
+        for (int i = 0; i < 5; i++) SetIkGroup(c, i, true);
+    }
+
+    // Con force=true CharaStudio aplica el cambio pero no lo guarda; aqui se hacen las dos cosas.
+    static void SetFkGroup(OCIChar c, OIBoneInfo.BoneGroup g, bool on)
+    {
+        c.oiCharInfo.activeFK[Array.IndexOf(FKCtrl.parts, g)] = on;
+        c.ActiveFK(g, on, true);
+    }
+
+    static void SetIkGroup(OCIChar c, int index, bool on)
+    {
+        c.oiCharInfo.activeIK[index] = on;
+        c.ActiveIK((OIBoneInfo.BoneGroup)(1 << index), on, true);
+    }
+
+    static void CopyIk(OCIChar.IKInfo i)
+    {
+        i.CopyBone();
+        if (i.guideObject.enableRot) i.CopyBoneRotation();
+    }
+
+    static void UseFk(OCIChar c, OIBoneInfo.BoneGroup g)
+    {
+        int idx = Array.IndexOf(FKCtrl.parts, g);
+        if (idx >= 0 && c.oiCharInfo.activeFK[idx]) return;
+        c.fkCtrl.CopyBone(g);
+        SetFkGroup(c, g, true);
+    }
+
+    static void ReleaseIk(OCIChar c, int groups)
+    {
+        for (int n = 0; n < 5; n++)
+        {
+            int g = 1 << n;
+            if ((groups & g) == 0 || !IkOn(c, (OIBoneInfo.BoneGroup)g)) continue;
+            foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
+            {
+                int own = (int)kv.Value.boneGroup & BodyGroups & ~1;
+                if ((own != 0 ? own : 1) == g)
+                    kv.Value.boneInfo.changeAmount.rot = kv.Value.guideObject.transformTarget.localEulerAngles;
+            }
+            SetIkGroup(c, n, false);
+            DropContact(c, g);
+        }
+    }
+
+    static bool IkOn(OCIChar c, OIBoneInfo.BoneGroup g)
+    {
+        for (int i = 0; i < 5; i++) if (1 << i == (int)g) return c.oiCharInfo.enableIK && c.oiCharInfo.activeIK[i];
+        return false;
+    }
+
+    static void UseIk(OCIChar c, OIBoneInfo.BoneGroup g)
+    {
+        if (IkOn(c, g)) return;
+        foreach (OCIChar.IKInfo i in c.listIKTarget) if (i.boneGroup == g) CopyIk(i);
+        for (int i = 0; i < 5; i++) if (1 << i == (int)g) SetIkGroup(c, i, true);
+    }
+
+    // ---------------------------------------------------------------- interaccion
+
+    static Transform Bone(OCIChar c, string name)
+    {
+        foreach (Transform t in c.charInfo.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+        throw new ArgumentException("hueso desconocido: " + name);
+    }
+
+    static Vector3 Face(OCIChar c)
+    {
+        Transform h = Bone(c, "cf_j_head");
+        return h.position + h.up * 0.1f;
+    }
+
+    // Punto del mundo: "point", o "target_id" con "target_bone" si es un personaje.
+    static Vector3 TargetPoint(Args a, out ObjectCtrlInfo obj)
+    {
+        obj = null;
+        Vector3 off = a.ContainsKey("offset") ? Vec(a["offset"]) : Vector3.zero;
+        if (a.ContainsKey("point")) return Vec(a["point"]) + off;
+        if (!St.dicObjectCtrl.TryGetValue(Int(a, "target_id"), out obj)) throw new ArgumentException("no existe target_id");
+        OCIChar c = obj as OCIChar;
+        if (c != null)
+        {
+            string bone = a.ContainsKey("target_bone") ? a["target_bone"] : "face";
+            return (bone == "face" ? Face(c) : Bone(c, bone).position) + off;
+        }
+        Bounds b;
+        return (WorldBounds(obj, out b) ? b.center : obj.guideObject.transformTarget.position) + off;
+    }
+
+    static void SetWorldPos(GuideObject g, ChangeAmount ca, Vector3 w)
+    {
+        Transform p = g.transformTarget.parent;
+        ca.pos = p != null ? p.InverseTransformPoint(w) : w;
+    }
+
+    static void SetWorldRot(GuideObject g, ChangeAmount ca, Quaternion w)
+    {
+        Transform p = g.transformTarget.parent;
+        ca.rot = (p != null ? Quaternion.Inverse(p.rotation) * w : w).eulerAngles;
+    }
+
+    static OCIChar.IKInfo Ik(OCIChar c, string bone)
+    {
+        foreach (OCIChar.IKInfo i in c.listIKTarget) if (i.boneObject.name == bone) return i;
+        throw new ArgumentException("sin objetivo IK: " + bone);
+    }
+
+    // Direccion en la que avanza la mano hasta tocar.
+    static Vector3 Approach(string side, Transform target, Vector3 from, Vector3 to)
+    {
+        switch (side)
+        {
+            case "above": return Vector3.down;
+            case "below": return Vector3.up;
+            case "front": return -target.forward;
+            case "back": return target.forward;
+            case "left": return target.right;
+            case "right": return -target.right;
+        }
+        return (to - from).normalized;
+    }
+
+    static object Reach(Args a)
+    {
+        OCIChar c = GetChar(a);
+        string[] limb = Str(a, "limb").Split('_'); // left_hand, right_foot...
+        string s = limb[0] == "left" ? "_L" : "_R";
+        bool hand = limb[1] == "hand";
+        ObjectCtrlInfo obj;
+        Vector3 goal = TargetPoint(a, out obj);
+        Transform body = c.guideObject.transformTarget;
+        Transform rootBone = Bone(c, (hand ? "cf_j_arm00" : "cf_j_thigh00") + s);
+        Transform midBone = Bone(c, (hand ? "cf_j_forearm01" : "cf_j_leg01") + s);
+        Transform end = Bone(c, (hand ? "cf_j_hand" : "cf_j_leg03") + s);
+        Vector3 d = Approach(a.ContainsKey("side") ? a["side"] : "auto",
+            obj != null ? obj.guideObject.transformTarget : body, rootBone.position, goal);
+
+        float dist = 0f;
+        // En un personaje el rayo sale de cerca para no chocar antes con la cabeza o un brazo.
+        Bounds box;
+        float back = obj is OCIItem && WorldBounds(obj, out box) ? box.size.magnitude : 0.14f;
+        bool surface = obj != null && RayObject(obj, goal - d * back, d, obj is OCIItem ? back * 2f : back + 0.1f, out dist);
+        Vector3 contact = surface ? goal + d * (dist - back) : goal;
+        contact -= d * (a.ContainsKey("gap") ? Num(a["gap"]) : 0f);
+
+        EnableBoth(c);
+        OCIChar.IKInfo endIk = Ik(c, end.name);
+        UseIk(c, endIk.boneGroup);
+
+        Vector3 wrist = contact - d * 0.08f; // tobillo sobre la suela
+        Quaternion handRot = end.rotation;
+        if (hand)
+        {
+            Transform middle = Bone(c, "cf_j_middle01" + s);
+            Vector3 fingers = middle.position - end.position;
+            Vector3 palm = PalmNormal(c, s);
+            Vector3 want = a.ContainsKey("fingers") ? Vec(a["fingers"]) : contact - rootBone.position;
+            want = Vector3.ProjectOnPlane(want, d);
+            if (want.magnitude < 0.02f) want = Vector3.ProjectOnPlane(Vector3.up, d);
+            if (want.magnitude < 0.02f) want = Vector3.ProjectOnPlane(body.forward, d);
+            want.Normalize();
+            Quaternion turn = Quaternion.LookRotation(want, -d) * Quaternion.Inverse(Quaternion.LookRotation(fingers, -palm));
+            handRot = turn * end.rotation;
+            SetWorldRot(endIk.guideObject, endIk.targetInfo.changeAmount, handRot);
+            wrist = contact - d * 0.02f - want * fingers.magnitude * 0.7f;
+        }
+        string limbName = a["limb"];
+        PlaceLimb(c, limbName, wrist);
+
+        DropContact(c, (int)endIk.boneGroup);
+        Contact k = new Contact();
+        k.Char = c;
+        k.Limb = limbName;
+        k.Group = (int)endIk.boneGroup;
+        k.Target = obj;
+        if (obj is OCIChar)
+        {
+            string bone = a.ContainsKey("target_bone") ? a["target_bone"] : "face";
+            k.Anchor = Bone((OCIChar)obj, bone == "face" ? "cf_j_head" : bone);
+        }
+        else if (obj != null) k.Anchor = obj.guideObject.transformTarget;
+        k.Wrist = k.Anchor != null ? k.Anchor.InverseTransformPoint(wrist) : wrist;
+        k.Rot = k.Anchor != null ? Quaternion.Inverse(k.Anchor.rotation) * handRot : handRot;
+        contacts.Add(k);
+
+        float length = Vector3.Distance(rootBone.position, midBone.position) + Vector3.Distance(midBone.position, end.position);
+        float need = Vector3.Distance(rootBone.position, wrist);
+        Work after = delegate
+        {
+            Obj r = new Obj();
+            r["contact"] = contact;
+            r["surface_found"] = surface;
+            r["miss_distance"] = Vector3.Distance(end.position, wrist);
+            r["limb_length"] = length;
+            r["needed_length"] = need;
+            r["reachable"] = need <= length;
+            return r;
+        };
+        return after;
+    }
+
+    static object LookAt(Args a)
+    {
+        OCIChar c = GetChar(a);
+        ObjectCtrlInfo obj;
+        Vector3 goal = TargetPoint(a, out obj);
+        if (Flag(a, "head"))
+        {
+            EnableBoth(c);
+            UseFk(c, OIBoneInfo.BoneGroup.Neck);
+            Dictionary<string, OCIChar.BoneInfo> map = FkBones(c);
+            Transform neck = Bone(c, "cf_j_neck"), head = Bone(c, "cf_j_head"), chest = Bone(c, "cf_j_spine03");
+            Vector3 dir = Vector3.RotateTowards(chest.forward, goal - Face(c), 70f * Mathf.Deg2Rad, 0f);
+            Quaternion want = Quaternion.LookRotation(dir, chest.up);
+            Quaternion delta = want * Quaternion.Inverse(head.rotation);
+            Quaternion half = Quaternion.Slerp(Quaternion.identity, delta, 0.5f);
+            Quaternion headParent = half * head.parent.rotation;
+            map["cf_j_neck"].boneInfo.changeAmount.rot = (Quaternion.Inverse(neck.parent.rotation) * half * neck.rotation).eulerAngles;
+            map["cf_j_head"].boneInfo.changeAmount.rot = (Quaternion.Inverse(headParent) * want).eulerAngles;
+        }
+        if (Flag(a, "eyes"))
+        {
+            c.ChangeLookEyesPtn(4, false);
+            SetWorldPos(c.lookAtInfo.guideObject, c.lookAtInfo.targetInfo.changeAmount, goal);
+        }
+        Work after = delegate
+        {
+            Obj r = new Obj();
+            r["head_angle_off"] = Vector3.Angle(Bone(c, "cf_j_head").forward, goal - Face(c));
+            return r;
+        };
+        return after;
+    }
+
+    static object PlaceRelative(Args a)
+    {
+        ObjectCtrlInfo o = GetObj(a), anchor;
+        if (!St.dicObjectCtrl.TryGetValue(Int(a, "anchor_id"), out anchor)) throw new ArgumentException("no existe anchor_id");
+        if (o == anchor) throw new ArgumentException("id y anchor_id son el mismo objeto");
+        Transform t = anchor.guideObject.transformTarget;
+        float yaw = t.eulerAngles.y;
+        Vector3 dir = Quaternion.Euler(0f, yaw + Num(Str(a, "angle")), 0f) * Vector3.forward;
+        Vector3 pos = t.position + dir * Num(Str(a, "distance"));
+        string facing = Str(a, "facing");
+        Quaternion rot = facing == "toward" ? Quaternion.LookRotation(-dir)
+            : facing == "away" ? Quaternion.LookRotation(dir) : Quaternion.Euler(0f, yaw, 0f);
+        SetWorldPos(o.guideObject, o.objectInfo.changeAmount, pos);
+        SetWorldRot(o.guideObject, o.objectInfo.changeAmount, rot);
+        return Describe(Int(a, "id"), o);
+    }
+
+    static object SitOn(Args a)
+    {
+        OCIChar c = GetChar(a);
+        ObjectCtrlInfo seat;
+        Bounds b;
+        if (!St.dicObjectCtrl.TryGetValue(Int(a, "seat_id"), out seat)) throw new ArgumentException("no existe seat_id");
+        if (!WorldBounds(seat, out b)) throw new ArgumentException("ese objeto no tiene geometria");
+        Quaternion rot = Quaternion.Euler(0f, seat.guideObject.transformTarget.eulerAngles.y + Num(Str(a, "yaw")), 0f);
+        Vector3 spot = b.center + rot * Vector3.forward * Num(Str(a, "forward"));
+        float dist, height;
+        bool surface = false;
+        if (a.ContainsKey("height")) height = Num(a["height"]);
+        else if (surface = RayObject(seat, new Vector3(spot.x, b.max.y + 0.1f, spot.z), Vector3.down, b.size.y + 0.2f, out dist))
+            height = b.max.y + 0.1f - dist;
+        else throw new ArgumentException("no se pudo leer la malla del asiento; indica height (altura del asiento)");
+
+        Transform t = c.guideObject.transformTarget;
+        SetWorldRot(c.guideObject, c.objectInfo.changeAmount, rot);
+        t.rotation = rot;
+        // El punto de apoyo queda unos 9 cm bajo la articulacion de los muslos.
+        Vector3 hip = (Bone(c, "cf_j_thigh00_L").position + Bone(c, "cf_j_thigh00_R").position) * 0.5f;
+        Vector3 move = new Vector3(spot.x, height + 0.09f, spot.z) - hip;
+        SetWorldPos(c.guideObject, c.objectInfo.changeAmount, t.position + move);
+        Obj r = Describe(Int(a, "id"), c);
+        r["seat_height"] = height;
+        r["surface_found"] = surface;
+        return r;
+    }
+
+    // ---------------------------------------------------------------- cara y manos
+
+    static int Pattern(Args a, string key, FBSBase ctrl)
+    {
+        int n = Int(a, key), max = ctrl.GetMaxPtn();
+        if (n < 0 || n >= max) throw new ArgumentException(key + " debe estar entre 0 y " + (max - 1));
+        return n;
+    }
+
+    static float Rate(Args a, string key) { return Mathf.Clamp01(Num(a[key])); }
+
+    static object SetFace(Args a)
+    {
+        OCIChar c = GetChar(a);
+        ChaControl h = c.charInfo;
+        int brow = a.ContainsKey("eyebrows") ? Pattern(a, "eyebrows", h.eyebrowCtrl) : -1;
+        int eyes = a.ContainsKey("eyes") ? Pattern(a, "eyes", h.eyesCtrl) : -1;
+        int mouth = a.ContainsKey("mouth") ? Pattern(a, "mouth", h.mouthCtrl) : -1;
+        if (brow >= 0) h.ChangeEyebrowPtn(brow, false);
+        if (eyes >= 0) h.ChangeEyesPtn(eyes, false);
+        if (mouth >= 0) h.ChangeMouthPtn(mouth, false);
+        if (a.ContainsKey("eyes_open")) c.ChangeEyesOpen(Rate(a, "eyes_open"));
+        if (a.ContainsKey("mouth_open")) c.ChangeMouthOpen(Rate(a, "mouth_open"));
+        if (a.ContainsKey("blush")) c.SetHohoAkaRate(Rate(a, "blush"));
+        if (a.ContainsKey("tears")) c.SetTearsLv((byte)Mathf.Clamp(Int(a, "tears"), 0, 3));
+        if (a.ContainsKey("blink")) c.ChangeBlink(Flag(a, "blink"));
+        ChaFileStatus f = c.charFileStatus;
+        Obj r = new Obj();
+        r["eyebrows"] = f.eyebrowPtn;
+        r["eyes"] = f.eyesPtn;
+        r["mouth"] = f.mouthPtn;
+        r["eyes_open"] = f.eyesOpenMax;
+        r["mouth_open"] = c.oiCharInfo.mouthOpen;
+        r["blush"] = f.hohoAkaRate;
+        r["tears"] = (int)f.tearsLv;
+        r["blink"] = f.eyesBlink;
+        return r;
+    }
+
+    static object SetHand(Args a)
+    {
+        OCIChar c = GetChar(a);
+        int lr = Str(a, "side") == "left" ? 0 : 1, no = Int(a, "pattern");
+        if (no != 0 && !Singleton<Info>.Instance.dicHandAnime[lr].ContainsKey(no))
+            throw new ArgumentException("esa pose de mano no existe");
+        // Los dedos en FK taparian la pose de mano.
+        OIBoneInfo.BoneGroup g = lr == 0 ? OIBoneInfo.BoneGroup.LeftHand : OIBoneInfo.BoneGroup.RightHand;
+        if (c.oiCharInfo.activeFK[Array.IndexOf(FKCtrl.parts, g)]) SetFkGroup(c, g, false);
+        c.ChangeHandAnime(lr, no);
+        return "ok";
+    }
+
+    static object Options(Args a)
+    {
+        Info info = Singleton<Info>.Instance;
+        List<object> l = new List<object>();
+        switch (Str(a, "kind"))
+        {
+            case "maps":
+                foreach (KeyValuePair<int, Info.MapLoadInfo> kv in info.dicMapLoadInfo) Option(l, kv.Key, kv.Value.name, null, a);
+                break;
+            case "lights":
+                foreach (KeyValuePair<int, Info.LightLoadInfo> kv in info.dicLightLoadInfo) Option(l, kv.Key, kv.Value.name, kv.Value.target.ToString(), a);
+                break;
+            default: throw new ArgumentException("kind desconocido");
+        }
+        return Page(l, a);
+    }
+
+    static void Option(List<object> l, int id, string name, string key, Args a)
+    {
+        name = Translate(name);
+        if (!Matches(name + " " + key, a)) return;
+        Obj o = new Obj();
+        o["id"] = id;
+        o["name"] = name;
+        if (key != null) o["key"] = key;
+        l.Add(o);
+    }
+
+    // ---------------------------------------------------------------- objetos sujetos
+
+    static object Attach(Args a)
+    {
+        ObjectCtrlInfo o = GetObj(a), parent;
+        if (o is OCIChar) throw new ArgumentException("los personajes no se sujetan; usa place_relative");
+        if (!St.dicObjectCtrl.TryGetValue(Int(a, "parent_id"), out parent)) throw new ArgumentException("no existe parent_id");
+        for (ObjectCtrlInfo x = parent; x != null; x = x.parentInfo)
+            if (x == o) throw new ArgumentException("no se puede sujetar un objeto a si mismo");
+        TreeNodeObject node = parent.treeNodeObject;
+        OCIChar c = parent as OCIChar;
+        if (c != null)
+        {
+            string key = Str(a, "point");
+            node = null;
+            foreach (KeyValuePair<TreeNodeObject, int> kv in c.dicAccessoryPoint)
+            {
+                Info.AccessoryPointInfo pi;
+                if (Singleton<Info>.Instance.dicAccessoryPointInfo.TryGetValue(kv.Value, out pi) && pi.key == key) node = kv.Key;
+            }
+            if (node == null) throw new ArgumentException("punto de sujecion desconocido: " + key);
+        }
+        St.treeNodeCtrl.SetParent(o.treeNodeObject, node);
+        if (o.parentInfo != parent) throw new ArgumentException("CharaStudio no permitio sujetarlo ahi");
+        ChangeAmount ca = o.objectInfo.changeAmount;
+        if (!Flag(a, "keep_place"))
+        {
+            ca.pos = Vector3.zero;
+            ca.rot = Vector3.zero;
+        }
+        ApplyTransform(o, a);
+        string point = a.ContainsKey("point") ? a["point"] : "";
+        if (Flag(a, "upright"))
+        {
+            if (c == null || !point.StartsWith("a_n_hand")) throw new ArgumentException("upright solo sirve con left_hand o right_hand");
+            Transform t = o.guideObject.transformTarget;
+            Vector3 extra = a.ContainsKey("rotation") ? Vec(a["rotation"]) : Vector3.zero;
+            Quaternion world = Quaternion.Euler(0f, c.guideObject.transformTarget.eulerAngles.y, 0f) * Quaternion.Euler(extra);
+            SetWorldRot(o.guideObject, ca, world);
+            t.rotation = world;
+            Bounds b;
+            Vector3 center = WorldBounds(o, out b) ? b.center : t.position;
+            Vector3 shift = GripCenter(c, point.Substring(point.Length - 2)) - center;
+            if (a.ContainsKey("position")) shift += c.guideObject.transformTarget.rotation * Vec(a["position"]);
+            SetWorldPos(o.guideObject, ca, t.position + shift);
+        }
+        int id = Int(a, "id");
+        Work after = delegate { return Describe(id, o); };
+        return after;
+    }
+
+    // Centro del hueco que forman la palma y los dedos cerrados.
+    static Vector3 GripCenter(OCIChar c, string s)
+    {
+        Vector3 hand = Bone(c, "cf_j_hand" + s).position;
+        Vector3 fingers = Bone(c, "cf_j_middle01" + s).position - hand;
+        return hand + fingers * 1.1f + PalmNormal(c, s) * 0.035f;
+    }
+
+    static Vector3 PalmNormal(OCIChar c, string s)
+    {
+        Vector3 fingers = Bone(c, "cf_j_middle01" + s).position - Bone(c, "cf_j_hand" + s).position;
+        Vector3 across = Bone(c, "cf_j_index01" + s).position - Bone(c, "cf_j_little01" + s).position;
+        return Vector3.Cross(fingers, across).normalized * (s == "_R" ? 1f : -1f);
+    }
+
+    static object Detach(Args a)
+    {
+        ObjectCtrlInfo o = GetObj(a);
+        if (o.parentInfo == null) throw new ArgumentException("ese objeto no esta sujeto a nada");
+        St.treeNodeCtrl.SetParent(o.treeNodeObject, null);
+        int id = Int(a, "id");
+        Work after = delegate { return Describe(id, o); };
+        return after;
+    }
+
+    // ---------------------------------------------------------------- luces y mapas
+
+    object AddLight(Args a)
+    {
+        int no = Int(a, "no");
+        if (!Singleton<Info>.Instance.dicLightLoadInfo.ContainsKey(no)) throw new ArgumentException("ese tipo de luz no existe");
+        if (!Studio.Studio.IsLightCheck()) throw new ArgumentException("CharaStudio no admite mas luces en esta escena");
+        Obj d = (Obj)Added(a, delegate { St.AddLight(no); });
+        return ApplyLight((OCILight)St.dicObjectCtrl[(int)d["id"]], a);
+    }
+
+    static object SetLight(Args a)
+    {
+        OCILight l = GetObj(a) as OCILight;
+        if (l == null) throw new ArgumentException("ese objeto no es una luz");
+        ApplyTransform(l, a);
+        return ApplyLight(l, a);
+    }
+
+    static object ApplyLight(OCILight l, Args a)
+    {
+        if (a.ContainsKey("color")) { Vector3 v = Vec(a["color"]); l.SetColor(new Color(v.x, v.y, v.z)); }
+        if (a.ContainsKey("intensity")) l.SetIntensity(Num(a["intensity"]), false);
+        if (a.ContainsKey("range")) l.SetRange(Num(a["range"]), false);
+        if (a.ContainsKey("spot_angle")) l.SetSpotAngle(Num(a["spot_angle"]), false);
+        if (a.ContainsKey("shadow")) l.SetShadow(Flag(a, "shadow"), false);
+        return Describe(l.objectInfo.dicKey, l);
+    }
+
+    static object SetMap(Args a)
+    {
+        int no = Int(a, "no");
+        if (no != -1 && !Singleton<Info>.Instance.dicMapLoadInfo.ContainsKey(no)) throw new ArgumentException("ese mapa no existe");
+        if (St.sceneInfo.map != no) St.AddMap(no, true, true, true);
+        Work after = delegate
+        {
+            ChangeAmount ca = St.sceneInfo.caMap;
+            if (a.ContainsKey("position")) ca.pos = Vec(a["position"]);
+            if (a.ContainsKey("rotation")) ca.rot = Vec(a["rotation"]);
+            Obj r = new Obj();
+            r["map"] = St.sceneInfo.map;
+            r["position"] = ca.pos;
+            r["rotation"] = ca.rot;
+            return r;
+        };
+        return after;
+    }
+
+    // ---------------------------------------------------------------- escenas en archivo
+
+    static readonly Dictionary<ObjectCtrlInfo, string> cards = new Dictionary<ObjectCtrlInfo, string>();
+
+    static Vector3 HipCenter(OCIChar c)
+    {
+        return (Bone(c, "cf_j_thigh00_L").position + Bone(c, "cf_j_thigh00_R").position) * 0.5f;
+    }
+
+    static float LowAnkle(OCIChar c)
+    {
+        return Mathf.Min(Bone(c, "cf_j_leg03_L").position.y, Bone(c, "cf_j_leg03_R").position.y);
+    }
+
+    static object Dump(Args a)
+    {
+        List<object> l = new List<object>();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in Objects())
+        {
+            ObjectCtrlInfo o = kv.Value;
+            Obj d = Describe(kv.Key, o);
+            Transform t = o.guideObject.transformTarget;
+            d["world_position"] = t.position;
+            d["world_rotation"] = t.eulerAngles;
+            OCIItem item = o as OCIItem;
+            OCILight light = o as OCILight;
+            OCIChar c = o as OCIChar;
+            OCIChar holder = o.parentInfo as OCIChar;
+            int point;
+            Info.AccessoryPointInfo pi;
+            if (holder != null && o.treeNodeObject.parent != null && holder.dicAccessoryPoint.TryGetValue(o.treeNodeObject.parent, out point)
+                && Singleton<Info>.Instance.dicAccessoryPointInfo.TryGetValue(point, out pi)) d["point"] = pi.key;
+            if (item != null)
+            {
+                d["item"] = new object[] { item.itemInfo.group, item.itemInfo.category, item.itemInfo.no };
+                List<object> colors = new List<object>();
+                for (int i = 0; i < 3 && i < item.itemInfo.color.Length; i++)
+                {
+                    Color q = item.itemInfo.color[i];
+                    colors.Add(new Vector3(q.r, q.g, q.b));
+                }
+                d["colors"] = colors;
+            }
+            if (light != null)
+            {
+                d["light_no"] = light.lightInfo.no;
+                d["shadow"] = light.lightInfo.shadow;
+            }
+            if (c != null) DumpChar(c, d);
+            l.Add(d);
+        }
+        List<object> links = new List<object>();
+        ContactReport(); // descarta los que ya no valen
+        foreach (Contact k in contacts)
+        {
+            Obj d = new Obj();
+            d["id"] = k.Char.objectInfo.dicKey;
+            d["limb"] = k.Limb;
+            Transform anchor = k.Anchor;
+            if (k.Target != null) d["target_id"] = k.Target.objectInfo.dicKey;
+            else anchor = k.Char.guideObject.transformTarget; // un punto fijo viaja con el propio personaje
+            if (k.Target is OCIChar) d["bone"] = anchor.name;
+            d["wrist"] = anchor.InverseTransformPoint(k.WorldWrist);
+            d["rotation"] = (Quaternion.Inverse(anchor.rotation) * k.WorldRot).eulerAngles;
+            links.Add(d);
+        }
+        Obj r = new Obj();
+        r["objects"] = l;
+        r["contacts"] = links;
+        r["map"] = St.sceneInfo.map;
+        r["map_position"] = St.sceneInfo.caMap.pos;
+        r["map_rotation"] = St.sceneInfo.caMap.rot;
+        r["camera"] = CameraState();
+        return r;
+    }
+
+    static void DumpChar(OCIChar c, Obj d)
+    {
+        string card;
+        if (cards.TryGetValue(c, out card)) d["card"] = card;
+        d["card_name"] = c.oiCharInfo.charFile.charaFileName ?? "";
+        OICharInfo info = c.oiCharInfo;
+        d["anime"] = new object[] { info.animeInfo.group, info.animeInfo.category, info.animeInfo.no };
+        d["anime_time"] = c.charAnimeCtrl.animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
+        if (info.enableFK || info.enableIK)
+        {
+            // Postura realmente visible, venga de FK, IK o animacion: sirve para cuerpos de otra talla.
+            Obj fk = new Obj();
+            foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
+            {
+                OIBoneInfo.BoneGroup g = kv.Value.boneGroup;
+                bool finger = g == OIBoneInfo.BoneGroup.LeftHand || g == OIBoneInfo.BoneGroup.RightHand;
+                if (finger ? !(info.enableFK && info.activeFK[Array.IndexOf(FKCtrl.parts, g)])
+                    : ((int)g & BodyGroups) == 0 && g != OIBoneInfo.BoneGroup.Neck) continue;
+                fk[kv.Key] = kv.Value.guideObject.transformTarget.localEulerAngles;
+            }
+            d["fk"] = fk;
+            Transform root = c.guideObject.transformTarget;
+            Vector3 hip = HipCenter(c), knee = Bone(c, "cf_j_leg01_L").position;
+            d["hip"] = root.InverseTransformPoint(hip);
+            d["ankle"] = (LowAnkle(c) - root.position.y) / root.lossyScale.y;
+            d["upright"] = hip.y - knee.y > 0.7f * Vector3.Distance(hip, knee);
+        }
+        d["eyes_look"] = c.charFileStatus.eyesLookPtn;
+        d["eyes_target"] = c.lookAtInfo.targetInfo.changeAmount.pos;
+        Obj face = new Obj();
+        ChaFileStatus f = c.charFileStatus;
+        face["eyebrows"] = f.eyebrowPtn;
+        face["eyes"] = f.eyesPtn;
+        face["mouth"] = f.mouthPtn;
+        face["eyes_open"] = f.eyesOpenMax;
+        face["mouth_open"] = info.mouthOpen;
+        face["blush"] = f.hohoAkaRate;
+        face["tears"] = (int)f.tearsLv;
+        face["blink"] = f.eyesBlink;
+        d["face"] = face;
+        d["hands"] = new object[] { info.handPtn[0], info.handPtn[1] };
+    }
+
+    // Aplica una postura guardada: primero como FK puro y, ya visible, la convierte a FK+IK.
+    static object PoseState(Args a)
+    {
+        OCIChar c = GetChar(a);
+        Vector3 anime = Vec(Str(a, "anime"));
+        List<string[]> targets = null;
+        Dictionary<string, OCIChar.BoneInfo> map = FkBones(c);
+        if (a.ContainsKey("targets")) targets = ParseTargets(a["targets"], null);
+        // Los hombres no tienen todos los huesos de los pies: se omite lo que falte.
+        if (targets != null) targets.RemoveAll(delegate(string[] t) { return !map.ContainsKey(t[0]); });
+        Unhook(c);
+        DropContact(c, 0);
+        c.LoadAnime((int)anime.x, (int)anime.y, (int)anime.z, Num(Str(a, "anime_time")) % 1f);
+        if (c.oiCharInfo.enableIK) c.ActiveKinematicMode(OICharInfo.KinematicMode.IK, false, true);
+        if (c.oiCharInfo.enableFK) c.ActiveKinematicMode(OICharInfo.KinematicMode.FK, false, true);
+        int eyes = Int(a, "eyes_look");
+        if (c.charFileStatus.eyesLookPtn != eyes) c.ChangeLookEyesPtn(eyes, false);
+        c.lookAtInfo.targetInfo.changeAmount.pos = Vec(Str(a, "eyes_target"));
+        if (targets == null)
+        {
+            c.animeSpeed = 1f;
+            return "ok";
+        }
+        c.animeSpeed = 0f;
+        for (int i = 0; i < FKCtrl.parts.Length; i++) c.oiCharInfo.activeFK[i] = false;
+        foreach (string[] t in targets)
+        {
+            OCIChar.BoneInfo b = map[t[0]];
+            b.boneInfo.changeAmount.rot = Vec(t[1]);
+            OIBoneInfo.BoneGroup g = ((int)b.boneGroup & BodyGroups) != 0 ? OIBoneInfo.BoneGroup.Body : b.boneGroup;
+            c.oiCharInfo.activeFK[Array.IndexOf(FKCtrl.parts, g)] = true;
+        }
+        c.ActiveKinematicMode(OICharInfo.KinematicMode.FK, true, true);
+        Vector3 hip = Vec(Str(a, "hip"));
+        float ankle = Num(Str(a, "ankle"));
+        bool upright = Flag(a, "upright");
+        Work after = delegate
+        {
+            Transform root = c.guideObject.transformTarget;
+            Vector3 shift = root.TransformPoint(hip) - HipCenter(c);
+            // De pie mandan los pies; sentado o agachado, la cadera.
+            if (upright) shift.y = root.position.y + ankle * root.lossyScale.y - LowAnkle(c);
+            // Se leen antes: EnableBoth deja los huesos un momento en su postura neutra.
+            List<Vector3> pos = new List<Vector3>();
+            List<Quaternion> rot = new List<Quaternion>();
+            foreach (OCIChar.IKInfo i in c.listIKTarget)
+            {
+                pos.Add(i.boneObject.position + shift);
+                rot.Add(i.boneObject.rotation);
+            }
+            EnableBoth(c);
+            for (int n = 0; n < pos.Count; n++)
+            {
+                OCIChar.IKInfo i = c.listIKTarget[n];
+                SetWorldPos(i.guideObject, i.targetInfo.changeAmount, pos[n]);
+                if (i.guideObject.enableRot) SetWorldRot(i.guideObject, i.targetInfo.changeAmount, rot[n]);
+            }
+            return "ok";
+        };
+        return after;
+    }
+
+    static object AddContact(Args a)
+    {
+        Contact k = new Contact();
+        k.Char = GetChar(a);
+        k.Limb = Str(a, "limb");
+        k.Group = (int)Ik(k.Char, EndBone(k.Limb)).boneGroup;
+        k.Anchor = k.Char.guideObject.transformTarget;
+        if (a.ContainsKey("target_id"))
+        {
+            if (!St.dicObjectCtrl.TryGetValue(Int(a, "target_id"), out k.Target)) throw new ArgumentException("no existe target_id");
+            k.Anchor = k.Target is OCIChar ? Bone((OCIChar)k.Target, Str(a, "bone")) : k.Target.guideObject.transformTarget;
+        }
+        else k.Target = k.Char;
+        k.Wrist = Vec(Str(a, "wrist"));
+        k.Rot = Quaternion.Euler(Vec(Str(a, "rotation")));
+        DropContact(k.Char, k.Group);
+        contacts.Add(k);
+        return "ok";
+    }
+
+    static object ItemColors(Args a)
+    {
+        OCIItem item = GetObj(a) as OCIItem;
+        if (item == null) throw new ArgumentException("no es un item");
+        string[] c = Str(a, "colors").Split(';');
+        for (int i = 0; i < c.Length && i < item.useColor.Length; i++)
+        {
+            Vector3 v = Vec(c[i]);
+            if (item.useColor[i]) item.SetColor(new Color(v.x, v.y, v.z, item.itemInfo.color[i].a), i);
+        }
+        return "ok";
+    }
+
+    object SaveStudioScene()
+    {
+        string dir = Path.Combine(root, "UserData/studio/scene");
+        HashSet<string> before = new HashSet<string>(Directory.GetFiles(dir, "*.png"));
+        St.SaveScene();
+        foreach (string f in Directory.GetFiles(dir, "*.png")) if (!before.Contains(f)) return Path.GetFullPath(f);
+        throw new ArgumentException("CharaStudio no creo el archivo de escena");
+    }
+
+    // Imagen final: se dibuja al doble y se reduce en la GPU. Con "transparent" devuelve "color,opacidad".
+    // El canal alfa del juego no sirve (materiales y efectos escriben cualquier cosa en el), asi que la opacidad
+    // sale de comparar la misma toma, sin efectos, sobre negro y sobre blanco.
+    static object Render(Args a)
+    {
+        int w = Mathf.Clamp(Int(a, "width"), 64, 2048), h = Mathf.Clamp(Int(a, "height"), 64, 2048);
+        bool mask = Flag(a, "transparent");
+        List<OCIChar> blinking = new List<OCIChar>(); // sin parpadeo, para no pillar los ojos a medio cerrar
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+        {
+            OCIChar c = kv.Value as OCIChar;
+            if (c == null || !c.charFileStatus.eyesBlink) continue;
+            c.ChangeBlink(false);
+            blinking.Add(c);
+        }
+        Work after = delegate
+        {
+            Camera cam = St.cameraCtrl.mainCmaera;
+            List<MonoBehaviour> effects = new List<MonoBehaviour>();
+            RenderTexture oldTarget = cam.targetTexture, oldActive = RenderTexture.active;
+            int oldMask = cam.cullingMask;
+            Color oldColor = cam.backgroundColor;
+            CameraClearFlags oldFlags = cam.clearFlags;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            try
+            {
+                cam.cullingMask = oldMask & ~LayerMask.GetMask("Studio/Col", "Studio/Select");
+                if (mask)
+                {
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    cam.backgroundColor = Color.black;
+                }
+                Shoot(cam, tex);
+                string color = Convert.ToBase64String(tex.EncodeToPNG());
+                if (!mask) return color;
+
+                foreach (MonoBehaviour m in cam.GetComponents<MonoBehaviour>())
+                    if (m != null && m.enabled && m.GetType().GetMethod("OnRenderImage",
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) != null) effects.Add(m);
+                foreach (MonoBehaviour m in effects) m.enabled = false;
+                Shoot(cam, tex);
+                Color32[] o = tex.GetPixels32();
+                cam.backgroundColor = Color.white;
+                Shoot(cam, tex);
+                Color32[] l = tex.GetPixels32();
+                for (int i = 0; i < o.Length; i++)
+                {
+                    byte v = (byte)(255 - Mathf.Clamp(l[i].g - o[i].g, 0, 255));
+                    o[i] = new Color32(v, v, v, 255);
+                }
+                tex.SetPixels32(o);
+                return color + "," + Convert.ToBase64String(tex.EncodeToPNG());
+            }
+            finally
+            {
+                cam.targetTexture = oldTarget;
+                cam.cullingMask = oldMask;
+                cam.backgroundColor = oldColor;
+                cam.clearFlags = oldFlags;
+                foreach (MonoBehaviour m in effects) m.enabled = true;
+                foreach (OCIChar c in blinking) if (Alive(c)) c.ChangeBlink(true);
+                RenderTexture.active = oldActive;
+                Destroy(tex);
+            }
+        };
+        return after;
+    }
+
+    static void Shoot(Camera cam, Texture2D tex)
+    {
+        RenderTexture big = RenderTexture.GetTemporary(tex.width * 2, tex.height * 2, 24);
+        RenderTexture small = RenderTexture.GetTemporary(tex.width, tex.height, 0);
+        try
+        {
+            big.filterMode = FilterMode.Bilinear;
+            cam.targetTexture = big;
+            cam.Render();
+            Graphics.Blit(big, small);
+            RenderTexture.active = small;
+            tex.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+            tex.Apply();
+        }
+        finally
+        {
+            cam.targetTexture = null;
+            RenderTexture.active = null;
+            RenderTexture.ReleaseTemporary(big);
+            RenderTexture.ReleaseTemporary(small);
+        }
+    }
+
+    // ---------------------------------------------------------------- geometria
+
+    static IEnumerable<Renderer> Renderers(ObjectCtrlInfo o)
+    {
+        OCIItem item = o as OCIItem;
+        OCIChar c = o as OCIChar;
+        GameObject go = item != null ? item.objectItem : c != null ? c.charInfo.gameObject : null;
+        if (go == null) yield break;
+        bool part = MapPart(o); // una pieza de mapa puede contener a las demas: solo cuenta lo suyo
+        foreach (Renderer r in part ? go.GetComponents<Renderer>() : go.GetComponentsInChildren<Renderer>())
+            if (r.enabled && (r is SkinnedMeshRenderer || (item != null && r is MeshRenderer))) yield return r;
+    }
+
+    static bool WorldBounds(ObjectCtrlInfo o, out Bounds b)
+    {
+        b = new Bounds();
+        bool any = false;
+        foreach (Renderer r in Renderers(o))
+        {
+            if (any) b.Encapsulate(r.bounds); else b = r.bounds;
+            any = true;
+        }
+        return any;
+    }
+
+    // Primer choque de un rayo con la malla visible (ya deformada por la pose).
+    static bool RayObject(ObjectCtrlInfo o, Vector3 from, Vector3 dir, float max, out float dist)
+    {
+        dist = max;
+        bool hit = false;
+        foreach (Renderer r in Renderers(o))
+        {
+            Bounds rb = r.bounds;
+            rb.Expand(0.1f);
+            float unused;
+            if (!rb.Contains(from) && !(rb.IntersectRay(new Ray(from, dir), out unused) && unused <= max)) continue;
+            SkinnedMeshRenderer sk = r as SkinnedMeshRenderer;
+            Mesh mesh;
+            Matrix4x4 m;
+            if (sk != null)
+            {
+                if (InHair(r.transform)) continue;
+                mesh = new Mesh();
+                sk.BakeMesh(mesh);
+                m = Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
+            }
+            else
+            {
+                MeshFilter mf = r.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
+                mesh = mf.sharedMesh;
+                m = r.transform.localToWorldMatrix;
+            }
+            Matrix4x4 inv = m.inverse;
+            Vector3 lo = inv.MultiplyPoint3x4(from), ld = inv.MultiplyVector(dir); // sin normalizar: t sigue en unidades del mundo
+            Vector3[] v = mesh.vertices;
+            int[] tri = mesh.triangles;
+            for (int i = 0; i + 2 < tri.Length; i += 3)
+            {
+                Vector3 p0 = v[tri[i]], e1 = v[tri[i + 1]] - p0, e2 = v[tri[i + 2]] - p0;
+                Vector3 h = Vector3.Cross(ld, e2);
+                float det = Vector3.Dot(e1, h);
+                if (det > -1e-12f && det < 1e-12f) continue;
+                Vector3 s = lo - p0;
+                float u = Vector3.Dot(s, h) / det;
+                if (u < 0f || u > 1f) continue;
+                Vector3 q = Vector3.Cross(s, e1);
+                float w = Vector3.Dot(ld, q) / det;
+                if (w < 0f || u + w > 1f) continue;
+                float d = Vector3.Dot(e2, q) / det;
+                if (d >= 0f && d < dist) { dist = d; hit = true; }
+            }
+            if (sk != null) DestroyImmediate(mesh);
+        }
+        return hit;
+    }
+
+    static bool InHair(Transform t)
+    {
+        for (; t != null; t = t.parent) if (t.name.StartsWith("ct_hair")) return true;
+        return false;
+    }
+
+    static List<string[]> ParseTargets(string s, ICollection<string> valid)
+    {
+        List<string[]> r = new List<string[]>();
+        foreach (string part in s.Split(';'))
+        {
+            string[] t = part.Split(':');
+            if (t.Length < 2) throw new ArgumentException("objetivo mal formado: " + part);
+            if (valid != null && !valid.Contains(t[0])) throw new ArgumentException("hueso desconocido: " + t[0]);
+            for (int i = 1; i < t.Length; i++) if (t[i] != "") Vec(t[i]); // valida todo antes de aplicar nada
+            r.Add(t);
+        }
+        return r;
+    }
+
+    // ---------------------------------------------------------------- camara
+
+    static Obj CameraState()
+    {
+        Studio.CameraControl.CameraData d = St.cameraCtrl.Export();
+        Obj o = new Obj();
+        o["target"] = d.pos;
+        o["rotation"] = d.rotate;
+        o["distance"] = -d.distance.z;
+        o["fov"] = d.parse;
+        return o;
+    }
+
+    static object SetCamera(Args a)
+    {
+        Studio.CameraControl.CameraData d = St.cameraCtrl.Export();
+        if (a.ContainsKey("target")) d.pos = Vec(a["target"]);
+        if (a.ContainsKey("rotation")) d.rotate = Vec(a["rotation"]);
+        if (a.ContainsKey("distance")) d.distance = new Vector3(0f, 0f, -Num(a["distance"]));
+        if (a.ContainsKey("fov")) d.parse = Num(a["fov"]);
+        St.cameraCtrl.Import(d);
+        return CameraState();
+    }
+
+    IEnumerator Capture(Job job)
+    {
+        // Dos cuadros para que IK, FK y camara ya esten aplicados.
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Finish(job, delegate
+        {
+            RequireReady();
+            int w = Mathf.Clamp(Int(job.Args, "width"), 64, 1920);
+            int h = Mathf.Clamp(Int(job.Args, "height"), 64, 1920);
+            Camera cam = St.cameraCtrl.mainCmaera;
+            RenderTexture rt = RenderTexture.GetTemporary(w, h, 24);
+            RenderTexture oldTarget = cam.targetTexture, oldActive = RenderTexture.active;
+            int oldMask = cam.cullingMask;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            try
+            {
+                cam.cullingMask = oldMask & ~LayerMask.GetMask("Studio/Col", "Studio/Select");
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                tex.Apply();
+                return Convert.ToBase64String(tex.EncodeToJPG(88));
+            }
+            finally
+            {
+                cam.targetTexture = oldTarget;
+                cam.cullingMask = oldMask;
+                RenderTexture.active = oldActive;
+                RenderTexture.ReleaseTemporary(rt);
+                Destroy(tex);
+            }
+        });
+    }
+
+    // Hoja de 2x2: frente, lado, atras y arriba, encuadrando a los personajes o a "focus".
+    IEnumerator CaptureViews(Job job)
+    {
+        yield return null;
+        yield return new WaitForEndOfFrame();
+        Finish(job, delegate
+        {
+            RequireReady();
+            Args a = job.Args;
+            int n = Mathf.Clamp(Int(a, "size"), 128, 960);
+            Vector3 focus;
+            float radius;
+            if (a.ContainsKey("focus")) { focus = Vec(a["focus"]); radius = 0.6f; }
+            else
+            {
+                bool any = false;
+                Bounds b = new Bounds();
+                foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl) // .Values rompe el compilador de ScriptLoader
+                {
+                    OCIChar c = kv.Value as OCIChar;
+                    if (c == null) continue;
+                    foreach (string bone in new string[] { "cf_j_head", "cf_j_hand_L", "cf_j_hand_R", "cf_j_leg03_L", "cf_j_leg03_R" })
+                    {
+                        Vector3 p = Bone(c, bone).position;
+                        if (any) b.Encapsulate(p); else b = new Bounds(p, Vector3.zero);
+                        any = true;
+                    }
+                }
+                if (!any) throw new ArgumentException("no hay personajes; indica focus");
+                focus = b.center;
+                radius = b.extents.magnitude + 0.2f;
+            }
+            if (a.ContainsKey("radius")) radius = Mathf.Max(0.05f, Num(a["radius"]));
+            float yaw = Num(Str(a, "yaw"));
+            Camera cam = St.cameraCtrl.mainCmaera;
+            float dist = radius / Mathf.Sin(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            Quaternion[] views = {
+                Quaternion.Euler(5f, yaw + 180f, 0f), Quaternion.Euler(5f, yaw - 90f, 0f),
+                Quaternion.Euler(5f, yaw, 0f), Quaternion.Euler(89f, yaw + 180f, 0f) };
+            Vector3 oldPos = cam.transform.position;
+            Quaternion oldRot = cam.transform.rotation;
+            RenderTexture rt = RenderTexture.GetTemporary(n, n, 24);
+            RenderTexture oldTarget = cam.targetTexture, oldActive = RenderTexture.active;
+            int oldMask = cam.cullingMask;
+            Texture2D tex = new Texture2D(n * 2, n * 2, TextureFormat.RGB24, false);
+            try
+            {
+                cam.cullingMask = oldMask & ~LayerMask.GetMask("Studio/Col", "Studio/Select");
+                cam.targetTexture = rt;
+                for (int i = 0; i < 4; i++)
+                {
+                    cam.transform.rotation = views[i];
+                    cam.transform.position = focus - views[i] * Vector3.forward * dist;
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, n, n), (i % 2) * n, (1 - i / 2) * n);
+                }
+                tex.Apply();
+                return Convert.ToBase64String(tex.EncodeToJPG(88));
+            }
+            finally
+            {
+                cam.transform.position = oldPos;
+                cam.transform.rotation = oldRot;
+                cam.targetTexture = oldTarget;
+                cam.cullingMask = oldMask;
+                RenderTexture.active = oldActive;
+                RenderTexture.ReleaseTemporary(rt);
+                Destroy(tex);
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- utilidades
+
+    static ObjectCtrlInfo GetObj(Args a)
+    {
+        ObjectCtrlInfo o;
+        if (!St.dicObjectCtrl.TryGetValue(Int(a, "id"), out o)) throw new ArgumentException("no hay objeto con id " + a["id"]);
+        return o;
+    }
+
+    static OCIChar GetChar(Args a)
+    {
+        OCIChar c = GetObj(a) as OCIChar;
+        if (c == null) throw new ArgumentException("el objeto " + a["id"] + " no es un personaje");
+        return c;
+    }
+
+    static bool Matches(string text, Args a)
+    {
+        string q;
+        if (!a.TryGetValue("query", out q)) return true;
+        foreach (string word in q.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            if (text.IndexOf(word, StringComparison.OrdinalIgnoreCase) < 0) return false;
+        return true;
+    }
+
+    static object Page(List<object> all, Args a)
+    {
+        int off = Mathf.Clamp(Int(a, "offset"), 0, all.Count);
+        int lim = Mathf.Clamp(Int(a, "limit"), 1, 200);
+        Obj r = new Obj();
+        r["total"] = all.Count;
+        r["results"] = all.GetRange(off, Math.Min(lim, all.Count - off));
+        return r;
+    }
+
+    static object translator;
+    static MethodInfo tryTranslate;
+    static bool translatorLooked;
+
+    // Usa las traducciones ya instaladas de XUnity.AutoTranslator, si existen.
+    static string Translate(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        try
+        {
+            if (!translatorLooked)
+            {
+                translatorLooked = true;
+                Type t = Type.GetType("XUnity.AutoTranslator.Plugin.Core.AutoTranslator, XUnity.AutoTranslator.Plugin.Core");
+                if (t != null)
+                {
+                    translator = t.GetProperty("Default").GetValue(null, null);
+                    Type itf = t.Assembly.GetType("XUnity.AutoTranslator.Plugin.Core.ITranslator");
+                    tryTranslate = itf.GetMethod("TryTranslate", new Type[] { typeof(string), typeof(string).MakeByRefType() });
+                }
+            }
+            if (tryTranslate == null) return s;
+            object[] p = { s, null };
+            return (bool)tryTranslate.Invoke(translator, p) && p[1] != null ? (string)p[1] : s;
+        }
+        catch (Exception) { return s; }
+    }
+
+    static string Str(Args a, string k)
+    {
+        string v;
+        if (!a.TryGetValue(k, out v) || v == "") throw new ArgumentException("falta el parametro " + k);
+        return v;
+    }
+
+    static bool Flag(Args a, string k) { return a.ContainsKey(k) && a[k] == "1"; }
+
+    static int Int(Args a, string k)
+    {
+        int v;
+        if (!int.TryParse(Str(a, k), NumberStyles.Integer, CultureInfo.InvariantCulture, out v))
+            throw new ArgumentException(k + " debe ser entero");
+        return v;
+    }
+
+    static float Num(string s)
+    {
+        float v;
+        if (!float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) || float.IsNaN(v) || float.IsInfinity(v))
+            throw new ArgumentException("numero invalido: " + s);
+        return v;
+    }
+
+    static Vector3 Vec(string s)
+    {
+        string[] p = s.Split(',');
+        if (p.Length != 3) throw new ArgumentException("se esperaban 3 numeros: " + s);
+        return new Vector3(Num(p[0]), Num(p[1]), Num(p[2]));
+    }
+
+    static string Json(object v)
+    {
+        StringBuilder sb = new StringBuilder();
+        Write(sb, v);
+        return sb.ToString();
+    }
+
+    static void Write(StringBuilder sb, object v)
+    {
+        if (v == null) sb.Append("null");
+        else if (v is string) WriteString(sb, (string)v);
+        else if (v is bool) sb.Append((bool)v ? "true" : "false");
+        else if (v is int) sb.Append(((int)v).ToString(CultureInfo.InvariantCulture));
+        else if (v is float)
+        {
+            float f = (float)v;
+            sb.Append(float.IsNaN(f) || float.IsInfinity(f) ? "null" : Math.Round(f, 4).ToString("0.####", CultureInfo.InvariantCulture));
+        }
+        else if (v is Vector3)
+        {
+            Vector3 p = (Vector3)v;
+            Write(sb, new object[] { p.x, p.y, p.z });
+        }
+        else if (v is Obj)
+        {
+            sb.Append('{');
+            bool first = true;
+            foreach (KeyValuePair<string, object> kv in (Obj)v)
+            {
+                if (!first) sb.Append(',');
+                first = false;
+                WriteString(sb, kv.Key);
+                sb.Append(':');
+                Write(sb, kv.Value);
+            }
+            sb.Append('}');
+        }
+        else if (v is IEnumerable)
+        {
+            sb.Append('[');
+            bool first = true;
+            foreach (object o in (IEnumerable)v)
+            {
+                if (!first) sb.Append(',');
+                first = false;
+                Write(sb, o);
+            }
+            sb.Append(']');
+        }
+        else WriteString(sb, v.ToString());
+    }
+
+    static void WriteString(StringBuilder sb, string s)
+    {
+        sb.Append('"');
+        foreach (char c in s)
+        {
+            if (c == '"' || c == '\\') sb.Append('\\').Append(c);
+            else if (c < 32 || c == '\u2028' || c == '\u2029') sb.Append("\\u").Append(((int)c).ToString("x4"));
+            else sb.Append(c);
+        }
+        sb.Append('"');
+    }
+}
