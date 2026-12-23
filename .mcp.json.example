@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "charastudio": {
+      "command": "C:\\ruta\\a\\Chara-Studio-MCP\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\ruta\\a\\Chara-Studio-MCP\\server.py"],
+      "env": {
+        "KOIKATSU_DIR": "C:\\ruta\\a\\Koikatsu",
+        "EXPORT_DIR": "C:\\ruta\\a\\exportados\\imagenes",
+        "VIDEO_DIR": "C:\\ruta\\a\\exportados\\video"
+      }
+    }
+  }
+}

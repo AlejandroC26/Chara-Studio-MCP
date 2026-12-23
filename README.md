@@ -1,19 +1,178 @@
 # CharaStudio MCP
 
-Controla la escena abierta en CharaStudio (Koikatsu) desde Claude.
+Controla la escena abierta en CharaStudio (Koikatsu) desde un agente de IA: Claude, Codex, Cursor, VS Code, Gemini o
+cualquier otro cliente [MCP](https://modelcontextprotocol.io) que admita servidores locales (stdio).
 
-    Claude <-stdio-> server.py <-TCP 127.0.0.1-> CharaStudioMcp.cs (dentro de CharaStudio)
+    Agente <-stdio-> server.py <-TCP 127.0.0.1-> CharaStudioMcp.cs (dentro de CharaStudio)
+
+[Instalación](#instalación) · [Conectar tu agente](#conectar-tu-agente) · [Herramientas](#herramientas) · [Recetas](#recetas)
 
 ## Instalación
 
-1. Copia `plugin/CharaStudioMcp.cs` a `<Koikatsu>/scripts/` (requiere BepInEx ScriptLoader).
-   Si CharaStudio está abierto, se recarga solo al cambiar el archivo.
-2. `python -m venv .venv` y `.venv\Scripts\python -m pip install -r requirements.txt`
-3. Abre Claude Code en esta carpeta: `.mcp.json` ya registra el servidor.
+Necesitas:
+
+- Windows y Koikatsu con CharaStudio y BepInEx, con los plugins **ScriptLoader** (carga el puente) y **Timeline** (animación).
+- Python (probado con 3.14).
+- `ffmpeg` en el PATH, para exportar vídeo y leer audio.
+
+El agente debe ejecutarse en el mismo PC que CharaStudio.
+
+1. Descarga el proyecto e instala las dependencias:
+
+   ```powershell
+   git clone https://github.com/AlejandroC26/Chara-Studio-MCP.git
+   cd Chara-Studio-MCP
+   python -m venv .venv
+   .venv\Scripts\python -m pip install -r requirements.txt
+   ```
+
+2. Copia `plugin/CharaStudioMcp.cs` a `<Koikatsu>/scripts/`. Si CharaStudio está abierto, se recarga solo al cambiar el archivo.
+3. [Conecta tu agente](#conectar-tu-agente).
+4. Abre CharaStudio y pide: «Lista los objetos de la escena». Debe usar `list_scene`.
 
 ScriptLoader solo lo carga en CharaStudio (`#proc_filter`): el juego principal se lo salta.
+Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs` y quita el servidor de tu agente.
 
-Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
+### Variables de entorno
+
+| Variable | Para qué | Si no la defines |
+|---|---|---|
+| `KOIKATSU_DIR` | Carpeta de Koikatsu | `D:\Juegos\Koikatsu` |
+| `EXPORT_DIR` | Destino de `export_image` | Una carpeta del PC del autor: **defínela** |
+| `VIDEO_DIR` | Destino de `export_video` con `to_game=True` | Una carpeta del PC del autor: **defínela** |
+| `DRAFTS_DIR` | Vídeos de borrador | `videos/` en este proyecto |
+| `SCENES_DIR` | Escenas de `save_scene` | `scenes/` en este proyecto |
+
+## Conectar tu agente
+
+En todos los casos se registra lo mismo: el Python del entorno virtual, `server.py` y las variables. Cambia `C:\ruta\a\...` por
+tus rutas, siempre absolutas. En JSON las barras van dobles (`\\`). Después, reinicia el agente.
+
+### Configuración común (`mcpServers`)
+
+La usan Claude Code, Claude Desktop, Cursor, Gemini CLI y Cline. También está en [.mcp.json.example](.mcp.json.example).
+
+```json
+{
+  "mcpServers": {
+    "charastudio": {
+      "command": "C:\\ruta\\a\\Chara-Studio-MCP\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\ruta\\a\\Chara-Studio-MCP\\server.py"],
+      "env": {
+        "KOIKATSU_DIR": "C:\\ruta\\a\\Koikatsu",
+        "EXPORT_DIR": "C:\\ruta\\a\\exportados\\imagenes",
+        "VIDEO_DIR": "C:\\ruta\\a\\exportados\\video"
+      }
+    }
+  }
+}
+```
+
+Si el archivo ya tiene otros servidores, agrega solo la entrada `charastudio` dentro de `mcpServers`.
+
+| Agente | Dónde ponerla |
+|---|---|
+| Claude Code | `.mcp.json` en la carpeta del proyecto, o el comando de abajo |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` (Configuración → Desarrollador → Editar configuración) |
+| Cursor | `.cursor/mcp.json` en el proyecto, o `~/.cursor/mcp.json` para todos |
+| Gemini CLI | `.gemini/settings.json` en el proyecto, o `~/.gemini/settings.json` para todos |
+| Cline | Botón «Configure MCP Servers» de la extensión |
+
+`~` es tu carpeta de usuario (`%USERPROFILE%`).
+
+### Claude Code
+
+Para tenerlo en todos tus proyectos:
+
+```powershell
+claude mcp add --scope user --env KOIKATSU_DIR=C:\ruta\a\Koikatsu --env EXPORT_DIR=C:\ruta\a\exportados\imagenes --env VIDEO_DIR=C:\ruta\a\exportados\video --transport stdio charastudio -- C:\ruta\a\Chara-Studio-MCP\.venv\Scripts\python.exe C:\ruta\a\Chara-Studio-MCP\server.py
+```
+
+Solo para esta carpeta: copia `.mcp.json.example` como `.mcp.json` y pon tus rutas (git lo ignora). Comprueba la conexión con `/mcp`.
+
+### VS Code (GitHub Copilot)
+
+Paleta de comandos → `MCP: Add Server`, o crea `.vscode/mcp.json`. Aquí la clave es `servers`:
+
+```json
+{
+  "servers": {
+    "charastudio": {
+      "type": "stdio",
+      "command": "C:\\ruta\\a\\Chara-Studio-MCP\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\ruta\\a\\Chara-Studio-MCP\\server.py"],
+      "env": {
+        "KOIKATSU_DIR": "C:\\ruta\\a\\Koikatsu",
+        "EXPORT_DIR": "C:\\ruta\\a\\exportados\\imagenes",
+        "VIDEO_DIR": "C:\\ruta\\a\\exportados\\video"
+      }
+    }
+  }
+}
+```
+
+Las versiones recientes prefieren un `.mcp.json` en la raíz, con la configuración común. Úsalo en el modo agente.
+
+### OpenAI Codex
+
+En `~/.codex/config.toml`. Las comillas simples evitan duplicar las barras:
+
+```toml
+[mcp_servers.charastudio]
+command = 'C:\ruta\a\Chara-Studio-MCP\.venv\Scripts\python.exe'
+args = ['C:\ruta\a\Chara-Studio-MCP\server.py']
+startup_timeout_sec = 30
+tool_timeout_sec = 600
+
+[mcp_servers.charastudio.env]
+KOIKATSU_DIR = 'C:\ruta\a\Koikatsu'
+EXPORT_DIR = 'C:\ruta\a\exportados\imagenes'
+VIDEO_DIR = 'C:\ruta\a\exportados\video'
+```
+
+No quites `tool_timeout_sec`: por defecto Codex corta a los 60 segundos y exportar un vídeo puede tardar más.
+
+### OpenCode
+
+En `opencode.json`. El comando es una sola lista y las variables van en `environment`:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "charastudio": {
+        "type": "local",
+        "command": ["C:\\ruta\\a\\Chara-Studio-MCP\\.venv\\Scripts\\python.exe", "C:\\ruta\\a\\Chara-Studio-MCP\\server.py"],
+        "environment": {
+          "KOIKATSU_DIR": "C:\\ruta\\a\\Koikatsu",
+          "EXPORT_DIR": "C:\\ruta\\a\\exportados\\imagenes",
+          "VIDEO_DIR": "C:\\ruta\\a\\exportados\\video"
+        }
+      }
+    }
+  }
+}
+```
+
+Es el formato de la versión 2; si usas una anterior, mira [su documentación](https://opencode.ai/docs/mcp-servers/).
+
+### Otros agentes
+
+Sirve cualquiera que admita servidores MCP por **stdio**: indica el mismo comando, argumento y variables. Los que solo aceptan
+servidores remotos por URL no pueden conectarse directamente.
+
+El agente necesita ver imágenes para revisar las capturas. Con uno que solo lea texto podrás mover cosas, pero no comprobar el resultado.
+
+### Si no conecta
+
+| Síntoma | Qué revisar |
+|---|---|
+| El agente no muestra el servidor | Rutas absolutas, barras dobles en JSON y reiniciar el agente |
+| `ModuleNotFoundError` | `command` debe apuntar al Python de `.venv`, no al del sistema |
+| «CharaStudio no está abierto o el plugin no cargó» | CharaStudio abierto, el `.cs` en `<Koikatsu>/scripts/` y `KOIKATSU_DIR` correcto |
+| «Falta ffmpeg en el PATH» | Instalar ffmpeg y reiniciar el agente |
+| Se corta al exportar vídeo | Subir el límite de tiempo por herramienta del agente, o probar a 960x540 |
+| Avisa de demasiadas herramientas | Son 59: desactiva otros servidores MCP |
 
 ## Herramientas
 
@@ -38,7 +197,7 @@ Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
 | `check_scene` | Avisar de choques, contactos perdidos, articulaciones forzadas y pies sin apoyo |
 | `save_scene`, `find_scenes`, `apply_scene` | Escenas y poses de grupo reutilizables, con otro reparto si se quiere |
 | `save_studio_scene` | Guardar la escena como archivo propio de CharaStudio |
-| `export_image` | Exportar a WebP en la carpeta de imágenes de Wired Dreams, con fondo o transparente |
+| `export_image` | Exportar a WebP en `EXPORT_DIR`, con fondo o transparente |
 | `add_keys` | Animar huesos, manos, pies, cuerpo, ojos, boca o cámara con claves de Timeline |
 | `bake_contacts` | Hacer que manos y pies sigan a su apoyo durante el movimiento |
 | `add_idle` | Bucle vivo: respiración, balanceo, parpadeo, mirada, cabeza y dedos, según el ánimo |
@@ -61,7 +220,7 @@ Orden recomendado: pose, colocación, contactos, miradas y revisión con `check_
 
 ## Recetas
 
-Pídelas con tus palabras; entre paréntesis, lo que Claude usa por debajo.
+Pídelas con tus palabras; entre paréntesis, lo que el agente usa por debajo.
 
 1. **Imagen fija.** «Asmon sentado a la mesa de la cafetería, cansado, mirando a Emma; plano medio, luz de tarde.»
    (`find_poses` → `load_pose` → `sit_on` → `relax_pose` → `look_at` → `set_expression` → `frame_shot` → `apply_look` → `check_scene` → `export_image`)
@@ -99,7 +258,7 @@ de vez en cuando con `save_studio_scene`: una vez CharaStudio se cerró solo con
 - `list_scene` omite las piezas del mapa (ObjectMap las agrega como objetos); `check_scene` sí las revisa.
 - Los nombres de expresiones y manos salen de tablas en `server.py`: CharaStudio solo usa números.
 - El compilador de ScriptLoader falla con `foreach` sobre `Dictionary.Values`; recorre los pares.
-- `dev.sh` comprueba que el plugin compila, lo instala y espera la recarga.
+- `dev.sh` comprueba que el plugin compila, lo instala y espera la recarga (cambia antes las rutas de su tercera línea).
 - Los cambios del MCP a posiciones y huesos no entran en el Ctrl+Z de CharaStudio: usa `undo`.
 
 ## Poses
