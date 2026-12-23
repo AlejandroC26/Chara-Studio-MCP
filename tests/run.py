@@ -7,6 +7,7 @@ os.environ["SCENES_DIR"], os.environ["EXPORT_DIR"] = str(TMP / "scenes"), str(TM
 (TMP / "images").mkdir()
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import animation as an
+import poses
 import server as s
 
 J = json.loads
@@ -131,6 +132,47 @@ def test_animacion(a, b):
     s.call("tl_clear", alias="mcp:")
     assert [x["alias"] for x in s.call("tl_info")["tracks"]] == ["mcp:torso"]
     fails(s.call, "tl_load", xml=an.document([an.track("guideObjectRot", [(0, [0, 0, 0])], a, "no/existe")], 2))
+
+
+def pose(posture, gesture): return poses.search(posture=posture, gesture=gesture)[0]["path"]
+
+
+def test_poses(a, b):
+    top = poses.search("de pie, brazos cruzados, molesta")[:6]
+    assert sum(p["posture"] == "de pie" and "brazos cruzados" in p["gesture"] and "molesta" in p["mood"] for p in top) >= 3
+    assert len(s.find_poses("sentada en silla", limit=4)) == 2 and "total" in J(s.find_poses("zzzz"))
+    before = bones(a)
+    arms, base = pose("de pie", "brazos cruzados"), pose("sentada en silla", "manos juntas")
+    s.load_pose(a, base); legs = bones(a)
+    s.blend_pose(a, base, arms=arms)
+    assert far({k: v for k, v in legs.items() if "leg" in k}, bones(a)) < .01
+    s.undo(2)
+    same(before, bones(a))
+    fails(s.blend_pose, a, base)
+
+
+def test_naturalidad(a, b):
+    stand = pose("de pie", "brazos sueltos")
+    s.load_pose(a, stand); s.load_pose(b, stand)
+    r = J(s.reach(b, "left_hand", target_id=a, body_part="right_shoulder", side="above"))
+    before = bones(b), bones(a)
+    s.relax_pose(b, "shy", weight=1)
+    now = bones(b)
+    assert math.dist(before[0]["cf_j_hand_L"], now["cf_j_hand_L"]) < .015  # el contacto sigue en su sitio
+    for k in ("cf_j_leg03_L", "cf_j_leg03_R"):  # los pies no patinan y quedan sobre el suelo
+        assert math.dist(before[0][k][::2], now[k][::2]) < .01, (k, before[0][k], now[k])
+    feet = next(f for f in s.call("check", floor=0)["feet"] if f["id"] == b)
+    assert abs(feet["left_height"]) < .01 and abs(feet["right_height"]) < .01, feet
+    assert .02 < math.dist(before[0]["cf_j_hips"], now["cf_j_hips"]) < .08
+    s.undo(1)
+    same(before, (bones(b), bones(a)), .003)
+    off = J(s.look_at(b, point=[-3, 1.4, 1]))["head_angle_off"]
+    assert off < 25, off
+    # Un punto fuera de alcance del brazo, pero no del cuerpo.
+    s.load_pose(a, stand)
+    p = bones(a)["cf_j_arm00_R"]
+    r = J(s.reach(a, "right_hand", point=[p[0] - .1, p[1] - .15, p[2] + .55], side="front"))
+    assert r["body_lean"] > 0 and r["miss_distance"] < .02, r
 
 
 if __name__ == "__main__":

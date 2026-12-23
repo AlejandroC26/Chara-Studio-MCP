@@ -21,10 +21,12 @@ Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
 | `find_files`, `add_character` | Buscar y agregar personajes (`/female/`, `/male/`) |
 | `find_items`, `add_item` | Buscar y agregar ítems, incluidos los de mods |
 | `set_transform`, `remove_object` | Mover, rotar, escalar; quitar lo que agregó el MCP |
+| `find_poses`, `blend_pose` | Buscar en el catálogo con miniaturas; combinar piernas, torso y brazos de varias poses |
+| `relax_pose` | Actitud, peso en una pierna y dedos en reposo |
 | `load_pose`, `get_rig`, `set_ik`, `set_fk` | Cargar una pose y ajustarla |
 | `place_relative`, `sit_on` | Colocar a un personaje respecto a otro o en un asiento |
 | `reach` | Llevar una mano o pie a otro personaje, un ítem o un punto |
-| `look_at` | Dirigir cabeza y ojos |
+| `look_at` | Dirigir la mirada, repartida entre ojos, cabeza y torso |
 | `set_expression` | Expresión completa o por partes: cejas, ojos, boca, rubor, lágrimas |
 | `set_hand` | Pose de los dedos: puño, señalar, agarrar... |
 | `attach`, `detach` | Sujetar un objeto a la mano, la espalda, otro ítem... |
@@ -66,6 +68,15 @@ Orden recomendado: pose, colocación, contactos, miradas y revisión con `check_
 - `dev.sh` comprueba que el plugin compila, lo instala y espera la recarga.
 - Los cambios del MCP a posiciones y huesos no entran en el Ctrl+Z de CharaStudio: usa `undo`.
 
+## Poses
+
+Orden recomendado: `find_poses` → `load_pose` o `blend_pose` → `sit_on` → `relax_pose` → `reach` → `look_at` →
+`set_expression` → `check_scene` y mirar la captura.
+
+`catalog/poses.json` tiene las poses revisadas a la vista, sin las sexuales. Para agregar otras, inclúyelas en
+`catalog_build.py` (captura y mide; se puede interrumpir y seguir), anótalas en `catalog_tag.py` y ejecuta ambos.
+`needs: pared` marca las que se caerían sin apoyo. Las actitudes y los dedos en reposo están en `poses.py`.
+
 ## Animación (en desarrollo)
 
 `animation.py` escribe pistas normales de Timeline, con alias `mcp:...`; las tuyas nunca se tocan. Pistas probadas:
@@ -74,7 +85,8 @@ El comando interno `record` graba cuadro a cuadro con reloj fijo, y `ffmpeg` lo 
 
 ## Pruebas
 
-`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (algo más de un minuto). Trabajan en una escena
+`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos dos minutos y medio). Trabajan en una escena
 nueva; la que tengas abierta se guarda antes en `UserData/studio/scene/_mcp_copias`.
 `tests/baseline.py` monta las tres escenas de comparación; `tests/before/` guarda cómo se veían antes de mejorar.
+`tests/improved.py` las monta con las herramientas de naturalidad.
 `references.json` lista las capturas que marcan la calidad buscada.

@@ -218,7 +218,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
     }
 
     static readonly string[] Mutating = { "add_character", "add_item", "transform", "remove", "load_pose", "set_ik",
-        "set_fk", "reach", "look_at", "place_relative", "sit_on", "refresh_contacts",
+        "set_fk", "posture", "plant", "reach", "look_at", "place_relative", "sit_on", "refresh_contacts",
         "face", "hand", "attach", "detach", "add_light", "set_light", "set_map", "apply_scene" };
 
     object Run(string cmd, Args a)
@@ -249,6 +249,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "rig": return Rig(GetChar(a));
             case "set_ik": return SetIk(a);
             case "set_fk": return SetFk(a);
+            case "posture": return Posture(a);
+            case "plant": return Plant(a);
             case "reach": return Reach(a);
             case "look_at": return LookAt(a);
             case "place_relative": return PlaceRelative(a);
@@ -633,7 +635,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             bool fk = info.enableFK, ik = info.enableIK;
             bool[] aFk = (bool[])info.activeFK.Clone(), aIk = (bool[])info.activeIK.Clone(), expr = (bool[])info.expression.Clone();
             int g = info.animeInfo.group, cat = info.animeInfo.category, no = info.animeInfo.no;
-            float speed = c.animeSpeed;
+            float speed = c.animeSpeed, when = c.charAnimeCtrl.animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
             int eyes = c.charFileStatus.eyesLookPtn;
             List<Action> values = new List<Action>();
             foreach (OCIChar.BoneInfo b in c.listBones) values.Add(Save(b.boneInfo.changeAmount, false));
@@ -642,7 +644,9 @@ public class CharaStudioMcpBridge : MonoBehaviour
             return delegate
             {
                 Unhook(c);
-                if (info.animeInfo.group != g || info.animeInfo.category != cat || info.animeInfo.no != no) c.LoadAnime(g, cat, no, 0f);
+                // Congelada, tambien importa el instante: decide la altura de la cadera.
+                if (info.animeInfo.group != g || info.animeInfo.category != cat || info.animeInfo.no != no ||
+                    speed == 0f && c.charAnimeCtrl.animator.GetCurrentAnimatorStateInfo(0).normalizedTime != when) c.LoadAnime(g, cat, no, when % 1f);
                 for (int i = 0; i < expr.Length; i++) if (info.expression[i] != expr[i]) c.EnableExpressionCategory(i, expr[i]);
                 if (fk && ik) EnableBoth(c);
                 else
@@ -763,7 +767,9 @@ public class CharaStudioMcpBridge : MonoBehaviour
             UseIk(k.Char, (OIBoneInfo.BoneGroup)k.Group);
             OCIChar.IKInfo ik = Ik(k.Char, EndBone(k.Limb));
             if (k.Limb.EndsWith("hand")) SetWorldRot(ik.guideObject, ik.targetInfo.changeAmount, k.WorldRot);
-            PlaceLimb(k.Char, k.Limb, k.WorldWrist);
+            bool arm = k.Limb.EndsWith("hand");
+            Vector3 start = Bone(k.Char, (arm ? "cf_j_arm00" : "cf_j_thigh00") + (k.Limb.StartsWith("left") ? "_L" : "_R")).position;
+            PlaceLimb(k.Char, k.Limb, k.WorldWrist, start, k.WorldRot);
         }
         Work after = delegate { return ContactReport(); };
         return after;
@@ -772,18 +778,208 @@ public class CharaStudioMcpBridge : MonoBehaviour
     // Lleva muneca o tobillo a un punto y orienta codo (abajo y afuera) o rodilla (al frente).
     static void PlaceLimb(OCIChar c, string limb, Vector3 wrist)
     {
+        string s = limb.StartsWith("left") ? "_L" : "_R";
+        Transform end = Bone(c, EndBone(limb));
+        PlaceLimb(c, limb, wrist, Bone(c, (limb.EndsWith("hand") ? "cf_j_arm00" : "cf_j_thigh00") + s).position, end.rotation);
+    }
+
+    // start: hombro o cadera donde va a quedar (puede moverse en este mismo comando).
+    static void PlaceLimb(OCIChar c, string limb, Vector3 wrist, Vector3 start, Quaternion endRot)
+    {
         bool hand = limb.EndsWith("hand");
         string s = limb.StartsWith("left") ? "_L" : "_R";
         Transform body = c.guideObject.transformTarget;
-        Vector3 start = Bone(c, (hand ? "cf_j_arm00" : "cf_j_thigh00") + s).position;
         OCIChar.IKInfo end = Ik(c, EndBone(limb)), mid = Ik(c, (hand ? "cf_j_forearm01" : "cf_j_leg01") + s);
-        Vector3 outward = body.right * (s == "_R" ? 1f : -1f);
         SetWorldPos(end.guideObject, end.targetInfo.changeAmount, wrist);
         SetWorldPos(mid.guideObject, mid.targetInfo.changeAmount,
-            (start + wrist) * 0.5f + (hand ? Vector3.down * 0.12f + outward * 0.06f : body.forward * 0.2f));
+            hand ? Elbow(c, s, start, wrist, endRot) : (start + wrist) * 0.5f + body.forward * 0.2f);
     }
 
-    // ---------------------------------------------------------------- revision
+    // De todas las posiciones posibles del codo elige la mas comoda: abajo y afuera, con la muneca poco doblada
+    // y poco girada, y sin meterse en el torso.
+    static Vector3 Elbow(OCIChar c, string s, Vector3 start, Vector3 wrist, Quaternion handRot)
+    {
+        Transform hand = Bone(c, "cf_j_hand" + s), fore = Bone(c, "cf_j_forearm01" + s), arm = Bone(c, "cf_j_arm00" + s);
+        Transform chest = Bone(c, "cf_j_spine03"), waist = Bone(c, "cf_j_waist01");
+        float k = c.guideObject.transformTarget.lossyScale.y, side = s == "_R" ? 1f : -1f;
+        float l1 = Vector3.Distance(arm.position, fore.position), l2 = Vector3.Distance(fore.position, hand.position);
+        Vector3 line = wrist - start;
+        float d = Mathf.Clamp(line.magnitude, Mathf.Abs(l1 - l2) + 0.01f, (l1 + l2) * 0.999f);
+        line.Normalize();
+        float along = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
+        float radius = Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - along * along));
+        Quaternion turn = handRot * Quaternion.Inverse(hand.rotation);
+        Vector3 fingers = turn * (Bone(c, "cf_j_middle01" + s).position - hand.position), palm = turn * PalmNormal(c, s);
+        Vector3 easy = Vector3.ProjectOnPlane(Vector3.down * 0.8f + chest.right * side * 0.45f - chest.forward * 0.3f, line);
+        if (easy.magnitude < 0.05f) easy = Vector3.ProjectOnPlane(chest.right * side, line);
+        easy.Normalize();
+        Vector3 best = Vector3.zero;
+        float lowest = float.MaxValue;
+        for (int deg = -120; deg <= 120; deg += 8)
+        {
+            Vector3 e = start + line * along + Quaternion.AngleAxis(deg, line) * easy * radius;
+            Vector3 upper = (e - start).normalized, lower = (wrist - e).normalized;
+            float cost = Mathf.Abs(deg) * 0.5f + Mathf.Max(0f, Vector3.Angle(lower, fingers) - 35f) * 1.5f;
+            // Con el pulgar arriba la palma mira al centro del cuerpo; desde ahi el antebrazo gira unos 70 grados.
+            Vector3 inward = Vector3.Cross(upper, lower) * side;
+            if (inward.magnitude > 0.1f)
+                cost += Mathf.Max(0f, Vector3.Angle(Vector3.ProjectOnPlane(palm, lower), inward) - 70f);
+            if (SegmentDistance(e, e, waist.position, chest.position) < 0.13f * k) cost += 100f;
+            if (cost < lowest) { lowest = cost; best = e; }
+        }
+        return best;
+    }
+
+    static bool Held(OCIChar c, int group)
+    {
+        foreach (Contact k in contacts) if (k.Char == c && k.Group == group) return true;
+        return false;
+    }
+
+    static Quaternion Half(Quaternion q) { return Quaternion.Slerp(Quaternion.identity, q, 0.5f); }
+
+    // Giros en ejes del mundo sobre la postura actual. La columna reparte el suyo en dos huesos y la cabeza en cuello
+    // y cabeza. Los pies no se mueven; las manos con contacto tampoco, y las libres acompanan al torso.
+    class Torso
+    {
+        readonly OCIChar c;
+        readonly Dictionary<string, Quaternion> rot = new Dictionary<string, Quaternion>(), up = new Dictionary<string, Quaternion>();
+        readonly Dictionary<string, Vector3> pos = new Dictionary<string, Vector3>();
+        readonly Dictionary<string, Vector3> local = new Dictionary<string, Vector3>();
+        public Quaternion Hips = Quaternion.identity, Spine = Quaternion.identity, Head = Quaternion.identity;
+        public Quaternion? HeadWorld;
+        public Vector3 Shift, Shrug; // Shrug: x sube hombros, y los adelanta (grados)
+
+        // Lee todo antes de EnableBoth, que deja los huesos un momento en su postura neutra.
+        public Torso(OCIChar chara)
+        {
+            c = chara;
+            foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
+            {
+                if (((int)kv.Value.boneGroup & (BodyGroups | (int)OIBoneInfo.BoneGroup.Neck)) == 0) continue;
+                Transform b = kv.Value.guideObject.transformTarget;
+                rot[kv.Key] = b.rotation;
+                up[kv.Key] = b.parent.rotation;
+                pos[kv.Key] = b.position;
+                local[kv.Key] = b.localEulerAngles;
+            }
+        }
+
+        public Quaternion All { get { return Spine * Hips; } }
+
+        Vector3 At(Vector3 p) // donde queda un punto del pecho
+        {
+            Vector3 h = pos["cf_j_hips"], a = pos["cf_j_spine01"], b = pos["cf_j_spine02"];
+            return h + Shift + Hips * (a - h) + Half(Spine) * Hips * (b - a) + All * (p - b);
+        }
+
+        public Vector3 Shoulder(string s) { return At(Bone(c, "cf_j_arm00" + s).position); }
+
+        static void Set(Dictionary<string, OCIChar.BoneInfo> map, string bone, Quaternion parent, Quaternion world)
+        {
+            map[bone].boneInfo.changeAmount.rot = (Quaternion.Inverse(parent) * world).eulerAngles;
+        }
+
+        public void Apply(int keepArm)
+        {
+            Dictionary<string, OCIChar.BoneInfo> map = FkBones(c);
+            Dictionary<string, Vector3> ends = new Dictionary<string, Vector3>();
+            foreach (string s in new string[] { "_L", "_R" })
+            {
+                ends["cf_j_arm00" + s] = Shoulder(s);
+                ends["cf_j_thigh00" + s] = pos["cf_j_hips"] + Shift + Hips * (Bone(c, "cf_j_thigh00" + s).position - pos["cf_j_hips"]);
+            }
+            ends["cf_j_hips"] = Bone(c, "cf_j_hips").position + Shift;
+            bool wasBoth = c.oiCharInfo.enableFK && c.oiCharInfo.enableIK;
+            EnableBoth(c);
+            UseFk(c, OIBoneInfo.BoneGroup.Neck);
+            foreach (int g in new int[] { 8, 16 })
+            {
+                if (Held(c, g) || g == keepArm) continue;
+                ReleaseIk(c, g);
+                foreach (KeyValuePair<string, Vector3> kv in local)
+                    if (((int)map[kv.Key].boneGroup & g) != 0) map[kv.Key].boneInfo.changeAmount.rot = kv.Value;
+            }
+            Quaternion half = Half(Spine) * Hips, all = All;
+            Set(map, "cf_j_hips", up["cf_j_hips"], Hips * rot["cf_j_hips"]);
+            Set(map, "cf_j_spine01", Hips * up["cf_j_spine01"], half * rot["cf_j_spine01"]);
+            Set(map, "cf_j_spine02", half * up["cf_j_spine02"], all * rot["cf_j_spine02"]);
+            Quaternion head = HeadWorld.HasValue ? HeadWorld.Value * Quaternion.Inverse(all * rot["cf_j_head"]) : Head, h = Half(head);
+            Set(map, "cf_j_neck", all * up["cf_j_neck"], h * all * rot["cf_j_neck"]);
+            Set(map, "cf_j_head", h * all * up["cf_j_head"], head * all * rot["cf_j_head"]);
+            foreach (OCIChar.IKInfo i in c.listIKTarget)
+                if (ends.ContainsKey(i.boneObject.name)) SetWorldPos(i.guideObject, i.targetInfo.changeAmount, ends[i.boneObject.name]);
+            if (Shrug == Vector3.zero) return;
+            Transform chest = Bone(c, "cf_j_spine03");
+            foreach (string s in new string[] { "_L", "_R" })
+            {
+                if (Held(c, s == "_L" ? 8 : 16) && IkOn(c, (OIBoneInfo.BoneGroup)8)) continue;
+                float side = s == "_R" ? 1f : -1f;
+                Quaternion q = Quaternion.AngleAxis(Shrug.x * side, all * chest.forward) * Quaternion.AngleAxis(-Shrug.y * side, all * chest.up);
+                string sh = "cf_j_shoulder" + s, arm = "cf_j_arm00" + s;
+                Set(map, sh, all * up[sh], q * all * rot[sh]);
+                Set(map, arm, q * all * up[arm], all * rot[arm]); // el brazo conserva su direccion
+            }
+        }
+    }
+
+    // Apoya en el suelo los pies que floten o se hundan, sin mover la cadera.
+    static object Plant(Args a)
+    {
+        OCIChar c = GetChar(a);
+        float floor = a.ContainsKey("floor") ? Num(a["floor"]) : c.guideObject.transformTarget.position.y, k = c.guideObject.transformTarget.lossyScale.y;
+        Transform body = c.guideObject.transformTarget;
+        Dictionary<string, Vector3> feet = new Dictionary<string, Vector3>(), knees = new Dictionary<string, Vector3>();
+        foreach (string s in new string[] { "_L", "_R" })
+        {
+            Vector3 hip = Bone(c, "cf_j_thigh00" + s).position, knee = Bone(c, "cf_j_leg01" + s).position, foot = Bone(c, "cf_j_leg03" + s).position;
+            float off = Sole(c, s, k) - floor, l1 = Vector3.Distance(hip, knee), l2 = Vector3.Distance(knee, foot);
+            if (Mathf.Abs(off) < 0.01f || Mathf.Abs(off) > 0.25f * k) continue; // un pie muy alto esta asi a proposito
+            Vector3 to = foot - Vector3.up * off, flat = Vector3.ProjectOnPlane(to - hip, Vector3.up);
+            float drop = hip.y - to.y, reach = (l1 + l2) * 0.97f;
+            if (drop >= reach) continue;
+            float far = Mathf.Sqrt(reach * reach - drop * drop);
+            if (flat.magnitude > far) to = new Vector3(hip.x, to.y, hip.z) + flat.normalized * far;
+            feet[s] = to;
+            // La rodilla sigue apuntando hacia donde apuntaba.
+            Vector3 line = (to - hip).normalized, bend = Vector3.ProjectOnPlane(knee - hip, line);
+            float d = Vector3.Distance(hip, to), along = (l1 * l1 - l2 * l2 + d * d) / (2f * d);
+            if (bend.magnitude < 0.02f) bend = Vector3.ProjectOnPlane(body.forward, line);
+            knees[s] = hip + line * along + bend.normalized * Mathf.Sqrt(Mathf.Max(0f, l1 * l1 - along * along));
+        }
+        if (feet.Count == 0) return "ok";
+        EnableBoth(c);
+        foreach (KeyValuePair<string, Vector3> f in feet)
+        {
+            OCIChar.IKInfo end = Ik(c, "cf_j_leg03" + f.Key), mid = Ik(c, "cf_j_leg01" + f.Key);
+            UseIk(c, end.boneGroup);
+            SetWorldPos(end.guideObject, end.targetInfo.changeAmount, f.Value);
+            SetWorldPos(mid.guideObject, mid.targetInfo.changeAmount, knees[f.Key]);
+        }
+        return "ok";
+    }
+
+    // weight: -1 pierna izquierda, 1 derecha. chest y head: x adelante, y hacia su derecha, z ladeo a su derecha.
+    static object Posture(Args a)
+    {
+        OCIChar c = GetChar(a);
+        Transform body = c.guideObject.transformTarget, pelvis = Bone(c, "cf_j_hips");
+        Vector3 fwd = Vector3.ProjectOnPlane(pelvis.forward, body.up).normalized, right = Vector3.Cross(body.up, fwd);
+        float w = a.ContainsKey("weight") ? Num(a["weight"]) : 0f;
+        Vector3 chest = a.ContainsKey("chest") ? Vec(a["chest"]) : Vector3.zero, head = a.ContainsKey("head") ? Vec(a["head"]) : Vector3.zero;
+        Torso t = new Torso(c);
+        // Al cargar una pierna la cadera sube por ese lado y el pecho se ladea al contrario para equilibrar.
+        t.Shift = (right * w * 0.045f - body.up * Mathf.Abs(w) * 0.012f) * body.lossyScale.y;
+        t.Hips = Quaternion.AngleAxis(w * 5f, fwd);
+        t.Spine = Quaternion.AngleAxis(-w * 7f - chest.z, fwd) * Quaternion.AngleAxis(chest.y, body.up) * Quaternion.AngleAxis(chest.x, right);
+        Transform skull = Bone(c, "cf_j_head");
+        Quaternion level = Quaternion.AngleAxis(-w * 2f, fwd) * Quaternion.Inverse(t.All); // la cabeza compensa lo que hace el torso
+        t.Head = Quaternion.AngleAxis(-head.z, skull.forward) * Quaternion.AngleAxis(head.y, body.up) * Quaternion.AngleAxis(head.x, skull.right)
+            * Quaternion.Slerp(Quaternion.identity, level, 0.7f);
+        if (a.ContainsKey("shoulders")) t.Shrug = Vec(a["shoulders"]);
+        t.Apply(0);
+        return "ok";
+    }
 
     class Part
     {
@@ -895,8 +1091,9 @@ public class CharaStudioMcpBridge : MonoBehaviour
                     if (p == q || !SelfPair(p.Name, q.Name)) continue;
                     // Una mano apoyada a proposito en el propio cuerpo no es un choque (ni su antebrazo).
                     if (Touching(chars[i], p.Name.Replace("forearm", "hand"), chars[i])) continue;
+                    if (q.Name.EndsWith("thigh") && Resting(bodies[i], p.Name, q)) continue;
                     float depth = p.R + q.R - SegmentDistance(p.A, p.B, q.A, q.B);
-                    if (depth > Tolerance) issues.Add(Issue("self_overlap", id, p.Name + " entra " + Cm(depth) + " en su propio " + q.Name));
+                    if (depth > (p.Name.EndsWith("shin") ? 0.025f : Tolerance)) issues.Add(Issue("self_overlap", id, p.Name + " entra " + Cm(depth) + " en su propio " + q.Name));
                 }
                 for (int j = i + 1; j < chars.Count; j++)
                     foreach (Part q in bodies[j])
@@ -910,6 +1107,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                     }
             }
             CheckJoints(chars[i], id, issues);
+            CheckNatural(chars[i], id, issues);
             if (a.ContainsKey("floor")) feet.Add(CheckFeet(chars[i], id, Num(a["floor"]), issues));
         }
         bool complete = true;
@@ -950,6 +1148,75 @@ public class CharaStudioMcpBridge : MonoBehaviour
             if (mf != null && mf.sharedMesh != null && !mf.sharedMesh.isReadable) return true;
         }
         return false;
+    }
+
+    // Mano apoyada en el propio muslo: el antebrazo roza la pierna y es normal.
+    static bool Resting(List<Part> body, string arm, Part thigh)
+    {
+        foreach (Part h in body)
+            if (h.Name == arm.Replace("forearm", "hand"))
+                return SegmentDistance(h.A, h.B, thigh.A, thigh.B) < h.R + thigh.R + 0.05f;
+        return false;
+    }
+
+    // Hay algo justo detras, delante o al lado del pecho o la cadera en que recostarse.
+    static bool Leaning(OCIChar c, Transform chest, float k)
+    {
+        Transform hips = Bone(c, "cf_j_hips");
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+        {
+            if (!(kv.Value is OCIItem) || Dead(kv.Value) || ((OCIItem)kv.Value).parentInfo == c) continue;
+            float dist;
+            foreach (Transform b in new Transform[] { chest, hips })
+                foreach (Vector3 d in new Vector3[] { -b.forward, b.forward, b.right, -b.right })
+                    if (RayObject(kv.Value, b.position, d, 0.25f * k, out dist)) return true;
+        }
+        return false;
+    }
+
+    static Vector3 Mirror(Transform chest, Vector3 p)
+    {
+        Vector3 l = Quaternion.Inverse(chest.rotation) * (p - chest.position);
+        l.x = -l.x;
+        return chest.position + chest.rotation * l;
+    }
+
+    static void CheckNatural(OCIChar c, int id, List<object> issues)
+    {
+        float k = c.guideObject.transformTarget.lossyScale.y;
+        Transform chest = Bone(c, "cf_j_spine03"), head = Bone(c, "cf_j_head");
+        bool same = true, held = false;
+        foreach (string b in new string[] { "cf_j_forearm01", "cf_j_hand", "cf_j_leg01", "cf_j_leg03" })
+            if (Vector3.Distance(Mirror(chest, Bone(c, b + "_L").position), Bone(c, b + "_R").position) > 0.03f * k) same = false;
+        if (same) issues.Add(Issue("stiff", id, "postura demasiado simetrica"));
+        foreach (Contact t in contacts)
+        {
+            if (t.Char != c) continue;
+            held = true;
+            if (!t.Limb.EndsWith("hand")) continue;
+            string s = t.Limb.StartsWith("left") ? "_L" : "_R";
+            Vector3 e = Bone(c, "cf_j_forearm01" + s).position;
+            if (Vector3.Angle(e - Bone(c, "cf_j_arm00" + s).position, Bone(c, "cf_j_hand" + s).position - e) < 8f)
+                issues.Add(Issue("stiff", id, t.Limb + ": codo completamente estirado"));
+        }
+        Vector3 hip = HipCenter(c), l = Bone(c, "cf_j_leg03_L").position, r = Bone(c, "cf_j_leg03_R").position;
+        float low = Mathf.Min(l.y, r.y);
+        if (!held && hip.y - low > 0.7f * k)
+        {
+            Vector3 mass = hip * 0.5f + chest.position * 0.4f + head.position * 0.1f;
+            mass.y = low;
+            // Solo cuenta el pie que toca el suelo.
+            Vector3 toe = Vector3.ProjectOnPlane(c.guideObject.transformTarget.forward, Vector3.up) * 0.05f * k;
+            Vector3 p = l.y - low < 0.08f * k ? l : r, q = r.y - low < 0.08f * k ? r : l;
+            p.y = q.y = low;
+            float off = SegmentDistance(mass, mass, p + toe, q + toe);
+            if (off > 0.13f * k && !Leaning(c, chest, k)) issues.Add(Issue("balance", id, "peso a " + Cm(off) + " de los pies: se caeria sin apoyo"));
+        }
+        if (c.charFileStatus.eyesLookPtn == 4)
+        {
+            float turn = Vector3.Angle(head.forward, c.lookAtInfo.guideObject.transformTarget.position - Face(c));
+            if (turn > 40f) issues.Add(Issue("gaze", id, "ojos forzados " + turn.ToString("0") + " grados respecto a la cabeza"));
+        }
     }
 
     static void CheckJoints(OCIChar c, int id, List<object> issues)
@@ -997,6 +1264,9 @@ public class CharaStudioMcpBridge : MonoBehaviour
         string full = ResolveFile("pose", Str(a, "path"));
         Unhook(c);
         DropContact(c, 0);
+        // Si la pose usa la animacion de un mod que falta, el Studio conserva la anterior y la cadera
+        // dependeria de la pose previa: se parte siempre de la misma.
+        c.LoadAnime(0, 0, 0, 0f);
         if (!PauseCtrl.Load(c, full)) throw new ArgumentException("CharaStudio no pudo leer esa pose");
         c.animeSpeed = 0f; // la animacion de base seguia moviendo cadera y piernas varios centimetros
         // Muchas poses fijan la falda con valores de otro cuerpo; asi vuelve a caer con su fisica.
@@ -1323,12 +1593,10 @@ public class CharaStudioMcpBridge : MonoBehaviour
         Vector3 contact = surface ? goal + d * (dist - back) : goal;
         contact -= d * (a.ContainsKey("gap") ? Num(a["gap"]) : 0f);
 
-        EnableBoth(c);
         OCIChar.IKInfo endIk = Ik(c, end.name);
-        UseIk(c, endIk.boneGroup);
-
         Vector3 wrist = contact - d * 0.08f; // tobillo sobre la suela
         Quaternion handRot = end.rotation;
+        float length = Vector3.Distance(rootBone.position, midBone.position) + Vector3.Distance(midBone.position, end.position);
         if (hand)
         {
             Transform middle = Bone(c, "cf_j_middle01" + s);
@@ -1341,13 +1609,40 @@ public class CharaStudioMcpBridge : MonoBehaviour
             want.Normalize();
             Quaternion turn = Quaternion.LookRotation(want, -d) * Quaternion.Inverse(Quaternion.LookRotation(fingers, -palm));
             handRot = turn * end.rotation;
-            SetWorldRot(endIk.guideObject, endIk.targetInfo.changeAmount, handRot);
             wrist = contact - d * 0.02f - want * fingers.magnitude * 0.7f;
         }
         string limbName = a["limb"];
-        PlaceLimb(c, limbName, wrist);
-
+        Vector3 start = rootBone.position;
+        float lean = 0f;
+        Torso t = new Torso(c);
+        Vector3 pivot = Bone(c, "cf_j_spine01").position;
+        if (hand && Flag(a, "body"))
+        {
+            // Con el brazo casi estirado el cuerpo acompana: se inclina lo justo, hasta 28 grados.
+            Vector3 axis = Vector3.Cross(start - pivot, wrist - pivot).normalized;
+            while (lean < 28f && Vector3.Distance(t.Shoulder(s), wrist) > length * 0.86f)
+            {
+                lean += 1f;
+                t.Spine = Quaternion.AngleAxis(lean, axis);
+            }
+            t.Head = Quaternion.AngleAxis(-lean * 0.5f, axis);
+        }
         DropContact(c, (int)endIk.boneGroup);
+        if (lean > 0f)
+        {
+            start = t.Shoulder(s);
+            t.Apply((int)endIk.boneGroup);
+        }
+        else EnableBoth(c);
+        UseIk(c, endIk.boneGroup);
+        if (hand)
+        {
+            OCIChar.IKInfo sh = Ik(c, rootBone.name);
+            SetWorldPos(sh.guideObject, sh.targetInfo.changeAmount, start);
+            SetWorldRot(endIk.guideObject, endIk.targetInfo.changeAmount, handRot);
+        }
+        PlaceLimb(c, limbName, wrist, start, handRot);
+
         Contact k = new Contact();
         k.Char = c;
         k.Limb = limbName;
@@ -1363,8 +1658,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         k.Rot = k.Anchor != null ? Quaternion.Inverse(k.Anchor.rotation) * handRot : handRot;
         contacts.Add(k);
 
-        float length = Vector3.Distance(rootBone.position, midBone.position) + Vector3.Distance(midBone.position, end.position);
-        float need = Vector3.Distance(rootBone.position, wrist);
+        float need = Vector3.Distance(start, wrist);
         Work after = delegate
         {
             Obj r = new Obj();
@@ -1374,6 +1668,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             r["limb_length"] = length;
             r["needed_length"] = need;
             r["reachable"] = need <= length;
+            if (lean > 0f) r["body_lean"] = lean;
             return r;
         };
         return after;
@@ -1386,17 +1681,19 @@ public class CharaStudioMcpBridge : MonoBehaviour
         Vector3 goal = TargetPoint(a, out obj);
         if (Flag(a, "head"))
         {
-            EnableBoth(c);
-            UseFk(c, OIBoneInfo.BoneGroup.Neck);
-            Dictionary<string, OCIChar.BoneInfo> map = FkBones(c);
-            Transform neck = Bone(c, "cf_j_neck"), head = Bone(c, "cf_j_head"), chest = Bone(c, "cf_j_spine03");
-            Vector3 dir = Vector3.RotateTowards(chest.forward, goal - Face(c), 70f * Mathf.Deg2Rad, 0f);
-            Quaternion want = Quaternion.LookRotation(dir, chest.up);
-            Quaternion delta = want * Quaternion.Inverse(head.rotation);
-            Quaternion half = Quaternion.Slerp(Quaternion.identity, delta, 0.5f);
-            Quaternion headParent = half * head.parent.rotation;
-            map["cf_j_neck"].boneInfo.changeAmount.rot = (Quaternion.Inverse(neck.parent.rotation) * half * neck.rotation).eulerAngles;
-            map["cf_j_head"].boneInfo.changeAmount.rot = (Quaternion.Inverse(headParent) * want).eulerAngles;
+            Transform chest = Bone(c, "cf_j_spine03");
+            Vector3 dir = goal - Face(c);
+            Torso t = new Torso(c);
+            // Mas alla de unos 30 grados el torso gira tambien; la cabeza cubre casi todo el resto y los ojos rematan.
+            Vector3 flat = Vector3.ProjectOnPlane(dir, chest.up);
+            float yaw = Vector3.Angle(chest.forward, flat) * Mathf.Sign(Vector3.Dot(chest.right, flat));
+            if (Flag(a, "body") && Mathf.Abs(yaw) > 30f)
+                t.Spine = Quaternion.AngleAxis(Mathf.Sign(yaw) * Mathf.Min((Mathf.Abs(yaw) - 30f) * 0.5f, 25f), chest.up);
+            Vector3 front = t.Spine * chest.forward;
+            Vector3 aim = Vector3.RotateTowards(front, dir, Mathf.Min(65f, Vector3.Angle(front, dir) * 0.88f) * Mathf.Deg2Rad, 0f);
+            float tilt = a.ContainsKey("tilt") ? Num(a["tilt"]) : 0f;
+            t.HeadWorld = Quaternion.LookRotation(aim, t.Spine * chest.up) * Quaternion.Euler(0f, 0f, -tilt);
+            t.Apply(0);
         }
         if (Flag(a, "eyes"))
         {
@@ -2452,10 +2749,16 @@ public class CharaStudioMcpBridge : MonoBehaviour
             RenderTexture rt = RenderTexture.GetTemporary(w, h, 24);
             RenderTexture oldTarget = cam.targetTexture, oldActive = RenderTexture.active;
             int oldMask = cam.cullingMask;
+            Color oldBack = cam.backgroundColor;
             Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             try
             {
                 cam.cullingMask = oldMask & ~LayerMask.GetMask("Studio/Col", "Studio/Select");
+                if (job.Args.ContainsKey("background"))
+                {
+                    Vector3 v = Vec(job.Args["background"]);
+                    cam.backgroundColor = new Color(v.x, v.y, v.z);
+                }
                 cam.targetTexture = rt;
                 cam.Render();
                 RenderTexture.active = rt;
@@ -2467,6 +2770,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             {
                 cam.targetTexture = oldTarget;
                 cam.cullingMask = oldMask;
+                cam.backgroundColor = oldBack;
                 RenderTexture.active = oldActive;
                 RenderTexture.ReleaseTemporary(rt);
                 Destroy(tex);

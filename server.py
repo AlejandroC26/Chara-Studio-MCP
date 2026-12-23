@@ -6,6 +6,7 @@ import json
 import math
 import re
 import os
+import random
 import socket
 from pathlib import Path
 from typing import Annotated, Literal
@@ -15,6 +16,8 @@ from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from PIL import Image as Picture, ImageMath
 from pydantic import BaseModel, Field
+
+import poses
 
 KOIKATSU_DIR = Path(os.environ.get("KOIKATSU_DIR", r"D:\Juegos\Koikatsu"))
 ENDPOINT = KOIKATSU_DIR / "BepInEx" / "config" / "CharaStudioMcp.endpoint"
@@ -204,6 +207,73 @@ def load_pose(id: int, path: str) -> str:
 
 
 @mcp.tool()
+def find_poses(
+    query: str = "", posture: Literal[*poses.POSTURES] | None = None, mood: Literal[*poses.MOODS] | None = None,
+    gesture: Literal[*poses.GESTURES] | None = None, offset: int = 0, limit: Annotated[int, Field(ge=1, le=24)] = 12,
+):
+    """Busca en el catálogo revisado de poses y devuelve una hoja de miniaturas (frente y tres cuartos) con sus datos.
+
+    query admite palabras en español ("de pie brazos cruzados molesta"). Úsalo antes que find_files: elige mirando
+    la imagen y pasa el path a load_pose o blend_pose. needs="pared": se cae sin una pared detrás o delante.
+    """
+    found = poses.search(query, posture, mood, gesture)
+    page = found[offset:offset + limit]
+    info = dump({"total": len(found), "poses": page})
+    return [Image(data=poses.sheet(page), format="jpeg"), info] if page else info
+
+
+@mcp.tool()
+def blend_pose(
+    id: int, base: str, arms: str | None = None, left_arm: str | None = None, right_arm: str | None = None,
+    torso: str | None = None,
+) -> str:
+    """Combina poses: piernas y cadera de base, y brazos (con manos) o torso (columna y cabeza) de otras.
+
+    Todos son path de find_poses. Mejor si las poses tienen el torso parecido; si no, usa la misma en torso y arms.
+    """
+    parts = {}
+    sources = {"torso": torso, "left": left_arm or arms, "right": right_arm or arms}
+    first = True
+    for path in dict.fromkeys(p for p in sources.values() if p):
+        call("load_pose", id=id, path=path, continued=not first)
+        first = False
+        fk = next(o for o in call("dump")["objects"] if o["id"] == id)["fk"]
+        for part, source in sources.items():
+            if source != path:
+                continue
+            parts |= poses.arm_bones(fk, part) if part != "torso" else {
+                k: v for k, v in fk.items() if k in ("cf_j_spine01", "cf_j_spine02", "cf_j_neck", "cf_j_head")}
+    if not parts:
+        raise ToolError("Indica al menos arms, left_arm, right_arm o torso.")
+    call("load_pose", id=id, path=base, continued=True)
+    return dump(call("set_fk", id=id, continued=True, targets=";".join(f"{b}:{vec(v)}" for b, v in parts.items())))
+
+
+@mcp.tool()
+def relax_pose(
+    id: int, attitude: Literal[*poses.ATTITUDES] = "relaxed", intensity: Annotated[float, Field(ge=0, le=2)] = 1.0,
+    weight: Annotated[float, Field(ge=-1, le=1)] = 0.0, hands: bool = True, seed: int = 1,
+) -> str:
+    """Quita rigidez: actitud en columna, hombros y cabeza, peso en una pierna y dedos en reposo, con leve asimetría.
+
+    weight: -1 carga la pierna izquierda, 1 la derecha (solo de pie). Los pies y las manos con contacto no se mueven.
+    Es acumulativo: úsalo una vez, después de la pose y ANTES de reach y look_at. seed cambia la variación.
+    hands=False conserva los dedos (para poses con un gesto de manos o que sostienen algo).
+    """
+    rng = random.Random(f"{seed}-{id}")
+    a = poses.ATTITUDES[attitude]
+    noise = {"chest": [1, 2, 1.5], "head": [1.5, 2.5, 2], "shoulders": [1, 1]}
+    values = {k: [x * intensity + rng.uniform(-n, n) for x, n in zip(a.get(k, [0] * 3), noise[k])] for k in noise}
+    call("posture", id=id, weight=weight, chest=values["chest"], head=values["head"], shoulders=values["shoulders"] + [0])
+    if weight:
+        call("plant", id=id, continued=True)
+    if hands:
+        fingers = poses.relaxed_fingers("left", rng) | poses.relaxed_fingers("right", rng)
+        call("set_fk", id=id, continued=True, targets=";".join(f"{b}:{vec(v)}" for b, v in fingers.items()))
+    return "ok"
+
+
+@mcp.tool()
 def get_rig(id: int, include_fingers_and_hair: bool = False) -> str:
     """Huesos de un personaje: objetivos IK (posición local) y huesos FK (rotación local)."""
     rig = call("rig", id=id)
@@ -261,13 +331,17 @@ def place_relative(
 @mcp.tool()
 def sit_on(
     id: int, seat_id: int, forward: float = 0.0, yaw: float = 0.0, height: float | None = None,
+    floor: float | None = 0.0,
 ) -> str:
-    """Apoya la cadera de un personaje en un asiento. Carga ANTES una pose sentada: esto solo lo coloca.
+    """Apoya la cadera de un personaje en un asiento y los pies en el suelo. Carga ANTES una pose sentada (find_poses).
 
     forward: metros hacia el frente desde el centro del asiento. yaw: giro respecto al ítem.
-    height: altura del asiento, solo si no se puede leer su malla.
+    height: altura del asiento, solo si no se puede leer su malla. floor: altura del suelo; null deja los pies igual.
     """
-    return dump(call("sit_on", id=id, seat_id=seat_id, forward=forward, yaw=yaw, height=height))
+    done = call("sit_on", id=id, seat_id=seat_id, forward=forward, yaw=yaw, height=height)
+    if floor is not None:
+        call("plant", id=id, floor=floor, continued=True)
+    return dump(done)
 
 
 @mcp.tool()
@@ -275,26 +349,32 @@ def reach(
     id: int, limb: Literal["left_hand", "right_hand", "left_foot", "right_foot"],
     target_id: int | None = None, body_part: BodyPart | None = None, point: Vec3 | None = None,
     side: Literal["auto", "above", "below", "front", "back", "left", "right"] = "auto",
-    gap: float = 0.0, offset: Vec3 | None = None, fingers: Vec3 | None = None,
+    gap: float = 0.0, offset: Vec3 | None = None, fingers: Vec3 | None = None, body: bool = True,
 ) -> str:
     """Lleva una mano o pie hasta tocar a otro personaje, un ítem o un punto del mundo.
 
     side: lado del objetivo que se toca (respecto a su frente); la palma queda mirando a la superficie.
     gap: separación en metros. offset: desplaza el punto, en ejes del mundo. fingers: dirección de los dedos.
+    body: si el brazo queda casi estirado, el torso se inclina para ayudar (body_lean, en grados).
     Coloca primero a los personajes: si luego se mueven, usa refresh_contacts.
     Si reachable es false, acércalos; miss_distance es cuánto faltó para llegar.
     """
-    return dump(call("reach", id=id, limb=limb, side=side, gap=gap, fingers=fingers,
+    return dump(call("reach", id=id, limb=limb, side=side, gap=gap, fingers=fingers, body=body,
                      **goal(target_id, body_part, point, offset)))
 
 
 @mcp.tool()
 def look_at(
     id: int, target_id: int | None = None, body_part: BodyPart | None = None, point: Vec3 | None = None,
-    head: bool = True, eyes: bool = True,
+    head: bool = True, eyes: bool = True, body: bool = True, tilt: float = 0.0,
 ) -> str:
-    """Dirige la cabeza (máximo 70° respecto al pecho) y los ojos a un personaje, ítem o punto del mundo."""
-    return dump(call("look_at", id=id, head=head, eyes=eyes, **goal(target_id, body_part, point, None)))
+    """Dirige la mirada a un personaje, ítem o punto del mundo, repartida entre ojos, cabeza y torso.
+
+    body: el torso gira un poco si el objetivo está a más de 30° del pecho. tilt: ladea la cabeza a su derecha, en
+    grados; de 4 a 8 da curiosidad o ternura. Para que se vea la cara en una conversación: primero head a un punto
+    entre el otro y la cámara (eyes=False), y luego los ojos al otro (head=False). head_angle_off alto (>40) indica que debe girarse el personaje entero.
+    """
+    return dump(call("look_at", id=id, head=head, eyes=eyes, body=body, tilt=tilt, **goal(target_id, body_part, point, None)))
 
 
 @mcp.tool()
@@ -398,7 +478,7 @@ def refresh(first_continued: bool = False) -> str:
 @mcp.tool()
 def check_scene(floor: float | None = 0.0) -> str:
     """Busca problemas: cuerpos que se atraviesan, huesos que cruzan ítems, contactos perdidos, codos,
-    rodillas o muñecas forzados y pies que flotan o se hunden (floor es la altura del suelo; null lo omite).
+    rodillas o muñecas forzados, falta de equilibrio, rigidez, ojos forzados y pies que flotan o se hunden (floor es la altura del suelo; null lo omite).
 
     Los cuerpos se aproximan con cápsulas: no ve ropa, pelo ni dedos. Confirma con capture_views.
     """

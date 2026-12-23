@@ -1,0 +1,8254 @@
+[
+{
+"n": 0,
+"path": "~ UFO DOAXVV/[Crouching]/2020_0102_2248_05_472.dat",
+"posture": "agachada",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida",
+"triste",
+"sorprendida"
+],
+"issues": [
+"left_hand entra 2.2 cm en su propio head"
+]
+},
+{
+"n": 1,
+"path": "~ UFO DOAXVV/[Crouching]/2020_0102_2248_22_288.dat",
+"posture": "agachada",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 2,
+"path": "~ UFO DOAXVV/[Girl sitting]/2020_0102_2155_15_496.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 3,
+"path": "~ UFO DOAXVV/[Girl sitting]/2020_0102_2155_45_662.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 4,
+"path": "~ UFO DOAXVV/[Girl sitting]/2020_0102_2156_29_748.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 5,
+"path": "~ UFO DOAXVV/[Girl sitting]/2020_0102_2156_58_065.dat",
+"posture": "arrodillada",
+"gesture": [],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 6,
+"path": "~ UFO DOAXVV/[Kneeling]/2020_0102_2128_00_232.dat",
+"posture": "arrodillada",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"alegre"
+],
+"issues": [
+"right_hand: muneca doblada 95 grados"
+]
+},
+{
+"n": 7,
+"path": "~ UFO DOAXVV/[Kneeling]/2020_0102_2128_21_398.dat",
+"posture": "arrodillada",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"relajada",
+"pensativa"
+]
+},
+{
+"n": 8,
+"path": "~ UFO DOAXVV/[Kneeling]/2020_0102_2128_43_899.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo arriba"
+],
+"mood": []
+},
+{
+"n": 9,
+"path": "~ UFO DOAXVV/[Kneeling]/2020_0102_2129_42_717.dat",
+"posture": "arrodillada",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 11,
+"path": "~ UFO DOAXVV/[Kneeling]/2020_0102_2130_33_403.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 12,
+"path": "~ UFO DOAXVV/[Kneeling]/2020_0102_2131_04_053.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo arriba",
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 13,
+"path": "~ UFO DOAXVV/[Lying aside]/2020_0102_2230_56_008.dat",
+"posture": "tumbada",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 17,
+"path": "~ UFO DOAXVV/[Lying aside]/2020_0102_2233_15_628.dat",
+"posture": "tumbada",
+"gesture": [
+"mano en la cara"
+],
+"mood": [],
+"issues": [
+"left_hand entra 2.5 cm en su propio head",
+"left_hand: muneca doblada 112 grados"
+]
+},
+{
+"n": 18,
+"path": "~ UFO DOAXVV/[Lying aside]/2020_0102_2233_42_447.dat",
+"posture": "tumbada",
+"gesture": [
+"brazo arriba"
+],
+"mood": [],
+"issues": [
+"right_hand: muneca doblada 97 grados"
+]
+},
+{
+"n": 19,
+"path": "~ UFO DOAXVV/[Sitting on the floor]/2020_0102_2151_58_973.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo extendido",
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 20,
+"path": "~ UFO DOAXVV/[Sitting on the floor]/2020_0102_2152_27_824.dat",
+"posture": "sentada en el suelo",
+"gesture": [],
+"mood": [],
+"issues": [
+"left_hand entra 2.2 cm en su propio left_thigh"
+]
+},
+{
+"n": 21,
+"path": "~ UFO DOAXVV/[Sitting on the floor]/2020_0102_2152_42_075.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"tímida"
+],
+"issues": [
+"left_forearm entra 2.2 cm en su propio left_thigh"
+]
+},
+{
+"n": 22,
+"path": "~ UFO DOAXVV/[Sitting sideways]/2020_0102_2237_04_118.dat",
+"posture": "tumbada",
+"gesture": [
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 23,
+"path": "~ UFO DOAXVV/[Sitting sideways]/2020_0102_2238_08_487.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 24,
+"path": "~ UFO DOAXVV/[Sitting sideways]/2020_0102_2238_32_155.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo suelto"
+],
+"mood": [],
+"issues": [
+"right_hand: muneca doblada 89 grados"
+]
+},
+{
+"n": 25,
+"path": "~ UFO DOAXVV/[Sitting sideways]/2020_0102_2238_55_871.dat",
+"posture": "tumbada",
+"gesture": [],
+"mood": []
+},
+{
+"n": 26,
+"path": "~ UFO DOAXVV/[Sitting sideways]/2020_0102_2239_18_522.dat",
+"posture": "arrodillada",
+"gesture": [],
+"mood": []
+},
+{
+"n": 27,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1136_39_815.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 28,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1138_14_734.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 29,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1138_56_952.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 30,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1139_44_053.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": []
+},
+{
+"n": 31,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1140_37_772.dat",
+"posture": "de pie",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 32,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1141_07_889.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 33,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1141_44_624.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 34,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1142_40_909.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 35,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1144_09_345.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa",
+"coqueta"
+]
+},
+{
+"n": 36,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1144_34_779.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 2.3 cm en su propio right_forearm"
+]
+},
+{
+"n": 37,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1151_19_190.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 38,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1152_22_659.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"tímida",
+"triste"
+],
+"issues": [
+"left_forearm entra 2.2 cm en su propio right_forearm"
+]
+},
+{
+"n": 39,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1152_53_294.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 40,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1155_19_614.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 41,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1156_34_849.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 42,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1157_36_684.dat",
+"posture": "inclinada",
+"gesture": [
+"manos en las rodillas",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 5.7 cm en su propio left_thigh",
+"left_hand entra 5 cm en su propio left_thigh",
+"right_forearm entra 4.7 cm en su propio right_thigh",
+"right_hand entra 5.6 cm en su propio right_thigh"
+]
+},
+{
+"n": 43,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1158_17_586.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida"
+],
+"issues": [
+"left_forearm entra 2.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 44,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1159_53_156.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"sorprendida"
+],
+"issues": [
+"left_forearm entra 3.8 cm en su propio right_forearm"
+]
+},
+{
+"n": 45,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1200_35_190.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 46,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1201_41_192.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 47,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1202_18_276.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 48,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1202_49_794.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 49,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1311_00_212.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"mano en la cadera"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 50,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1313_07_149.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 51,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1313_45_867.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 52,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1314_15_702.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 54,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1315_44_254.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"manos atrás"
+],
+"mood": [
+"sorprendida"
+]
+},
+{
+"n": 55,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1316_24_422.dat",
+"posture": "de pie",
+"gesture": [
+"brazos arriba"
+],
+"mood": []
+},
+{
+"n": 56,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1317_48_607.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 57,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1318_20_525.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 58,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1319_08_227.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"alegre",
+"hablando"
+]
+},
+{
+"n": 59,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1319_40_577.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 60,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1320_19_228.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 61,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1322_54_849.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 62,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1323_53_969.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 63,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1324_20_452.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"right_hand: muneca doblada 87 grados"
+]
+},
+{
+"n": 64,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1325_20_487.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 66,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1354_10_621.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 2.9 cm en su propio right_forearm"
+]
+},
+{
+"n": 67,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1354_36_555.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 69,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1355_39_374.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 1.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 70,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1356_01_909.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"sorprendida"
+]
+},
+{
+"n": 71,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1356_25_059.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 72,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1357_05_660.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 73,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1357_41_710.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": []
+},
+{
+"n": 74,
+"path": "~ UFO DOAXVV/[Standing]/2020_0101_1358_25_512.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 75,
+"path": "~ UFO DOAXVV/[lie down]/2020_0102_2209_14_187.dat",
+"posture": "tumbada",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 76,
+"path": "~ UFO DOAXVV/[lie down]/2020_0102_2219_39_871.dat",
+"posture": "tumbada",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 77,
+"path": "~AnteKorama/Combat/[Ante][Fist] Kick High.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 78,
+"path": "~AnteKorama/Combat/[Ante][Fist] Kick Knee.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 79,
+"path": "~AnteKorama/Combat/[Ante][Fist] Kick Mid.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 80,
+"path": "~AnteKorama/Combat/[Ante][Fist] Punch Over.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo arriba",
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 81,
+"path": "~AnteKorama/Combat/[Ante][Fist] Punch Under.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 82,
+"path": "~AnteKorama/Combat/[Ante][Fist] Stance Basic.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 83,
+"path": "~AnteKorama/Combat/[Ante][Fist] Stance Bruce.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 84,
+"path": "~AnteKorama/Combat/[Ante][Fist] Stance Mystic.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido",
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 85,
+"path": "~AnteKorama/Combat/[Ante][Fist] Stance Ryu.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 86,
+"path": "~AnteKorama/Combat/[Ante][Fist] Stance Side.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 87,
+"path": "~AnteKorama/Combat/[Ante][Handgun] Aim.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara",
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 88,
+"path": "~AnteKorama/Combat/[Ante][Handgun] Cowboy.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura",
+"relajada"
+]
+},
+{
+"n": 89,
+"path": "~AnteKorama/Combat/[Ante][Handgun] Relaxed.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 90,
+"path": "~AnteKorama/Combat/[Ante][Jump] Action.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 91,
+"path": "~AnteKorama/Combat/[Ante][Rifle] Aim.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 92,
+"path": "~AnteKorama/Combat/[Ante][Rifle] Hip.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 93,
+"path": "~AnteKorama/Combat/[Ante][Rifle] Relaxed.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 94,
+"path": "~AnteKorama/Combat/[Ante][Run] Dash.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo arriba",
+"mano en la cadera"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 95,
+"path": "~AnteKorama/Combat/[Ante][Run] Not Innocent.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido",
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 96,
+"path": "~AnteKorama/Combat/[Ante][Run] Sprint.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 97,
+"path": "~AnteKorama/Combat/[Ante][Sit] Hallway.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto",
+"mano en la rodilla"
+],
+"mood": [],
+"issues": [
+"right_forearm entra 8.6 cm en su propio right_thigh"
+]
+},
+{
+"n": 98,
+"path": "~AnteKorama/Combat/[Ante][Sit] Knee Hug.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"triste",
+"cansada"
+],
+"issues": [
+"left_forearm entra 2.2 cm en su propio right_thigh",
+"right_forearm entra 1.5 cm en su propio right_thigh"
+]
+},
+{
+"n": 99,
+"path": "~AnteKorama/Combat/[Ante][Sit] Relaxed.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_forearm entra 8 cm en su propio left_thigh"
+]
+},
+{
+"n": 100,
+"path": "~AnteKorama/Combat/[Ante][Sword] Elegance.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 101,
+"path": "~AnteKorama/Combat/[Ante][Sword] Heavy.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 102,
+"path": "~AnteKorama/Combat/[Ante][Sword] Kendo.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 103,
+"path": "~AnteKorama/Combat/[Ante][Sword] Knight.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 104,
+"path": "~AnteKorama/Combat/[Ante][Sword] Ready.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 105,
+"path": "~AnteKorama/Combat/[Gun2] Alice Back.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido",
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 106,
+"path": "~AnteKorama/Combat/[Gun2] Alice Jump.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 107,
+"path": "~AnteKorama/Cute/[Ante][Up] Arched Back.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 108,
+"path": "~AnteKorama/Cute/[Ante][Up] Arched Gloves.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+]
+},
+{
+"n": 109,
+"path": "~AnteKorama/Cute/[Ante][Up] Arched.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"segura",
+"elegante"
+]
+},
+{
+"n": 110,
+"path": "~AnteKorama/Cute/[Ante][Up] Cross Arms.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_hand: muneca doblada 87 grados"
+]
+},
+{
+"n": 111,
+"path": "~AnteKorama/Cute/[Ante][Up] Flirty Tasty.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"tímida"
+],
+"issues": [
+"left_forearm entra 1.9 cm en su propio left_thigh"
+]
+},
+{
+"n": 112,
+"path": "~AnteKorama/Cute/[Ante][Up] Heroic.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 113,
+"path": "~AnteKorama/Cute/[Ante][Up] Hip Challenger.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 114,
+"path": "~AnteKorama/Cute/[Ante][Up] Hip Out.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 115,
+"path": "~AnteKorama/Cute/[Ante][Up] Hip Sway.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos",
+"manos atrás"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 116,
+"path": "~AnteKorama/Cute/[Ante][Up] Peace Eye.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": []
+},
+{
+"n": 117,
+"path": "~AnteKorama/Cute/[Ante][Up] Playful Lilith.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": []
+},
+{
+"n": 118,
+"path": "~AnteKorama/Cute/[Ante][Up] Suave.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 119,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Draw 01.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 120,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Draw 02.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 121,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Draw 03.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 122,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Idle.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 123,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Slash 01.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 124,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Slash 02.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 125,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Slash 03.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 126,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Slash 04.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 127,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Slash 05.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"triste"
+]
+},
+{
+"n": 128,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Slash 06.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 129,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Slash 07.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 130,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Slash 08.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 131,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Stance Haohmaru.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 132,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Stance Hibiki.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 133,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Stance Low.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 134,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Stance.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 135,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Swing 01.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos arriba",
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 136,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Swing 02.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"acción"
+],
+"issues": [
+"left_forearm entra 1.7 cm en su propio right_forearm"
+]
+},
+{
+"n": 137,
+"path": "~AnteKorama/Katana Poses/[Ante][Ktn] Swing 03.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara",
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 138,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Cascade.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 139,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Casual.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+],
+"needs": "pared"
+},
+{
+"n": 140,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Climb.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"mano en la cara"
+],
+"mood": [],
+"needs": "pared"
+},
+{
+"n": 141,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Crossed.dat",
+"posture": "de pie",
+"gesture": [
+"brazos arriba",
+"manos juntas"
+],
+"mood": [],
+"needs": "pared",
+"issues": [
+"left_forearm entra 2.8 cm en su propio right_forearm"
+]
+},
+{
+"n": 142,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Longing Low.dat",
+"posture": "arrodillada",
+"gesture": [
+"mano en la cara"
+],
+"mood": [],
+"needs": "pared"
+},
+{
+"n": 143,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Longing.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [],
+"needs": "pared"
+},
+{
+"n": 144,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Look Back Kneel.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo arriba"
+],
+"mood": [],
+"needs": "pared"
+},
+{
+"n": 145,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Look Back.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"elegante"
+],
+"needs": "pared"
+},
+{
+"n": 146,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Lower.dat",
+"posture": "agachada",
+"gesture": [
+"brazo arriba",
+"brazo suelto"
+],
+"mood": [
+"cansada"
+],
+"needs": "pared"
+},
+{
+"n": 149,
+"path": "~AnteKorama/Wall Poses/[Ante][Wall] Suave.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [],
+"needs": "pared",
+"issues": [
+"right_forearm entra 3.7 cm en su propio right_thigh",
+"right_hand entra 2.7 cm en su propio right_thigh"
+]
+},
+{
+"n": 150,
+"path": "~Angerous/2020_1108_1103_59_827.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"tímida"
+],
+"needs": "pared"
+},
+{
+"n": 151,
+"path": "~Angerous/2020_1108_1223_20_348.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"coqueta"
+],
+"needs": "pared"
+},
+{
+"n": 153,
+"path": "~Angerous/2021_0329_1028_09_393.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 154,
+"path": "~Angerous/2021_0329_1047_49_007.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"segura"
+]
+},
+{
+"n": 155,
+"path": "~Angerous/2021_0329_1056_57_487.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_forearm entra 1.7 cm en su propio torso"
+]
+},
+{
+"n": 156,
+"path": "~Angerous/2021_0329_1058_14_999.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 157,
+"path": "~Angerous/ANG-09.2.1-1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 158,
+"path": "~Angerous/ANG-09.2.1-10.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 159,
+"path": "~Angerous/ANG-09.2.1-2.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"pensativa"
+],
+"issues": [
+"right_forearm entra 7.4 cm en su propio torso",
+"right_hand entra 1.7 cm en su propio torso"
+]
+},
+{
+"n": 160,
+"path": "~Angerous/ANG-09.2.1-3.dat",
+"posture": "de pie",
+"gesture": [
+"manos atrás"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 161,
+"path": "~Angerous/ANG-09.2.1-4.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura",
+"hablando"
+],
+"issues": [
+"right_hand: muneca doblada 98 grados"
+]
+},
+{
+"n": 162,
+"path": "~Angerous/ANG-09.2.1-5.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 163,
+"path": "~Angerous/ANG-09.2.1-6.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"alegre",
+"hablando"
+]
+},
+{
+"n": 164,
+"path": "~Angerous/ANG-09.2.1-7.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 165,
+"path": "~Angerous/ANG-09.2.1-8.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 166,
+"path": "~Angerous/ANG-09.2.1-9.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 167,
+"path": "~Shoe/2019_0721_1036_49_417.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 168,
+"path": "~Shoe/2019_0721_1233_48_376.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 169,
+"path": "~Shoe/2019_0721_1238_36_868.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"brazo suelto"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 170,
+"path": "~Shoe/2019_0726_1703_41_676.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 171,
+"path": "~Shoe/2019_0726_1843_31_906.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": []
+},
+{
+"n": 172,
+"path": "~Shoe/2019_0726_1844_45_971.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados",
+"brazos extendidos"
+],
+"mood": []
+},
+{
+"n": 173,
+"path": "~Shoe/2019_0726_1852_27_175.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 174,
+"path": "~Shoe/2019_0726_1855_17_855.dat",
+"posture": "de pie",
+"gesture": [
+"brazos arriba"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 175,
+"path": "~Shoe/2019_0726_1857_38_462.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 176,
+"path": "~Shoe/2019_0726_1902_08_066.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 177,
+"path": "~Shoe/2019_0726_1930_43_426.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": []
+},
+{
+"n": 178,
+"path": "~Shoe/2019_0726_2004_17_339.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre",
+"sorprendida"
+]
+},
+{
+"n": 179,
+"path": "~Shoe/2019_0726_2005_44_891.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"sorprendida"
+]
+},
+{
+"n": 194,
+"path": "~Vible/vible lie/2021_0328_0149_45_771.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 195,
+"path": "~Vible/vible lie/2021_0328_2218_32_514.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"elegante"
+],
+"issues": [
+"left_hand entra 3.5 cm en su propio head"
+]
+},
+{
+"n": 196,
+"path": "~Vible/vible lie/2021_0328_2226_49_104.dat",
+"posture": "tumbada",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_shin entra 2.4 cm en su propio right_shin"
+]
+},
+{
+"n": 198,
+"path": "~Vible/vible lie/2021_0402_0015_07_195.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 199,
+"path": "~Vible/vible lie/2021_0402_0020_25_840.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+],
+"needs": "pared"
+},
+{
+"n": 200,
+"path": "~Vible/vible lie/2021_0405_0156_13_489.dat",
+"posture": "tumbada",
+"gesture": [
+"brazos sueltos"
+],
+"mood": []
+},
+{
+"n": 201,
+"path": "~Vible/vible lie/2021_0405_0200_46_279.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": []
+},
+{
+"n": 203,
+"path": "~Vible/vible lie/2021_0405_0207_48_777.dat",
+"posture": "arrodillada",
+"gesture": [
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 205,
+"path": "~Vible/vible lie/2021_0409_0031_33_623.dat",
+"posture": "tumbada",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 1.8 cm en su propio right_forearm"
+]
+},
+{
+"n": 206,
+"path": "~Vible/vible lie/2021_0409_0034_11_008.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"acción"
+],
+"issues": [
+"left_forearm entra 3.4 cm en su propio torso"
+]
+},
+{
+"n": 207,
+"path": "~Vible/vible lie/2021_0409_0039_58_211.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 209,
+"path": "~Vible/vible lie/2021_0409_0048_07_654.dat",
+"posture": "tumbada",
+"gesture": [
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 210,
+"path": "~Vible/vible lie/2021_0409_0055_15_957.dat",
+"posture": "tumbada",
+"gesture": [
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 211,
+"path": "~Vible/vible lie/2021_0409_0102_04_473.dat",
+"posture": "tumbada",
+"gesture": [
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 212,
+"path": "~Vible/vible lie/2021_0409_0106_06_515.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"cansada"
+],
+"issues": [
+"left_shin entra 3.2 cm en su propio right_shin"
+]
+},
+{
+"n": 213,
+"path": "~Vible/vible lie/2021_0901_2010_24_019.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 216,
+"path": "~Vible/vible lie/2021_0901_2129_11_037.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 219,
+"path": "~Vible/vible lie/2021_0901_2159_43_598.dat",
+"posture": "arrodillada",
+"gesture": [],
+"mood": []
+},
+{
+"n": 223,
+"path": "~Vible/vible lie/2021_0901_2238_49_133.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": []
+},
+{
+"n": 224,
+"path": "~Vible/vible sitting/2021_0301_1417_29_754.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_shin entra 4 cm en su propio right_shin"
+]
+},
+{
+"n": 225,
+"path": "~Vible/vible sitting/2021_0301_1419_16_410.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 226,
+"path": "~Vible/vible sitting/2021_0301_1421_21_506.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo suelto",
+"mano en la rodilla"
+],
+"mood": []
+},
+{
+"n": 227,
+"path": "~Vible/vible sitting/2021_0301_1425_10_668.dat",
+"posture": "sentada en el suelo",
+"gesture": [],
+"mood": [
+"cansada"
+],
+"issues": [
+"left_forearm entra 4.5 cm en su propio head",
+"left_forearm entra 2.2 cm en su propio right_forearm",
+"right_forearm entra 3.2 cm en su propio head"
+]
+},
+{
+"n": 228,
+"path": "~Vible/vible sitting/2021_0301_1430_04_653.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 229,
+"path": "~Vible/vible sitting/2021_0301_1431_51_071.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos cruzados",
+"mano en la rodilla"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 2.5 cm en su propio left_thigh",
+"left_forearm entra 3.7 cm en su propio right_forearm",
+"left_shin entra 3.7 cm en su propio right_shin",
+"right_forearm entra 1.6 cm en su propio right_thigh"
+]
+},
+{
+"n": 230,
+"path": "~Vible/vible sitting/2021_0301_1434_30_276.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo suelto",
+"mano en la rodilla"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"right_forearm entra 6 cm en su propio right_thigh",
+"right_hand entra 6.1 cm en su propio right_thigh"
+]
+},
+{
+"n": 231,
+"path": "~Vible/vible sitting/2021_0301_1439_17_833.dat",
+"posture": "sentada en el suelo",
+"gesture": [],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_forearm entra 5.4 cm en su propio left_thigh",
+"right_forearm entra 6.6 cm en su propio right_thigh"
+]
+},
+{
+"n": 232,
+"path": "~Vible/vible sitting/2021_0301_1441_11_630.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_forearm entra 1.7 cm en su propio right_forearm",
+"right_forearm entra 1.7 cm en su propio right_thigh"
+]
+},
+{
+"n": 233,
+"path": "~Vible/vible sitting/2021_0301_1442_46_193.dat",
+"posture": "arrodillada",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"elegante"
+],
+"issues": [
+"left_forearm entra 4.4 cm en su propio left_thigh",
+"left_hand entra 4.4 cm en su propio left_thigh"
+]
+},
+{
+"n": 234,
+"path": "~Vible/vible sitting/2021_0301_1446_03_298.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada",
+"elegante"
+],
+"issues": [
+"left_shin entra 1.9 cm en su propio right_shin"
+]
+},
+{
+"n": 235,
+"path": "~Vible/vible sitting/2021_0301_1448_10_661.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 237,
+"path": "~Vible/vible sitting/2021_0301_1451_07_930.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"right_forearm entra 4 cm en su propio right_thigh"
+]
+},
+{
+"n": 238,
+"path": "~Vible/vible sitting/2021_0301_1453_01_136.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto",
+"mano en la rodilla"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"right_hand entra 4.9 cm en su propio left_thigh"
+]
+},
+{
+"n": 239,
+"path": "~Vible/vible sitting/2021_0301_1454_47_040.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"left_forearm entra 7.8 cm en su propio left_thigh"
+]
+},
+{
+"n": 240,
+"path": "~Vible/vible sitting/2021_0301_1507_09_047.dat",
+"posture": "sentada en el suelo",
+"gesture": [],
+"mood": [
+"segura",
+"relajada"
+]
+},
+{
+"n": 241,
+"path": "~Vible/vible sitting/2021_0301_1513_06_202.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada",
+"elegante"
+],
+"issues": [
+"left_forearm entra 2.1 cm en su propio left_thigh"
+]
+},
+{
+"n": 242,
+"path": "~Vible/vible sitting/2021_0301_1538_21_057.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"manos en las rodillas",
+"manos juntas"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_forearm entra 6.3 cm en su propio left_thigh",
+"left_forearm entra 2.8 cm en su propio right_forearm",
+"left_hand entra 6 cm en su propio left_thigh",
+"right_forearm entra 8.5 cm en su propio left_thigh",
+"right_hand entra 7.7 cm en su propio left_thigh"
+]
+},
+{
+"n": 243,
+"path": "~Vible/vible sitting/2021_0301_1545_54_548.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 5.3 cm en su propio right_forearm",
+"left_shin entra 2.6 cm en su propio right_shin"
+]
+},
+{
+"n": 244,
+"path": "~Vible/vible sitting/2021_0301_2331_20_233.dat",
+"posture": "agachada",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 245,
+"path": "~Vible/vible sitting/2021_0302_0001_03_370.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 247,
+"path": "~Vible/vible sitting/2021_0302_2155_12_280.dat",
+"posture": "arrodillada",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 248,
+"path": "~Vible/vible sitting/2021_0302_2211_02_791.dat",
+"posture": "arrodillada",
+"gesture": [],
+"mood": []
+},
+{
+"n": 249,
+"path": "~Vible/vible sitting/2021_0302_2216_55_178.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"tímida",
+"triste"
+]
+},
+{
+"n": 250,
+"path": "~Vible/vible sitting/2021_0302_2245_52_101.dat",
+"posture": "arrodillada",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 251,
+"path": "~Vible/vible sitting/2021_0302_2254_58_250.dat",
+"posture": "arrodillada",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 253,
+"path": "~Vible/vible sitting/2021_0304_2154_49_475.dat",
+"posture": "sentada en silla",
+"gesture": [],
+"mood": [
+"tímida",
+"elegante"
+],
+"issues": [
+"left_forearm entra 2.8 cm en su propio right_forearm",
+"right_hand entra 2.9 cm en su propio left_thigh"
+]
+},
+{
+"n": 254,
+"path": "~Vible/vible sitting/2021_0304_2155_49_295.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"relajada",
+"elegante"
+],
+"issues": [
+"left_forearm entra 1.9 cm en su propio right_forearm"
+]
+},
+{
+"n": 255,
+"path": "~Vible/vible sitting/2021_0304_2157_07_853.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"tímida",
+"relajada"
+],
+"issues": [
+"left_forearm entra 4.5 cm en su propio left_thigh",
+"left_forearm entra 4.7 cm en su propio right_forearm",
+"left_hand entra 3.5 cm en su propio left_thigh"
+]
+},
+{
+"n": 256,
+"path": "~Vible/vible sitting/2021_0304_2201_04_905.dat",
+"posture": "sentada en silla",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"tímida",
+"relajada"
+],
+"issues": [
+"left_forearm entra 4.7 cm en su propio left_thigh"
+]
+},
+{
+"n": 257,
+"path": "~Vible/vible sitting/2021_0304_2202_01_388.dat",
+"posture": "arrodillada",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 258,
+"path": "~Vible/vible sitting/2021_0304_2344_21_441.dat",
+"posture": "sentada en silla",
+"gesture": [],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 259,
+"path": "~Vible/vible sitting/2021_0304_2351_53_591.dat",
+"posture": "arrodillada",
+"gesture": [],
+"mood": []
+},
+{
+"n": 260,
+"path": "~Vible/vible sitting/2021_0305_2307_38_731.dat",
+"posture": "arrodillada",
+"gesture": [
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 261,
+"path": "~Vible/vible sitting/2021_0306_0036_51_906.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la rodilla"
+],
+"mood": []
+},
+{
+"n": 263,
+"path": "~Vible/vible sitting/2021_0306_0056_20_681.dat",
+"posture": "agachada",
+"gesture": [],
+"mood": [
+"relajada"
+],
+"issues": [
+"right_forearm entra 4.5 cm en su propio right_thigh",
+"right_hand entra 5.9 cm en su propio right_thigh"
+]
+},
+{
+"n": 264,
+"path": "~Vible/vible sitting/2021_0306_0100_07_880.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 265,
+"path": "~Vible/vible sitting/2021_0306_0112_23_587.dat",
+"posture": "agachada",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida",
+"sorprendida"
+]
+},
+{
+"n": 266,
+"path": "~Vible/vible sitting/2021_0306_1645_35_592.dat",
+"posture": "sentada en silla",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 267,
+"path": "~Vible/vible sitting/2021_0306_1653_18_163.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo extendido",
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 270,
+"path": "~Vible/vible sitting/2021_0306_2137_48_130.dat",
+"posture": "agachada",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 2.2 cm en su propio left_thigh"
+]
+},
+{
+"n": 271,
+"path": "~Vible/vible sitting/2021_0306_2138_00_980.dat",
+"posture": "agachada",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"triste",
+"cansada"
+],
+"issues": [
+"left_forearm entra 1.8 cm en su propio right_forearm",
+"right_forearm entra 3.8 cm en su propio right_thigh"
+]
+},
+{
+"n": 272,
+"path": "~Vible/vible sitting/2021_0306_2201_26_864.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 274,
+"path": "~Vible/vible sitting/2021_0310_0030_34_270.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"triste"
+]
+},
+{
+"n": 275,
+"path": "~Vible/vible sitting/2021_0310_0051_41_526.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida",
+"sorprendida"
+],
+"issues": [
+"left_forearm entra 3.8 cm en su propio right_forearm"
+]
+},
+{
+"n": 276,
+"path": "~Vible/vible sitting/2021_0312_0018_18_365.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 278,
+"path": "~Vible/vible sitting/2021_0312_0034_57_727.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 279,
+"path": "~Vible/vible sitting/2021_0312_0050_12_947.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"mano en la cara",
+"mano en la rodilla"
+],
+"mood": [
+"triste"
+],
+"issues": [
+"left_forearm entra 5.8 cm en su propio left_thigh",
+"left_hand entra 5.2 cm en su propio left_thigh",
+"right_hand entra 2.8 cm en su propio head"
+]
+},
+{
+"n": 280,
+"path": "~Vible/vible sitting/2021_0314_2323_33_635.dat",
+"posture": "agachada",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida",
+"sorprendida"
+],
+"issues": [
+"left_forearm entra 2.6 cm en su propio right_forearm"
+]
+},
+{
+"n": 281,
+"path": "~Vible/vible sitting/2021_0314_2335_46_154.dat",
+"posture": "agachada",
+"gesture": [
+"brazos cruzados"
+],
+"mood": []
+},
+{
+"n": 282,
+"path": "~Vible/vible sitting/2021_0314_2355_38_728.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 284,
+"path": "~Vible/vible sitting/2021_0401_2353_09_175.dat",
+"posture": "sentada en el suelo",
+"gesture": [],
+"mood": [],
+"issues": [
+"right_forearm entra 2.9 cm en su propio head",
+"right_hand entra 1.9 cm en su propio head"
+]
+},
+{
+"n": 285,
+"path": "~Vible/vible sitting/2021_0402_0008_39_519.dat",
+"posture": "sentada en silla",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"triste",
+"pensativa"
+]
+},
+{
+"n": 287,
+"path": "~Vible/vible sitting/2021_0402_0044_31_947.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto",
+"mano en la rodilla"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"right_forearm entra 3.5 cm en su propio right_thigh",
+"right_hand entra 4.6 cm en su propio right_thigh"
+]
+},
+{
+"n": 289,
+"path": "~Vible/vible sitting/2021_0831_2316_44_047.dat",
+"posture": "arrodillada",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"triste"
+],
+"issues": [
+"left_forearm entra 2.9 cm en su propio left_thigh",
+"left_hand entra 1.6 cm en su propio left_thigh",
+"right_forearm entra 3 cm en su propio right_thigh"
+]
+},
+{
+"n": 290,
+"path": "~Vible/vible sitting/2021_0831_2323_36_974.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"tímida"
+],
+"issues": [
+"left_forearm entra 1.5 cm en su propio left_thigh",
+"left_forearm entra 2.8 cm en su propio right_forearm",
+"left_hand entra 2.2 cm en su propio right_thigh",
+"right_forearm entra 1.9 cm en su propio right_thigh",
+"right_hand entra 1.6 cm en su propio left_thigh"
+]
+},
+{
+"n": 291,
+"path": "~Vible/vible sitting/2021_0831_2338_01_005.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto",
+"mano en la rodilla"
+],
+"mood": [
+"triste"
+],
+"issues": [
+"left_forearm entra 2.6 cm en su propio left_thigh",
+"right_forearm entra 4.4 cm en su propio right_thigh"
+]
+},
+{
+"n": 294,
+"path": "~Vible/vible sitting/2021_0901_0007_55_689.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"triste"
+],
+"issues": [
+"right_forearm entra 1.7 cm en su propio right_thigh"
+]
+},
+{
+"n": 298,
+"path": "~Vible/vible sitting/2021_0901_0111_31_230.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos extendidos",
+"manos juntas"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_shin entra 3.4 cm en su propio right_shin"
+]
+},
+{
+"n": 299,
+"path": "~Vible/vible standing v0.4/2021_0916_2148_03_753.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"segura",
+"molesta"
+],
+"issues": [
+"left_forearm entra 3.1 cm en su propio right_forearm"
+]
+},
+{
+"n": 300,
+"path": "~Vible/vible standing v0.4/2021_0916_2148_10_414.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 301,
+"path": "~Vible/vible standing v0.4/2021_0916_2154_15_505.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 302,
+"path": "~Vible/vible standing v0.4/2021_0916_2157_25_648.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"left_forearm entra 3.3 cm en su propio head",
+"left_forearm entra 3.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 303,
+"path": "~Vible/vible standing v0.4/2021_0916_2202_38_126.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 304,
+"path": "~Vible/vible standing v0.4/2021_0916_2350_05_317.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 4.4 cm en su propio left_thigh",
+"left_hand entra 5.1 cm en su propio left_thigh",
+"right_forearm entra 2.3 cm en su propio right_thigh",
+"right_hand entra 4.6 cm en su propio right_thigh"
+]
+},
+{
+"n": 305,
+"path": "~Vible/vible standing v0.4/2021_0916_2355_45_331.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 2.1 cm en su propio right_forearm",
+"right_forearm entra 2.3 cm en su propio torso"
+]
+},
+{
+"n": 306,
+"path": "~Vible/vible standing v0.4/2021_0916_2357_25_061.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"right_hand entra 2.4 cm en su propio head"
+]
+},
+{
+"n": 307,
+"path": "~Vible/vible standing v0.4/2021_0916_2358_51_502.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_forearm entra 4 cm en su propio torso"
+]
+},
+{
+"n": 308,
+"path": "~Vible/vible standing v0.4/2021_0917_0003_15_860.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 309,
+"path": "~Vible/vible standing v0.4/2021_0917_2151_39_631.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 310,
+"path": "~Vible/vible standing v0.4/2021_0917_2201_43_746.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 311,
+"path": "~Vible/vible standing v0.4/2021_0917_2213_14_121.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 312,
+"path": "~Vible/vible standing v0.4/2021_0917_2216_52_515.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 313,
+"path": "~Vible/vible standing v0.4/2021_0917_2222_44_979.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 314,
+"path": "~Vible/vible standing v0.4/2021_0918_0000_30_121.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 315,
+"path": "~Vible/vible standing v0.4/2021_0918_0002_17_802.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": []
+},
+{
+"n": 316,
+"path": "~Vible/vible standing v0.4/2021_0918_0004_07_896.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 317,
+"path": "~Vible/vible standing v0.4/2021_0918_0006_25_424.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 318,
+"path": "~Vible/vible standing v0.4/2021_0918_0021_11_299.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [],
+"issues": [
+"left_hand entra 1.5 cm en su propio head"
+]
+},
+{
+"n": 319,
+"path": "~Vible/vible standing v0.4/2021_0918_0023_26_508.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 320,
+"path": "~Vible/vible standing v0.4/2021_0918_0027_04_075.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"segura"
+],
+"issues": [
+"right_forearm entra 1.8 cm en su propio right_thigh"
+]
+},
+{
+"n": 321,
+"path": "~Vible/vible standing v0.4/2021_0918_0030_17_567.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 322,
+"path": "~Vible/vible standing v0.4/2021_0918_0035_52_983.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 3.9 cm en su propio right_forearm"
+]
+},
+{
+"n": 323,
+"path": "~Vible/vible standing v0.4/2021_0918_0040_10_774.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"right_forearm entra 2.6 cm en su propio right_thigh",
+"right_hand entra 1.8 cm en su propio right_thigh"
+]
+},
+{
+"n": 324,
+"path": "~Vible/vible standing v0.4/2021_0918_0043_51_545.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"left_forearm entra 3.8 cm en su propio head",
+"right_forearm entra 1.9 cm en su propio head"
+]
+},
+{
+"n": 325,
+"path": "~Vible/vible standing v0.4/2021_0918_0045_23_412.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 326,
+"path": "~Vible/vible standing v0.4/2021_0918_0047_29_938.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 327,
+"path": "~Vible/vible standing v0.4/2021_0918_0110_32_376.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 5.4 cm en su propio left_thigh",
+"left_hand entra 4.4 cm en su propio left_thigh"
+]
+},
+{
+"n": 328,
+"path": "~Vible/vible standing v0.4/2021_0918_0113_06_257.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 2.4 cm en su propio right_forearm"
+]
+},
+{
+"n": 329,
+"path": "~Vible/vible standing v0.4/2021_0918_1118_24_424.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 330,
+"path": "~Vible/vible standing v0.4/2021_0918_1120_40_962.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 331,
+"path": "~Vible/vible standing v0.4/2021_0918_1130_19_930.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [],
+"issues": [
+"right_forearm entra 5.2 cm en su propio head",
+"right_hand entra 4 cm en su propio head"
+]
+},
+{
+"n": 332,
+"path": "~Vible/vible standing v0.4/2021_0918_1132_51_409.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 333,
+"path": "~Vible/vible standing v0.4/2021_0918_1134_42_076.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [],
+"issues": [
+"left_hand: muneca doblada 86 grados"
+]
+},
+{
+"n": 334,
+"path": "~Vible/vible standing v0.4/2021_0918_1137_00_134.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"left_forearm entra 2.5 cm en su propio head",
+"right_forearm entra 2.6 cm en su propio right_thigh",
+"right_hand entra 1.6 cm en su propio right_thigh"
+]
+},
+{
+"n": 335,
+"path": "~Vible/vible standing v0.4/2021_0918_1142_21_509.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 336,
+"path": "~Vible/vible standing v0.4/2021_0918_1151_21_145.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 338,
+"path": "~Vible/vible standing v0.4/2021_0918_1202_51_442.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos atrás"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 339,
+"path": "~Vible/vible standing v0.4/2021_0918_1619_08_557.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 340,
+"path": "~Vible/vible standing v0.4/2021_0918_1621_01_020.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 341,
+"path": "~Vible/vible standing v0.4/2021_0918_1623_15_956.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 342,
+"path": "~Vible/vible standing v0.4/2021_0918_1630_55_276.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": []
+},
+{
+"n": 343,
+"path": "~Vible/vible standing v0.4/2021_0918_1631_19_206.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 344,
+"path": "~Vible/vible standing v0.4/2021_0918_1633_31_356.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_forearm entra 4.2 cm en su propio right_forearm"
+]
+},
+{
+"n": 345,
+"path": "~Vible/vible standing v0.4/2021_0918_1635_46_491.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 346,
+"path": "~Vible/vible standing v0.4/2021_0918_1637_08_895.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre",
+"hablando"
+]
+},
+{
+"n": 347,
+"path": "~Vible/vible standing v0.4/2021_0918_1639_50_385.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 348,
+"path": "~Vible/vible standing v0.4/2021_0918_1657_14_690.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 349,
+"path": "~Vible/vible standing v0.4/2021_0918_1859_26_716.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 350,
+"path": "~Vible/vible standing v0.4/2021_0918_1911_44_555.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 2.2 cm en su propio right_forearm"
+]
+},
+{
+"n": 351,
+"path": "~Vible/vible standing v0.4/2021_0918_1914_22_268.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_forearm entra 3.3 cm en su propio right_forearm"
+]
+},
+{
+"n": 352,
+"path": "~Vible/vible standing v0.4/2021_0918_1917_16_249.dat",
+"posture": "de pie",
+"gesture": [
+"brazos arriba",
+"manos juntas"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 353,
+"path": "~Vible/vible standing v0.4/2021_0918_1924_29_815.dat",
+"posture": "de pie",
+"gesture": [
+"manos atrás"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_forearm entra 2.8 cm en su propio right_forearm"
+]
+},
+{
+"n": 354,
+"path": "~Vible/vible standing v0.4/2021_0918_1926_46_244.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 355,
+"path": "~Vible/vible standing v0.4/2021_0918_1929_09_053.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"right_forearm entra 2 cm en su propio right_thigh"
+]
+},
+{
+"n": 356,
+"path": "~Vible/vible standing v0.4/2021_0918_1931_26_625.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_shin entra 2 cm en su propio right_shin"
+]
+},
+{
+"n": 357,
+"path": "~Vible/vible standing v0.4/2021_0918_1933_59_816.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"mano en la cara",
+"manos juntas"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 358,
+"path": "~Vible/vible standing v0.4/2021_0918_1935_46_704.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 359,
+"path": "~Vible/vible standing v0.4/2021_0918_2332_17_873.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 360,
+"path": "~Vible/vible standing v0.4/2021_0918_2335_08_255.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"cansada"
+],
+"issues": [
+"left_shin entra 1.9 cm en su propio right_shin"
+]
+},
+{
+"n": 361,
+"path": "~Vible/vible standing v0.4/2021_0918_2336_43_676.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 362,
+"path": "~Vible/vible standing v0.4/2021_0918_2342_22_548.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 3.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 363,
+"path": "~Vible/vible standing v0.4/2021_0918_2345_15_754.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 364,
+"path": "~Vible/vible standing v0.4/2021_0919_0017_42_331.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"elegante"
+],
+"issues": [
+"left_forearm entra 2.5 cm en su propio torso",
+"left_forearm entra 2.2 cm en su propio right_forearm"
+]
+},
+{
+"n": 365,
+"path": "~Vible/vible standing v0.4/2021_0919_0021_34_843.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"elegante"
+],
+"issues": [
+"left_forearm entra 2.7 cm en su propio left_thigh",
+"left_forearm entra 1.9 cm en su propio right_forearm",
+"left_hand entra 1.9 cm en su propio left_thigh"
+]
+},
+{
+"n": 366,
+"path": "~Vible/vible standing v0.4/2021_0919_0049_38_279.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"left_forearm entra 5.2 cm en su propio head",
+"left_hand entra 4.1 cm en su propio head"
+]
+},
+{
+"n": 367,
+"path": "~Vible/vible standing v0.4/2021_0919_0101_34_017.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"segura"
+],
+"issues": [
+"right_hand entra 2.3 cm en su propio right_thigh"
+]
+},
+{
+"n": 368,
+"path": "~Vible/vible standing v0.4/2021_0919_0103_02_816.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 369,
+"path": "~Vible/vible standing v0.4/2021_0920_0046_41_600.dat",
+"posture": "de pie",
+"gesture": [
+"manos atrás"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 3.2 cm en su propio right_forearm"
+]
+},
+{
+"n": 370,
+"path": "~Vible/vible standing v0.4/2021_0920_0047_55_574.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"hablando"
+],
+"issues": [
+"left_forearm entra 2.8 cm en su propio right_forearm"
+]
+},
+{
+"n": 371,
+"path": "~Vible/vible standing v0.4/2021_0920_0053_25_925.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_hand entra 3.8 cm en su propio head",
+"right_hand entra 3.6 cm en su propio head"
+]
+},
+{
+"n": 373,
+"path": "~Vible/vible standing v0.4/2021_0920_0104_05_323.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"manos atrás"
+],
+"mood": []
+},
+{
+"n": 374,
+"path": "~Vible/vible standing v0.4/2021_0920_0108_08_611.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"left_forearm entra 2 cm en su propio left_thigh"
+]
+},
+{
+"n": 375,
+"path": "~Vible/vible standing v0.4/2021_0920_0111_52_734.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos atrás"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"right_forearm entra 2.5 cm en su propio torso"
+]
+},
+{
+"n": 376,
+"path": "~Vible/vible standing v0.4/2021_0920_0122_27_243.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 377,
+"path": "~Vible/vible standing v0.4/2021_0920_0124_36_792.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": []
+},
+{
+"n": 378,
+"path": "~Vible/vible standing v0.4/2021_0920_0127_52_922.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"sorprendida"
+],
+"issues": [
+"left_hand entra 5.5 cm en su propio left_thigh"
+]
+},
+{
+"n": 379,
+"path": "~Vible/vible standing v0.4/2021_0920_0134_17_904.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 380,
+"path": "~Vible/vible standing v0.4/2021_0920_0137_30_115.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre",
+"hablando"
+],
+"issues": [
+"left_hand: muneca doblada 96 grados"
+]
+},
+{
+"n": 381,
+"path": "~Vible/vible standing v0.4/2021_0920_0156_37_738.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 382,
+"path": "~Vible/vible standing v0.4/2021_0920_0158_47_576.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": []
+},
+{
+"n": 383,
+"path": "~Vible/vible standing v0.4/2021_0920_0202_22_797.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 384,
+"path": "~Vible/vible standing v0.4/2021_0920_0204_21_013.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 3.2 cm en su propio right_forearm"
+]
+},
+{
+"n": 385,
+"path": "~Vible/vible standing v0.4/2021_0920_0212_15_304.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 5.9 cm en su propio right_forearm"
+]
+},
+{
+"n": 386,
+"path": "~Vible/vible standing v0.4/2021_0920_0217_44_801.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre",
+"hablando"
+]
+},
+{
+"n": 387,
+"path": "~Vible/vible standing v0.4/2021_0920_0218_40_923.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 388,
+"path": "~Vible/vible standing v0.4/2021_0920_0225_11_553.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 389,
+"path": "~Vible/vible standing v0.4/2021_0920_0228_22_761.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 390,
+"path": "~Vible/vible standing v0.4/2021_0920_0230_32_991.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 391,
+"path": "~Vible/vible standing v0.4/2021_0920_0231_57_973.dat",
+"posture": "de pie",
+"gesture": [
+"brazos arriba"
+],
+"mood": [
+"triste"
+],
+"issues": [
+"left_hand: muneca doblada 95 grados",
+"right_hand: muneca doblada 98 grados"
+]
+},
+{
+"n": 392,
+"path": "~Vible/vible standing v0.4/2021_0920_0233_55_069.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 393,
+"path": "~Vible/vible standing v0.4/2021_0920_0313_00_223.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 394,
+"path": "~Vible/vible standing v0.4/2021_0920_0325_15_884.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 395,
+"path": "~Vible/vible standing v0.4/2021_0920_0341_38_355.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos atrás"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 396,
+"path": "~Vible/vible standing v0.4/2021_0920_0349_22_874.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 397,
+"path": "~Vible/vible standing v0.4/2021_0920_0359_09_567.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"molesta",
+"pensativa"
+]
+},
+{
+"n": 398,
+"path": "~Vible/vible standing v0.4/2021_0920_0408_33_293.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_forearm entra 3.1 cm en su propio left_thigh",
+"left_hand entra 2.1 cm en su propio left_thigh",
+"right_forearm entra 4.4 cm en su propio torso"
+]
+},
+{
+"n": 399,
+"path": "~Vible/vible standing v0.4/2021_0920_2121_35_134.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 400,
+"path": "~Vible/vible standing v0.4/2021_0920_2129_11_111.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 401,
+"path": "~Vible/vible standing v0.4/2021_0920_2132_43_197.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 402,
+"path": "~Vible/vible standing v0.4/2021_0920_2138_45_342.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 403,
+"path": "~Vible/vible standing v0.4/2021_0920_2145_34_292.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 404,
+"path": "~Vible/vible standing v0.4/2021_0920_2200_15_369.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida"
+],
+"issues": [
+"left_forearm entra 2.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 405,
+"path": "~Vible/vible standing v0.4/2021_0920_2206_24_003.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 406,
+"path": "~Vible/vible standing v0.4/2021_0920_2208_12_503.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 407,
+"path": "~Vible/vible standing v0.4/2021_0920_2210_31_542.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 408,
+"path": "~Vible/vible standing v0.4/2021_0920_2212_01_710.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"mano en la cara",
+"manos juntas"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"left_forearm entra 5.2 cm en su propio right_forearm"
+]
+},
+{
+"n": 409,
+"path": "~Vible/vible standing v0.4/2021_0920_2216_07_235.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"sorprendida"
+]
+},
+{
+"n": 410,
+"path": "~Vible/vible standing v0.4/2021_0920_2218_16_322.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": []
+},
+{
+"n": 411,
+"path": "~Vible/vible standing v0.4/2021_0920_2228_28_074.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 412,
+"path": "~Vible/vible standing v0.4/2021_0920_2230_47_135.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"right_hand: muneca doblada 98 grados"
+]
+},
+{
+"n": 413,
+"path": "~Vible/vible standing v0.4/2021_0920_2234_45_416.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 2.9 cm en su propio right_forearm"
+]
+},
+{
+"n": 414,
+"path": "~Vible/vible standing v0.4/2021_0920_2237_26_017.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_hand: muneca doblada 87 grados"
+]
+},
+{
+"n": 415,
+"path": "~Vible/vible standing v0.4/2021_0920_2239_12_006.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 416,
+"path": "~Vible/vible standing v0.4/2021_0920_2242_17_592.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 1.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 417,
+"path": "~Vible/vible standing v0.4/2021_0920_2244_20_273.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 418,
+"path": "~Vible/vible standing v0.4/2021_0920_2246_32_078.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"right_hand entra 2 cm en su propio right_thigh"
+]
+},
+{
+"n": 419,
+"path": "~Vible/vible standing v0.4/2021_0920_2343_39_823.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 420,
+"path": "~Vible/vible standing v0.4/2021_0920_2347_20_804.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"brazo suelto"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"right_forearm entra 1.6 cm en su propio head"
+]
+},
+{
+"n": 421,
+"path": "~Vible/vible standing v0.4/2021_0920_2351_24_563.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 422,
+"path": "~Vible/vible standing v0.4/2021_0920_2358_38_565.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"sorprendida"
+]
+},
+{
+"n": 423,
+"path": "~Vible/vible standing v0.4/2021_0921_0000_02_121.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 424,
+"path": "~Vible/vible standing v0.4/2021_0921_0002_08_764.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 425,
+"path": "~Vible/vible standing v0.4/2021_0921_0005_11_077.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 426,
+"path": "~Vible/vible standing v0.4/2021_0921_0007_02_802.dat",
+"posture": "de pie",
+"gesture": [
+"brazos extendidos"
+],
+"mood": []
+},
+{
+"n": 427,
+"path": "~Vible/vible standing v0.4/2021_0921_0008_51_798.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 428,
+"path": "~Vible/vible standing v0.4/2021_0921_0010_53_465.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 429,
+"path": "~Vible/vible standing v0.4/2021_0921_1303_36_179.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 430,
+"path": "~Vible/vible standing v0.4/2021_0921_1311_16_931.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"segura"
+],
+"issues": [
+"right_hand entra 2.8 cm en su propio right_thigh"
+]
+},
+{
+"n": 431,
+"path": "~Vible/vible standing v0.4/2021_0921_1312_32_499.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 432,
+"path": "~Vible/vible standing v0.4/2021_0921_1315_12_371.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 433,
+"path": "~Vible/vible standing v0.4/2021_0921_1340_34_102.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 434,
+"path": "~Vible/vible standing v0.4/2021_0921_1346_11_335.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"sorprendida",
+"hablando"
+]
+},
+{
+"n": 435,
+"path": "~Vible/vible standing v0.4/2021_0921_1349_17_214.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 436,
+"path": "~Vible/vible standing v0.4/2021_0921_1356_24_052.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 437,
+"path": "~Vible/vible standing v0.4/2021_0921_1405_28_230.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 438,
+"path": "~Vible/vible standing v0.4/2021_0921_1412_39_109.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 439,
+"path": "~Vible/vible standing v0.4/2021_0921_1414_30_186.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cadera"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"left_hand entra 5.1 cm en su propio left_thigh"
+]
+},
+{
+"n": 440,
+"path": "~Vible/vible standing v0.4/2021_0921_1415_55_682.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 441,
+"path": "~Vible/vible standing v0.4/2021_0921_1422_11_777.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 442,
+"path": "~Vible/vible standing v0.4/2021_0921_1428_05_857.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"tímida"
+],
+"issues": [
+"left_forearm entra 2 cm en su propio right_forearm"
+]
+},
+{
+"n": 443,
+"path": "~Vible/vible standing v0.4/2021_0921_1431_03_782.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 444,
+"path": "~Vible/vible standing v0.4/2021_0921_1445_20_210.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 445,
+"path": "~Vible/vible standing v0.4/2021_0921_1458_29_628.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cadera"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 3.2 cm en su propio left_thigh",
+"left_hand entra 2.2 cm en su propio left_thigh"
+]
+},
+{
+"n": 446,
+"path": "~Vible/vible standing v0.4/2021_0921_1500_39_250.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 447,
+"path": "~Vible/vible standing v0.4/2021_0921_1506_55_156.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 448,
+"path": "~Vible/vible standing v0.4/2021_0921_1518_45_316.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"left_shin entra 1.8 cm en su propio right_shin",
+"right_forearm entra 1.7 cm en su propio head",
+"right_hand entra 2.6 cm en su propio head"
+]
+},
+{
+"n": 449,
+"path": "~Vible/vible standing v0.4/2021_0922_0038_52_278.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 450,
+"path": "~Vible/vible standing v0.4/2021_0922_0043_10_352.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 451,
+"path": "~Vible/vible standing v0.4/2021_0922_0045_43_537.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": []
+},
+{
+"n": 452,
+"path": "~Vible/vible standing v0.4/2021_0922_0051_21_248.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 453,
+"path": "~Vible/vible standing v0.4/2021_0922_0054_12_386.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"brazos cruzados"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 454,
+"path": "~Vible/vible standing v0.4/2021_0922_0057_01_224.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"molesta"
+]
+},
+{
+"n": 455,
+"path": "~Vible/vible standing v0.4/2021_0922_0104_44_888.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 456,
+"path": "~Vible/vible standing v0.4/2021_0922_0107_20_076.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [],
+"issues": [
+"left_shin entra 2.6 cm en su propio right_shin"
+]
+},
+{
+"n": 457,
+"path": "~Vible/vible standing v0.4/2021_0922_0116_01_593.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 458,
+"path": "~Vible/vible standing v0.4/2021_0922_0119_36_484.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"segura",
+"molesta"
+],
+"issues": [
+"left_forearm entra 5.9 cm en su propio right_forearm"
+]
+},
+{
+"n": 459,
+"path": "~Vible/vible standing v0.4/2021_0922_0122_54_656.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 460,
+"path": "~Vible/vible standing v0.4/2021_0922_0127_04_888.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 461,
+"path": "~Vible/vible standing v0.4/2021_0922_0130_17_975.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 462,
+"path": "~Vible/vible standing v0.4/2021_0922_0142_48_388.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 463,
+"path": "~Vible/vible standing v0.4/2021_0922_0147_29_435.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": []
+},
+{
+"n": 464,
+"path": "~Vible/vible standing v0.4/2021_0922_0200_59_042.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre"
+],
+"issues": [
+"left_hand: muneca doblada 87 grados"
+]
+},
+{
+"n": 465,
+"path": "~Vible/vible standing v0.4/2021_0922_0205_26_500.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos atrás"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_shin entra 1.9 cm en su propio right_shin"
+]
+},
+{
+"n": 466,
+"path": "~Vible/vible standing v0.4/2021_0922_0208_20_394.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"molesta"
+]
+},
+{
+"n": 467,
+"path": "~Vible/vible standing v0.4/2021_0922_0211_30_078.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [],
+"issues": [
+"left_hand entra 1.5 cm en su propio left_thigh"
+]
+},
+{
+"n": 468,
+"path": "~Vible/vible standing v0.4/2021_0922_0214_52_186.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la rodilla"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 4.8 cm en su propio left_thigh",
+"left_hand entra 4 cm en su propio left_thigh"
+]
+},
+{
+"n": 469,
+"path": "~Vible/vible standing v0.4/2021_0922_1749_42_153.dat",
+"posture": "de pie",
+"gesture": [
+"brazos extendidos",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 5.3 cm en su propio right_forearm"
+]
+},
+{
+"n": 470,
+"path": "~Vible/vible standing v0.4/2021_0922_1751_59_557.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 471,
+"path": "~Vible/vible standing v0.4/2021_0922_1802_18_022.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"alegre",
+"hablando"
+]
+},
+{
+"n": 472,
+"path": "~Vible/vible standing v0.4/2021_0922_1808_48_838.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 473,
+"path": "~Vible/vible standing v0.4/2021_0922_1810_01_411.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_hand entra 2.4 cm en su propio left_thigh"
+]
+},
+{
+"n": 474,
+"path": "~Vible/vible standing v0.4/2021_0922_2134_10_747.dat",
+"posture": "de pie",
+"gesture": [
+"brazos arriba",
+"manos juntas"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 475,
+"path": "~Vible/vible standing v0.4/2021_0922_2143_37_203.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 476,
+"path": "~Vible/vible standing v0.4/2021_0922_2147_55_563.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 477,
+"path": "~Vible/vible standing v0.4/2021_0922_2201_31_627.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 2.4 cm en su propio right_forearm",
+"left_shin entra 1.5 cm en su propio right_shin"
+]
+},
+{
+"n": 478,
+"path": "~Vible/vible standing v0.4/2021_0922_2320_50_241.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 479,
+"path": "~Vible/vible standing v0.4/2021_0922_2323_06_529.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": []
+},
+{
+"n": 480,
+"path": "~Vible/vible standing v0.4/2021_0922_2324_12_112.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 481,
+"path": "~Vible/vible standing v0.4/2021_0922_2329_25_874.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"hablando"
+],
+"issues": [
+"left_forearm entra 3.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 482,
+"path": "~Vible/vible standing v0.4/2021_0922_2334_54_399.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre",
+"hablando"
+]
+},
+{
+"n": 483,
+"path": "~Vible/vible standing v0.4/2021_0922_2336_22_016.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cadera"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"left_hand entra 3 cm en su propio left_thigh",
+"right_forearm entra 2.4 cm en su propio right_thigh",
+"right_hand entra 2.5 cm en su propio right_thigh"
+]
+},
+{
+"n": 484,
+"path": "~Vible/vible standing v0.4/2021_0922_2340_53_214.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"tímida"
+],
+"issues": [
+"left_hand entra 4.4 cm en su propio right_thigh",
+"left_shin entra 2.6 cm en su propio right_shin"
+]
+},
+{
+"n": 485,
+"path": "~Vible/vible standing v0.4/2021_0922_2344_27_283.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 486,
+"path": "~Vible/vible standing v0.4/2021_0922_2346_17_719.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 487,
+"path": "~Vible/vible standing v0.4/2021_0922_2350_30_998.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"brazo suelto"
+],
+"mood": [
+"cansada"
+],
+"issues": [
+"right_forearm entra 1.6 cm en su propio head"
+]
+},
+{
+"n": 489,
+"path": "~Vible/vible standing v0.4/2021_0923_0008_07_539.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"segura"
+],
+"issues": [
+"left_hand entra 6.7 cm en su propio left_thigh"
+]
+},
+{
+"n": 490,
+"path": "~Vible/vible standing v0.4/2021_0923_0011_45_318.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 491,
+"path": "~Vible/vible standing v0.4/2021_0923_0021_02_947.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 492,
+"path": "~Vible/vible standing v0.4/2021_0923_0023_51_441.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 493,
+"path": "~Vible/vible standing v0.4/2021_0923_0025_42_375.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 494,
+"path": "~Vible/vible standing v0.4/2021_0923_0028_34_382.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre",
+"hablando"
+]
+},
+{
+"n": 495,
+"path": "~Vible/vible standing v0.4/2021_0923_0033_19_080.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 496,
+"path": "~Vible/vible standing v0.4/2021_0923_0034_56_654.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara",
+"mano en la rodilla"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_forearm entra 5.1 cm en su propio left_thigh",
+"left_hand entra 4.4 cm en su propio left_thigh"
+]
+},
+{
+"n": 497,
+"path": "~Vible/vible standing v0.4/2021_0923_0036_51_145.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [],
+"needs": "pared",
+"issues": [
+"left_forearm entra 3.1 cm en su propio right_forearm",
+"left_hand entra 2.6 cm en su propio head",
+"right_hand entra 2.8 cm en su propio head"
+]
+},
+{
+"n": 498,
+"path": "~Vible/vible standing v0.4/2021_0923_0039_27_542.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 499,
+"path": "~Vible/vible standing v0.4/2021_0923_2257_21_454.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [],
+"issues": [
+"right_forearm entra 3.9 cm en su propio left_thigh",
+"right_hand entra 6 cm en su propio left_thigh"
+]
+},
+{
+"n": 500,
+"path": "~Vible/vible standing v0.4/2021_0923_2259_53_770.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara",
+"manos juntas"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_forearm entra 2.1 cm en su propio right_forearm"
+]
+},
+{
+"n": 501,
+"path": "~Vible/vible standing v0.4/2021_0923_2303_57_584.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 502,
+"path": "~Vible/vible standing v0.4/2021_0923_2306_00_617.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cadera"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"left_hand entra 1.9 cm en su propio left_thigh",
+"right_forearm entra 1.7 cm en su propio right_thigh",
+"right_hand entra 6.8 cm en su propio right_thigh"
+]
+},
+{
+"n": 503,
+"path": "~Vible/vible standing v0.4/2021_0923_2313_43_318.dat",
+"posture": "de pie",
+"gesture": [
+"brazos arriba"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 504,
+"path": "~Vible/vible standing v0.4/2021_0923_2315_27_696.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 505,
+"path": "~Vible/vible standing v0.4/2021_0923_2319_24_097.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 506,
+"path": "~Vible/vible standing v0.4/2021_0923_2334_03_417.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"elegante"
+],
+"issues": [
+"right_forearm entra 1.5 cm en su propio torso"
+]
+},
+{
+"n": 507,
+"path": "~Vible/vible standing v0.4/2021_0923_2345_58_837.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 508,
+"path": "~Vible/vible standing v0.4/2021_0923_2347_13_333.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 509,
+"path": "~Vible/vible standing v0.4/2021_0923_2349_47_051.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 510,
+"path": "~Vible/vible standing v0.4/2021_0923_2353_20_078.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 511,
+"path": "~Vible/vible standing v0.4/2021_0924_0003_48_803.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 512,
+"path": "~Vible/vible standing v0.4/2021_0924_0013_28_106.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"coqueta"
+],
+"issues": [
+"left_forearm entra 4.3 cm en su propio head",
+"left_hand entra 3.1 cm en su propio head"
+]
+},
+{
+"n": 513,
+"path": "~Vible/vible standing v0.4/2021_0924_2312_14_663.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"tímida"
+],
+"issues": [
+"left_forearm entra 2.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 514,
+"path": "~Vible/vible standing v0.4/2021_0924_2312_56_904.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 2.1 cm en su propio right_forearm"
+]
+},
+{
+"n": 515,
+"path": "~Vible/vible standing v0.4/2021_0924_2313_37_298.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 516,
+"path": "~Vible/vible standing v0.4/2021_0924_2316_20_287.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 517,
+"path": "~Vible/vible standing v0.4/2021_0924_2328_30_463.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 518,
+"path": "~Vible/vible standing v0.4/2021_0924_2330_31_614.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 519,
+"path": "~Vible/vible standing v0.4/2021_0924_2331_34_001.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 520,
+"path": "~Vible/vible standing v0.4/2021_0924_2332_34_091.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"molesta"
+]
+},
+{
+"n": 521,
+"path": "~Vible/vible standing v0.4/2021_0924_2332_54_259.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 3.3 cm en su propio right_forearm"
+]
+},
+{
+"n": 522,
+"path": "~Vible/vible standing v0.4/2021_0924_2333_51_361.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 523,
+"path": "~Vible/vible standing v0.4/2021_0924_2334_44_848.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 524,
+"path": "~Vible/vible standing v0.4/2021_0924_2335_12_619.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 2.4 cm en su propio right_forearm"
+]
+},
+{
+"n": 525,
+"path": "~Vible/vible standing v0.4/2021_0924_2336_15_043.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 526,
+"path": "~Vible/vible standing v0.4/2021_0924_2337_04_734.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida",
+"sorprendida"
+]
+},
+{
+"n": 527,
+"path": "~Vible/vible standing v0.4/2021_0924_2337_23_572.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"right_hand entra 3 cm en su propio right_thigh"
+]
+},
+{
+"n": 528,
+"path": "~Vible/vible standing v0.4/2021_0924_2342_18_906.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 529,
+"path": "~Vible/vible standing v0.4/2021_0924_2342_34_705.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"segura",
+"molesta"
+],
+"needs": "pared",
+"issues": [
+"left_forearm entra 3.7 cm en su propio right_forearm"
+]
+},
+{
+"n": 530,
+"path": "~Vible/vible standing v0.4/2021_0924_2343_02_365.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 531,
+"path": "~Vible/vible standing v0.4/2021_0924_2343_40_505.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 532,
+"path": "~Vible/vible standing v0.4/2021_0924_2343_54_678.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [],
+"issues": [
+"left_hand entra 4.1 cm en su propio head"
+]
+},
+{
+"n": 533,
+"path": "~Vible/vible standing v0.4/2021_0924_2344_19_827.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre",
+"hablando"
+]
+},
+{
+"n": 534,
+"path": "~Vible/vible standing v0.4/2021_0924_2345_02_470.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 535,
+"path": "~Vible/vible standing v0.4/2021_0924_2345_25_941.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"segura"
+],
+"needs": "pared",
+"issues": [
+"left_forearm entra 3 cm en su propio head",
+"left_hand entra 3.4 cm en su propio head"
+]
+},
+{
+"n": 536,
+"path": "~Vible/vible standing v0.4/2021_0924_2346_33_958.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 7.6 cm en su propio left_thigh",
+"left_hand entra 6.6 cm en su propio left_thigh"
+]
+},
+{
+"n": 537,
+"path": "~Vible/vible standing v0.4/2021_0924_2347_08_109.dat",
+"posture": "de pie",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [],
+"issues": [
+"right_hand: muneca doblada 93 grados"
+]
+},
+{
+"n": 538,
+"path": "~Vible/vible standing v0.4/2021_0924_2347_40_460.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [],
+"issues": [
+"left_forearm entra 3.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 539,
+"path": "~Vible/vible standing v0.4/2021_0924_2348_11_667.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 540,
+"path": "~Vible/vible standing v0.4/2021_0924_2349_12_522.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 541,
+"path": "~Vible/vible standing v0.4/2021_0924_2349_34_972.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"cansada"
+],
+"issues": [
+"left_forearm entra 2.3 cm en su propio right_forearm"
+]
+},
+{
+"n": 542,
+"path": "~Vible/vible standing v0.4/2021_0925_0000_20_986.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 543,
+"path": "~Vible/vible standing v0.4/2021_0925_0001_15_506.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"mano en la cadera"
+],
+"mood": [
+"segura"
+],
+"issues": [
+"left_forearm entra 1.6 cm en su propio head",
+"right_hand entra 4.7 cm en su propio right_thigh"
+]
+},
+{
+"n": 544,
+"path": "~Duck/Beauty/Beauty Pose 1.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_hand entra 2.6 cm en su propio head"
+]
+},
+{
+"n": 545,
+"path": "~Duck/Beauty/Beauty Pose 10.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 546,
+"path": "~Duck/Beauty/Beauty Pose 11.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 547,
+"path": "~Duck/Beauty/Beauty Pose 12.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 548,
+"path": "~Duck/Beauty/Beauty Pose 13.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo arriba",
+"brazo extendido"
+],
+"mood": [
+"alegre",
+"acción"
+]
+},
+{
+"n": 549,
+"path": "~Duck/Beauty/Beauty Pose 14.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 550,
+"path": "~Duck/Beauty/Beauty Pose 15.dat",
+"posture": "de pie",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 552,
+"path": "~Duck/Beauty/Beauty Pose 17.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 553,
+"path": "~Duck/Beauty/Beauty Pose 18.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 554,
+"path": "~Duck/Beauty/Beauty Pose 19.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 555,
+"path": "~Duck/Beauty/Beauty Pose 2.dat",
+"posture": "sentada en silla",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 556,
+"path": "~Duck/Beauty/Beauty Pose 3.dat",
+"posture": "sentada en silla",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"sorprendida"
+]
+},
+{
+"n": 557,
+"path": "~Duck/Beauty/Beauty Pose 4.dat",
+"posture": "sentada en silla",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 558,
+"path": "~Duck/Beauty/Beauty Pose 5.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"tímida"
+],
+"issues": [
+"left_shin entra 2.1 cm en su propio right_shin"
+]
+},
+{
+"n": 559,
+"path": "~Duck/Beauty/Beauty Pose 6.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 561,
+"path": "~Duck/Beauty/Beauty Pose 8.dat",
+"posture": "de pie",
+"gesture": [
+"brazos arriba"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"left_forearm entra 2.4 cm en su propio right_forearm"
+]
+},
+{
+"n": 562,
+"path": "~Duck/Beauty/Beauty Pose 9.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"alegre",
+"acción"
+],
+"issues": [
+"left_shin entra 5.8 cm en su propio right_shin",
+"left_hand: muneca doblada 110 grados"
+]
+},
+{
+"n": 563,
+"path": "~Duck/Beauty/LD Ohohoho.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 564,
+"path": "~Duck/Beauty/LD Zion.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 565,
+"path": "~Duck/Beauty/S AraAra.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 566,
+"path": "~Duck/Beauty/S Beautiful.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 567,
+"path": "~Duck/Beauty/S Hnnng.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 568,
+"path": "~Duck/Beauty/S ILoveYou.dat",
+"posture": "de pie",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 569,
+"path": "~Duck/Beauty/S ImDaBest.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 570,
+"path": "~Duck/Beauty/S Strutters.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 571,
+"path": "~Duck/Beauty/S Thatsright.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 572,
+"path": "~Duck/Beauty/S Tickle.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 573,
+"path": "~Duck/Bent Over/Casual Cute 1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"brazo suelto"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 574,
+"path": "~Duck/Bent Over/Casual Cute 2.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 575,
+"path": "~Duck/Bent Over/Casual Cute 3.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 576,
+"path": "~Duck/Bent Over/Casual Stand 1.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 2.4 cm en su propio right_forearm"
+]
+},
+{
+"n": 577,
+"path": "~Duck/Bent Over/Casual Stand 2.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_shin entra 6 cm en su propio right_shin"
+]
+},
+{
+"n": 578,
+"path": "~Duck/Bent Over/Casual Stand 3.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 579,
+"path": "~Duck/Combat/Brawler 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 580,
+"path": "~Duck/Combat/Brawler 2.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 581,
+"path": "~Duck/Combat/Brawler 3.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 582,
+"path": "~Duck/Combat/Brawler 4.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_hand entra 2.3 cm en su propio head"
+]
+},
+{
+"n": 583,
+"path": "~Duck/Combat/Brawler 5.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 584,
+"path": "~Duck/Combat/Brawler 6.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 585,
+"path": "~Duck/Combat/Brawler 7.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 586,
+"path": "~Duck/Combat/Caster 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido",
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 587,
+"path": "~Duck/Combat/Caster 2.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 588,
+"path": "~Duck/Combat/Caster 3.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo arriba",
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 589,
+"path": "~Duck/Combat/Caster 4.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 590,
+"path": "~Duck/Combat/Caster 5.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido",
+"mano en la cara",
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 591,
+"path": "~Duck/Combat/Caster 6.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 592,
+"path": "~Duck/Combat/Caster 7.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 593,
+"path": "~Duck/Combat/Caster 8.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos cruzados",
+"brazos extendidos"
+],
+"mood": [
+"acción"
+],
+"issues": [
+"left_forearm entra 4.1 cm en su propio right_forearm"
+]
+},
+{
+"n": 594,
+"path": "~Duck/Combat/Charge 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo arriba",
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 595,
+"path": "~Duck/Combat/Charge 2.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos arriba"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 596,
+"path": "~Duck/Combat/Charge 3.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 597,
+"path": "~Duck/Combat/Charge 4.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 598,
+"path": "~Duck/Combat/FangAndBlade.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 599,
+"path": "~Duck/Combat/Fight 17 Gunners.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 600,
+"path": "~Duck/Combat/FightX 18 Duals.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo arriba",
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 601,
+"path": "~Duck/Combat/FightX 23 Fin.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 602,
+"path": "~Duck/Combat/Fistweave.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 603,
+"path": "~Duck/Combat/Flip 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos arriba"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 604,
+"path": "~Duck/Combat/FlowingWater.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 605,
+"path": "~Duck/Combat/Flykick 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 606,
+"path": "~Duck/Combat/Flykick 2.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 607,
+"path": "~Duck/Combat/Flykick 3.dat",
+"posture": "arrodillada",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"elegante"
+],
+"issues": [
+"left_hand: muneca doblada 94 grados"
+]
+},
+{
+"n": 608,
+"path": "~Duck/Combat/Flykick 4.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 609,
+"path": "~Duck/Combat/GreatSword 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 610,
+"path": "~Duck/Combat/GSwordSwing.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 611,
+"path": "~Duck/Combat/Handgun 1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"brazo suelto"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 612,
+"path": "~Duck/Combat/Headshot.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 613,
+"path": "~Duck/Combat/Highkick 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 614,
+"path": "~Duck/Combat/Highkick 2.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 615,
+"path": "~Duck/Combat/Impulse.dat",
+"posture": "de pie",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 616,
+"path": "~Duck/Combat/Injured 1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 617,
+"path": "~Duck/Combat/Injured 2.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"acción"
+],
+"issues": [
+"left_forearm entra 1.9 cm en su propio left_thigh"
+]
+},
+{
+"n": 618,
+"path": "~Duck/Combat/Kamehameha.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 619,
+"path": "~Duck/Combat/KatanaReady.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 620,
+"path": "~Duck/Combat/Kickbox 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 621,
+"path": "~Duck/Combat/Kunai 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 622,
+"path": "~Duck/Combat/Lancer 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 623,
+"path": "~Duck/Combat/LD Mili.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 624,
+"path": "~Duck/Combat/LD Run1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 625,
+"path": "~Duck/Combat/LegSweep 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+],
+"issues": [
+"left_hand: muneca doblada 88 grados"
+]
+},
+{
+"n": 626,
+"path": "~Duck/Combat/Perish.dat",
+"posture": "en movimiento",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 627,
+"path": "~Duck/Combat/RaceIsON.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 628,
+"path": "~Duck/Combat/S Glory.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": []
+},
+{
+"n": 629,
+"path": "~Duck/Combat/S HelterSkelter.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 630,
+"path": "~Duck/Combat/S Pistolio.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido",
+"brazo suelto"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 631,
+"path": "~Duck/Combat/ScytheDance.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 632,
+"path": "~Duck/Combat/Smash 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 633,
+"path": "~Duck/Combat/SpiralCloud.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 634,
+"path": "~Duck/Combat/SpiralCloudAlt.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido",
+"brazo suelto"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 636,
+"path": "~Duck/Combat/Sword&Board 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo suelto",
+"mano en la cadera"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 637,
+"path": "~Duck/Combat/SwordSpin.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 638,
+"path": "~Duck/Combat/TwinBlade.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 639,
+"path": "~Duck/Combat/Weapon Pose 2.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 640,
+"path": "~Duck/Combat/Weapon Pose 3.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 641,
+"path": "~Duck/Combat/Weapon Pose.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 642,
+"path": "~Duck/Meme/Charl Vigil.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la rodilla"
+],
+"mood": [
+"acción"
+],
+"issues": [
+"left_shin entra 8.9 cm en su propio right_shin"
+]
+},
+{
+"n": 643,
+"path": "~Duck/Meme/Jojo Pose 2.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera",
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"left_forearm entra 4 cm en su propio left_thigh",
+"left_hand entra 3 cm en su propio left_thigh",
+"left_elbow doblado al reves"
+]
+},
+{
+"n": 644,
+"path": "~Duck/Meme/Jojo Pose 3.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 645,
+"path": "~Duck/Meme/MisterMime.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 646,
+"path": "~Duck/Meme/Naruto Run.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 647,
+"path": "~Duck/Meme/S Doushio.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida",
+"sorprendida"
+],
+"issues": [
+"left_forearm entra 2.3 cm en su propio right_forearm"
+]
+},
+{
+"n": 648,
+"path": "~Duck/Meme/S SailorMoon.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 649,
+"path": "~Duck/Meme/ST 09 Middle Finger.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido",
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 650,
+"path": "~Duck/Meme/ST 61 OhTheHumanity.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 651,
+"path": "~Duck/Meme/STX 154 Rap.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 652,
+"path": "~Duck/Meme/STX 155 Rap.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido",
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 653,
+"path": "~Duck/Meme/STX 156 Rap.dat",
+"posture": "arrodillada",
+"gesture": [
+"mano en la cara",
+"mano en la rodilla"
+],
+"mood": [
+"pensativa",
+"cansada"
+]
+},
+{
+"n": 654,
+"path": "~Duck/Meme/STX 157 Rap.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 655,
+"path": "~Duck/Meme/STX 158 Rap.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+],
+"issues": [
+"left_forearm entra 7.8 cm en su propio left_thigh"
+]
+},
+{
+"n": 656,
+"path": "~Duck/Meme/STX 159 Rap.dat",
+"posture": "arrodillada",
+"gesture": [],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 657,
+"path": "~Duck/Meme/Whispered Calamity.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 658,
+"path": "~Duck/Meme/Z Pose 1.dat",
+"posture": "en movimiento",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 659,
+"path": "~Duck/Meme/Z Pose 2.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 660,
+"path": "~Duck/Prone/LD Lounging.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_hand: muneca doblada 85 grados",
+"right_hand: muneca doblada 97 grados"
+]
+},
+{
+"n": 663,
+"path": "~Duck/Prone/P7 Relaxing3.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"right_hand: muneca doblada 89 grados"
+]
+},
+{
+"n": 664,
+"path": "~Duck/Sitting/Crouch 1.dat",
+"posture": "arrodillada",
+"gesture": [
+"brazo suelto",
+"mano en la rodilla"
+],
+"mood": [
+"relajada",
+"triste"
+],
+"issues": [
+"left_forearm entra 8.5 cm en su propio left_thigh"
+]
+},
+{
+"n": 666,
+"path": "~Duck/Sitting/Crouch 3.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 667,
+"path": "~Duck/Sitting/Crouch 4.dat",
+"posture": "en movimiento",
+"gesture": [
+"brazos extendidos"
+],
+"mood": [
+"acción"
+]
+},
+{
+"n": 668,
+"path": "~Duck/Sitting/Crouch 5.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+],
+"issues": [
+"left_hand: muneca doblada 89 grados"
+]
+},
+{
+"n": 672,
+"path": "~Duck/Sitting/SD Balled.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto",
+"mano en la rodilla"
+],
+"mood": [
+"triste"
+],
+"issues": [
+"right_forearm entra 7.9 cm en su propio right_thigh",
+"right_hand entra 5.2 cm en su propio right_thigh",
+"right_hand: muneca doblada 95 grados"
+]
+},
+{
+"n": 673,
+"path": "~Duck/Sitting/SD Balled2.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto",
+"mano en la rodilla"
+],
+"mood": [
+"triste"
+],
+"issues": [
+"left_shin entra 2.3 cm en su propio right_shin",
+"right_forearm entra 7.3 cm en su propio right_thigh"
+]
+},
+{
+"n": 674,
+"path": "~Duck/Sitting/SD OnThePhone.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"left_forearm entra 5.2 cm en su propio left_thigh",
+"left_hand entra 3 cm en su propio head"
+]
+},
+{
+"n": 675,
+"path": "~Duck/Sitting/SD OnThePhone2.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 676,
+"path": "~Duck/Sitting/SD Proudy.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"pensativa"
+],
+"issues": [
+"right_forearm entra 7 cm en su propio right_thigh",
+"right_hand entra 6.1 cm en su propio right_thigh",
+"left_hand: muneca doblada 85 grados"
+]
+},
+{
+"n": 677,
+"path": "~Duck/Sitting/SD Selfie1.dat",
+"posture": "agachada",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 678,
+"path": "~Duck/Sitting/SD Selfie2.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 679,
+"path": "~Duck/Sitting/SD Selfie3.dat",
+"posture": "en movimiento",
+"gesture": [],
+"mood": [
+"acción"
+]
+},
+{
+"n": 683,
+"path": "~Duck/Sitting/SD Waddup.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 688,
+"path": "~Duck/Sitting/X Relaxxx.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_forearm entra 8 cm en su propio left_thigh",
+"right_hand: muneca doblada 92 grados"
+]
+},
+{
+"n": 689,
+"path": "~Duck/Standing/P 1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 690,
+"path": "~Duck/Standing/S Embar.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 2.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 691,
+"path": "~Duck/Standing/S GlassesAdjust.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 692,
+"path": "~Duck/Standing/S Hairbrush.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+],
+"issues": [
+"right_forearm entra 2.6 cm en su propio head",
+"right_hand entra 1.6 cm en su propio head"
+]
+},
+{
+"n": 693,
+"path": "~Duck/Standing/S MovieStar.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"brazo suelto"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 694,
+"path": "~Duck/Standing/S Prayer.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 695,
+"path": "~Duck/Standing/S PushWall.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 696,
+"path": "~Duck/Standing/S PushWall2.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"mano en la cadera"
+],
+"mood": [
+"segura",
+"hablando"
+]
+},
+{
+"n": 697,
+"path": "~Duck/Standing/S Selfie 8.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 698,
+"path": "~Duck/Standing/ST 142 QT Leg.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"segura"
+]
+},
+{
+"n": 699,
+"path": "~Duck/Standing/ST 90 Rockstar.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 700,
+"path": "~Duck/Standing/ST 96 Dancy4.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 701,
+"path": "~Duck/Standing/StretchUp 1.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"sorprendida"
+]
+},
+{
+"n": 702,
+"path": "~Duck/Standing/STX 163 Stretch.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 1.5 cm en su propio right_forearm"
+]
+},
+{
+"n": 703,
+"path": "~Duck/Standing/X Committee.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 704,
+"path": "~Duck/Standing/X FloppyEars.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": []
+},
+{
+"n": 705,
+"path": "~Duck/Standing/X Slammin.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 706,
+"path": "~Duck/Standing/X TwinTowers1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 707,
+"path": "~Duck/Standing/X TwinTowers2.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"elegante"
+]
+},
+{
+"n": 709,
+"path": "~Duck/v11 Kyle/Lying Down/Beachlove2.dat",
+"posture": "tumbada",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 710,
+"path": "~Duck/v11 Kyle/Lying Down/Bedm.dat",
+"posture": "tumbada",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"right_forearm entra 2.6 cm en su propio head",
+"right_hand entra 3.7 cm en su propio head"
+]
+},
+{
+"n": 711,
+"path": "~Duck/v11 Kyle/Lying Down/LetsStudy.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 712,
+"path": "~Duck/v11 Kyle/Lying Down/Lounger.dat",
+"posture": "tumbada",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_shin entra 4.5 cm en su propio right_shin"
+]
+},
+{
+"n": 713,
+"path": "~Duck/v11 Kyle/Sits/2021_0828_1111_36_143.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa",
+"hablando"
+]
+},
+{
+"n": 714,
+"path": "~Duck/v11 Kyle/Sits/Chairy1.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"mano en la rodilla"
+],
+"mood": []
+},
+{
+"n": 717,
+"path": "~Duck/v11 Kyle/Sits/Geo.dat",
+"posture": "arrodillada",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"triste"
+]
+},
+{
+"n": 718,
+"path": "~Duck/v11 Kyle/Sits/Io.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos extendidos",
+"manos juntas"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 720,
+"path": "~Duck/v11 Kyle/Sits/Pizza.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la rodilla"
+],
+"mood": [],
+"issues": [
+"left_forearm entra 2.7 cm en su propio left_thigh",
+"left_hand entra 1.8 cm en su propio left_thigh",
+"right_hand: muneca doblada 98 grados"
+]
+},
+{
+"n": 723,
+"path": "~Duck/v11 Kyle/Sits/Poolup.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"right_hand: muneca doblada 88 grados"
+]
+},
+{
+"n": 725,
+"path": "~Duck/v11 Kyle/Sits/S Sun.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazos sueltos",
+"manos atrás"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_shin entra 2.7 cm en su propio right_shin",
+"left_hand: muneca doblada 92 grados"
+]
+},
+{
+"n": 726,
+"path": "~Duck/v11 Kyle/Sits/Sit1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 727,
+"path": "~Duck/v11 Kyle/Sits/Sit2.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 728,
+"path": "~Duck/v11 Kyle/Sits/Sit3.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo arriba"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 730,
+"path": "~Duck/v11 Kyle/Sits/Sofa 2.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"tímida",
+"triste",
+"cansada"
+]
+},
+{
+"n": 731,
+"path": "~Duck/v11 Kyle/Stands/Aiharu.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida",
+"pensativa"
+]
+},
+{
+"n": 732,
+"path": "~Duck/v11 Kyle/Stands/Angry2.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 733,
+"path": "~Duck/v11 Kyle/Stands/Angry3.dat",
+"posture": "de pie",
+"gesture": [
+"manos atrás"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_forearm entra 1.8 cm en su propio right_forearm"
+]
+},
+{
+"n": 734,
+"path": "~Duck/v11 Kyle/Stands/Angry4.dat",
+"posture": "de pie",
+"gesture": [
+"manos atrás"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"left_forearm entra 2.4 cm en su propio right_forearm"
+]
+},
+{
+"n": 735,
+"path": "~Duck/v11 Kyle/Stands/Artsy1.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [],
+"needs": "pared",
+"issues": [
+"left_forearm entra 2.4 cm en su propio right_forearm"
+]
+},
+{
+"n": 737,
+"path": "~Duck/v11 Kyle/Stands/BKab1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": []
+},
+{
+"n": 739,
+"path": "~Duck/v11 Kyle/Stands/Devilish.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 741,
+"path": "~Duck/v11 Kyle/Stands/Happy1.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 742,
+"path": "~Duck/v11 Kyle/Stands/Happy2.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 743,
+"path": "~Duck/v11 Kyle/Stands/Happy3.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara",
+"manos juntas"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 744,
+"path": "~Duck/v11 Kyle/Stands/Happy4.dat",
+"posture": "de pie",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 745,
+"path": "~Duck/v11 Kyle/Stands/Hope.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido",
+"mano en la cara"
+],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 746,
+"path": "~Duck/v11 Kyle/Stands/KeepItSecret.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 747,
+"path": "~Duck/v11 Kyle/Stands/Laura.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"alegre"
+]
+},
+{
+"n": 748,
+"path": "~Duck/v11 Kyle/Stands/Lean1.dat",
+"posture": "de pie",
+"gesture": [
+"manos atrás"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 749,
+"path": "~Duck/v11 Kyle/Stands/Lean2.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+],
+"issues": [
+"left_forearm entra 2.1 cm en su propio right_forearm"
+]
+},
+{
+"n": 750,
+"path": "~Duck/v11 Kyle/Stands/LoveSight.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 751,
+"path": "~Duck/v11 Kyle/Stands/Masculine1.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 752,
+"path": "~Duck/v11 Kyle/Stands/Myth1.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos atrás"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 753,
+"path": "~Duck/v11 Kyle/Stands/Myth2.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 754,
+"path": "~Duck/v11 Kyle/Stands/Myth3.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 755,
+"path": "~Duck/v11 Kyle/Stands/Myth4.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta",
+"pensativa"
+],
+"issues": [
+"left_forearm entra 4.6 cm en su propio right_forearm",
+"right_forearm entra 3.3 cm en su propio torso"
+]
+},
+{
+"n": 756,
+"path": "~Duck/v11 Kyle/Stands/Myth5.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 757,
+"path": "~Duck/v11 Kyle/Stands/Olman.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 758,
+"path": "~Duck/v11 Kyle/Stands/Pouting1.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 759,
+"path": "~Duck/v11 Kyle/Stands/Rough.dat",
+"posture": "de pie",
+"gesture": [
+"brazos cruzados"
+],
+"mood": [
+"molesta"
+]
+},
+{
+"n": 760,
+"path": "~Duck/v11 Kyle/Stands/Sekiro.dat",
+"posture": "de pie",
+"gesture": [
+"brazos sueltos"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 761,
+"path": "~Duck/v11 Kyle/Stands/Stands.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"pensativa"
+]
+},
+{
+"n": 762,
+"path": "~Duck/v11 Kyle/Stands/Summ1.dat",
+"posture": "de pie",
+"gesture": [
+"manos atrás"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 763,
+"path": "~Duck/v11 Kyle/Stands/Summ2.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"segura"
+]
+},
+{
+"n": 764,
+"path": "~Duck/v11 Kyle/Stands/Summ3.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 765,
+"path": "~Duck/v11 Kyle/Stands/Tifa.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cadera"
+],
+"mood": [
+"segura"
+]
+},
+{
+"n": 766,
+"path": "~Duck/v11 Kyle/Stands/Trainer.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": [
+"cansada"
+],
+"issues": [
+"left_forearm entra 1.7 cm en su propio left_thigh"
+]
+},
+{
+"n": 767,
+"path": "~Duck/v12/B4 Yawn.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"triste",
+"cansada"
+]
+},
+{
+"n": 768,
+"path": "~Duck/v12/Bumble.dat",
+"posture": "tumbada",
+"gesture": [
+"brazo suelto",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 769,
+"path": "~Duck/v12/Cupholder.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": [
+"segura",
+"molesta"
+]
+},
+{
+"n": 770,
+"path": "~Duck/v12/Darling.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazo suelto",
+"manos juntas"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 771,
+"path": "~Duck/v12/Icebreaker.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"cansada"
+]
+},
+{
+"n": 772,
+"path": "~Duck/v12/Killer.dat",
+"posture": "de pie",
+"gesture": [
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 773,
+"path": "~Duck/v12/MonoSit.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"tímida",
+"triste"
+],
+"issues": [
+"left_forearm entra 1.8 cm en su propio left_thigh",
+"right_forearm entra 3.1 cm en su propio right_thigh"
+]
+},
+{
+"n": 774,
+"path": "~Duck/v12/Natural.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 775,
+"path": "~Duck/v12/Persian.dat",
+"posture": "tumbada",
+"gesture": [
+"manos en la cara"
+],
+"mood": [
+"cansada"
+],
+"issues": [
+"right_hand entra 2.6 cm en su propio head"
+]
+},
+{
+"n": 776,
+"path": "~Duck/v12/Reversal.dat",
+"posture": "sentada en el suelo",
+"gesture": [
+"brazo extendido"
+],
+"mood": [
+"relajada"
+],
+"issues": [
+"right_hand: muneca doblada 89 grados"
+]
+},
+{
+"n": 777,
+"path": "~Duck/v12/Rise Up!.dat",
+"posture": "de pie",
+"gesture": [
+"brazo arriba",
+"mano en la cara"
+],
+"mood": []
+},
+{
+"n": 778,
+"path": "~Duck/v12/Serve.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto",
+"manos atrás"
+],
+"mood": [
+"relajada"
+]
+},
+{
+"n": 779,
+"path": "~Duck/v12/Sit Hope.dat",
+"posture": "sentada en silla",
+"gesture": [
+"mano en la cara",
+"manos juntas"
+],
+"mood": [
+"pensativa",
+"hablando"
+]
+},
+{
+"n": 780,
+"path": "~Duck/v12/Sit Longing.dat",
+"posture": "sentada en silla",
+"gesture": [
+"manos juntas"
+],
+"mood": []
+},
+{
+"n": 782,
+"path": "~Duck/v12/Sit Proper.dat",
+"posture": "sentada en silla",
+"gesture": [
+"brazos cruzados",
+"manos en las rodillas"
+],
+"mood": [
+"segura",
+"elegante"
+],
+"issues": [
+"left_forearm entra 4.1 cm en su propio right_forearm",
+"left_forearm entra 6.7 cm en su propio right_thigh",
+"left_hand entra 6.6 cm en su propio right_thigh",
+"right_forearm entra 7.6 cm en su propio right_thigh",
+"right_hand entra 6.3 cm en su propio right_thigh"
+]
+},
+{
+"n": 784,
+"path": "~Duck/v12/Special K.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"coqueta"
+]
+},
+{
+"n": 785,
+"path": "~Duck/v12/Wine Glass 1.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara"
+],
+"mood": [
+"molesta",
+"pensativa"
+]
+},
+{
+"n": 786,
+"path": "~Duck/v12/Wine Glass 2.dat",
+"posture": "de pie",
+"gesture": [],
+"mood": [
+"hablando"
+]
+},
+{
+"n": 787,
+"path": "~Duck/v12/Wine Glass 3.dat",
+"posture": "de pie",
+"gesture": [
+"mano en la cara",
+"manos juntas"
+],
+"mood": [
+"tímida"
+]
+},
+{
+"n": 788,
+"path": "~Duck/v12/y.dat",
+"posture": "de pie",
+"gesture": [
+"brazo suelto"
+],
+"mood": [
+"tímida",
+"hablando"
+]
+},
+{
+"n": 789,
+"path": "~Duck/v12/Yawn.dat",
+"posture": "de pie",
+"gesture": [
+"brazo extendido"
+],
+"mood": []
+}
+]
