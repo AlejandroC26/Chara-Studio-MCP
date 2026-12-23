@@ -40,6 +40,9 @@ Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
 | `add_keys` | Animar huesos, manos, pies, cuerpo, ojos, boca o cámara con claves de Timeline |
 | `bake_contacts` | Hacer que manos y pies sigan a su apoyo durante el movimiento |
 | `add_idle` | Bucle vivo: respiración, balanceo, parpadeo, mirada, cabeza y dedos, según el ánimo |
+| `add_gesture` | Asentir, negar, encogerse de hombros, reír, saludar, señalar, tocar, explicar, pensar, beber... encima del bucle |
+| `animate_face`, `add_speech` | Cambios de expresión graduales y boca que sigue un texto o una voz grabada |
+| `mark_posture`, `transition` | Pasar de una postura a otra, con pasos si cambian los pies |
 | `export_video` | WebM VP8 a 30 fps como los del juego, con costura limpia; también transparente |
 | `list_tracks`, `clear_tracks`, `preview` | Ver y quitar pistas del MCP; reproducir |
 | `capture_motion`, `check_motion` | Hoja de instantes; tirones, pies que patinan, contactos que resbalan y cierre del bucle |
@@ -123,9 +126,22 @@ el propio cuerpo quedan fijadas a él. Apaga el parpadeo automático, que al ser
 (`side_mask=True` en Ren'Py); ambos tipos están comprobados en Ren'Py 8.5.2. `tests/loops.py` genera los tres de muestra.
 La animación no se guarda con `save_scene`: usa `save_studio_scene`.
 
+### Gestos, habla y cambios de postura
+
+Orden para una conversación: `add_idle` en cada personaje → `export_video` (el bucle) → `animate_face` → `add_speech` y `add_gesture` →
+`export_video(loop=False, after=bucle, before=bucle)`. Como los gestos se suman al bucle y vuelven a él, el clip empieza y acaba en el
+mismo cuadro. La salida incluye la imagen de Ren'Py que reproduce el gesto y sigue con el bucle.
+
+Para cambiar de postura: con cada una y su `add_idle`, `mark_posture` y exportar su bucle; `clear_tracks(id)` y `transition(id, "a", "b")`.
+Los gestos están en `gestures.py`: `BODY` son giros por fracción del gesto y `ARMS`, posturas de la muñeca que se resuelven con el brazo real.
+Límites: no camina (máximo 1,2 m de cadera), y ni el rubor ni las lágrimas se animan. `tests/scenes7.py` genera las muestras.
+
+La línea `Movie(...)` lleva `group=` con el nombre de la carpeta: sin él, Ren'Py muestra un cuadro negro al pasar de un
+vídeo a otro. Guarda en la misma carpeta los vídeos que se encadenan.
+
 ## Pruebas
 
-`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos ocho minutos; ejecuta una por nombre para ir más rápido). Trabajan en una escena
+`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos diez minutos; ejecuta una por nombre para ir más rápido). Trabajan en una escena
 nueva; la que tengas abierta se guarda antes en `UserData/studio/scene/_mcp_copias`.
 `tests/baseline.py` monta las tres escenas de comparación; `tests/before/` guarda cómo se veían antes de mejorar.
 `tests/improved.py` las monta con las herramientas de naturalidad.

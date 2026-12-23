@@ -7,6 +7,7 @@ import math
 import re
 import os
 import random
+import array
 import shutil
 import socket
 import subprocess
@@ -21,6 +22,7 @@ from PIL import Image as Picture, ImageChops, ImageDraw, ImageMath, ImageStat
 from pydantic import BaseModel, Field
 
 import animation as an
+import gestures as ge
 import idle
 import looks
 import poses
@@ -1110,11 +1112,11 @@ def follow_torso(id: int, length: float) -> None:
     if not any(t.get("object") == id and t["alias"][4:] in TORSO for t in mine(timeline())):
         return
     rows = [(s["time"], s["joints"]) for s in sample(min(600, max(3, round(length * 10) + 1)), joints=id)["samples"]]
-    base, have = rest.get((id, "joints")) or rows[0][1], targets()
+    base, have = rows[0][1] | (rest.get((id, "joints")) or {}), targets()
     paths, out = call("guides", id=id)["ik"], []
     for bone in (b for b in base if b != "hips" and b in rows[0][1]):
         fk0, target0 = base[bone]
-        keys = [(time, [t + (a - b) + (h - h0) for t, a, b, h, h0 in zip(target0, now[bone][0], fk0, now["hips"], base["hips"])]) for time, now in rows]
+        keys = [(time, [t + a - b for t, a, b in zip(target0, now[bone][0], fk0)]) for time, now in rows]
         if still(keys, .0004) and (id, "guideObjectPos", paths[bone]) not in have:
             continue
         out.append(an.track("guideObjectPos", an.simplify(keys, .0004), id, paths[bone], f"sigue {bone}", an.LINEAR))
@@ -1232,6 +1234,478 @@ idle_tracks: set[tuple] = set()  # pistas de add_idle: las únicas que add_idle 
 def on_feet(o: dict) -> bool:
     """De pie de verdad: la cadera está bien por encima de los tobillos."""
     return o["hip"][1] - o["ankle"] > .6
+
+
+def full(id: int, times: list[float]) -> list[dict]:
+    """Estado resuelto del personaje en cada instante, con todo lo que ya esté animado."""
+    out = []
+    for i in range(0, len(times), 150):
+        out += [s["full"] for s in call("tl_sample", times=",".join(f"{t:.4f}" for t in times[i:i + 150]), full=id)["samples"]]
+    return out
+
+
+def grid(length: float, step: float, extra: list[float] = ()) -> list[float]:
+    n = min(500, max(2, round(length / step)))
+    times = sorted({round(length * i / n, 4) for i in range(n + 1)} | {round(t, 4) for t in extra if 0 <= t <= length})
+    return [t for i, t in enumerate(times) if i == 0 or t - times[i - 1] > .004]
+
+
+def layer(id: int, offsets: dict[str, list[tuple]], length: float) -> None:
+    """Suma giros (o el desplazamiento de eyes) encima de lo que ya se mueva; lo que estaba quieto recibe solo sus claves."""
+    have = {t["alias"][4:] for t in mine(timeline()) if t.get("object") == id and t["type"] in ("guideObjectRot", "guideObjectPos")}
+    fresh = [b for b in offsets if b not in have]
+    if fresh:
+        animate(id, [MotionTrack(target=b, keys=[MotionKey(time=t, value=v) for t, v in offsets[b]]) for b in fresh], length, False)
+    old = [b for b in offsets if b in have]
+    if old:
+        times = grid(length, 1 / 15, [k[0] for b in old for k in offsets[b]])
+        fulls, guides, out = full(id, times), call("guides", id=id), []
+        for b in old:
+            if b == "eyes":
+                keys = [(t, ge.add(f["eyes"], ge.value_at(offsets[b], t))) for t, f in zip(times, fulls)]
+                out.append(an.track("guideObjectPos", an.simplify(keys, .002), id, guides["eyes"], b, an.LINEAR))
+            else:
+                keys = [(t, an.multiply(f["fk"][b], an.quaternion(ge.value_at(offsets[b], t)))) for t, f in zip(times, fulls)]
+                out.append(an.track("guideObjectRot", an.simplify(near(keys), .0012), id, guides["fk"][b], b, an.LINEAR))
+        call("tl_load", continued=True, xml=an.document(out, length))
+        if any(b in TORSO for b in old): follow_torso(id, length)
+
+
+def near(keys: list[tuple]) -> list[tuple]:
+    """Cuaterniones consecutivos por el camino corto."""
+    out = [keys[0]]
+    for t, q in keys[1:]:
+        out.append((t, [-x for x in q] if sum(a * b for a, b in zip(q, out[-1][1])) < 0 else q))
+    return out
+
+
+def apart(p, q) -> float: return min(math.dist(p, q), math.dist(p, [-x for x in q]))
+
+
+def clip_length(end: float) -> float:
+    info = timeline()
+    if not mine(info): return round(end + .3, 2)
+    if end > info["duration"] + .01:
+        raise ToolError(f"Acaba en {end:.1f} s y la animación dura {info['duration']:g} s: empieza antes, acórtalo o haz el bucle más largo.")
+    return info["duration"]
+
+
+def character(id: int) -> dict:
+    o = next((o for o in call("dump")["objects"] if o["id"] == id and o["kind"] == "character"), None)
+    if not o: raise ToolError("Ese id no es un personaje.")
+    return o
+
+
+def once(work):
+    """Todo lo que haga work se deshace con un solo undo."""
+    call("tl_seek", time=0)
+    call("apply_scene")
+    try:
+        return work()
+    except (ToolError, KeyError) as e:
+        call("undo", steps=1)
+        raise e if isinstance(e, ToolError) else ToolError(f"Falta el dato {e} para animar eso.")
+
+
+shapes: dict[tuple, dict] = {}  # giros de los dedos de cada pose de mano
+
+
+@mcp.tool()
+def add_gesture(
+    id: int, gesture: Literal[*ge.NAMES], time: Annotated[float, Field(ge=0)] = 0.5, duration: Annotated[float, Field(ge=.6, le=20)] | None = None,
+    side: Literal["left", "right"] | None = None, intensity: Annotated[float, Field(ge=.2, le=2)] = 1.0,
+    target_id: int | None = None, body_part: BodyPart | None = None, point: Vec3 | None = None,
+) -> str:
+    """Añade un gesto encima de lo que ya se mueva (add_idle, otro gesto) y vuelve a la postura que había.
+
+    nod (asentir), shake (negar), tilt, shrug, bow, laugh, sigh, look_away; con el brazo de side: wave (saludar), think
+    (mano a la barbilla), explain, point (señalar), touch (tocar y volver) y drink (coge la taza target_id, bebe y la deja).
+    side: null = el brazo del lado del objetivo, o el derecho. point y touch necesitan target_id (con body_part si es un personaje) o point. duration: por defecto la natural de cada uno.
+    Orden: add_idle primero y los gestos después; si acaba antes que el bucle, el clip empalma con él. missed_cm: el brazo no llegó.
+    La cara va aparte, con animate_face. Un solo undo.
+    """
+    state = character(id)
+    natural = ge.BODY[gesture][0] if gesture in ge.BODY else ge.ARMS[gesture][0] if gesture in ge.ARMS else {"point": 2.6, "touch": 3.0, "drink": 5.0}[gesture]
+    span = duration or natural
+    length = clip_length(time + span)
+    at = lambda u: round(time + u * span, 4)
+    if gesture in ("point", "touch") and (target_id is None) == (point is None):
+        raise ToolError(f"{gesture} necesita target_id o point.")
+    if gesture == "drink":
+        cup = next((o for o in call("dump")["objects"] if o["id"] == target_id and o["kind"] == "item"), None)
+        if not cup: raise ToolError("drink necesita en target_id el vaso o la taza.")
+        if cup.get("parent_id") is not None: raise ToolError("Ese vaso está sujeto a algo; suéltalo con detach.")
+        if any(t.get("object") == target_id for t in mine(timeline())): raise ToolError("Ese vaso ya está animado.")
+
+    if side is None:
+        side = "right"
+        if gesture in ("point", "touch", "drink"):  # la mano más cercana al vaso, o el hombro más cercano a lo demás
+            to, ik = local(id, point or whereabouts(target_id, body_part)), call("full", id=id)["ik"]
+            bone = "cf_j_hand" if gesture == "drink" else "cf_j_arm00"
+            side = min(("right", "left"), key=lambda s: math.dist(ik[f"{bone}_{s[0].upper()}"][0], to))
+
+    def work():
+        offsets = {b: [(at(u), [x * intensity for x in v]) for u, v in keys] for b, keys in
+                   (ge.BODY[gesture][1] if gesture in ge.BODY else ge.LEAD[side]).items()}
+        if gesture == "look_away" and state["eyes_look"] == 4:
+            far = math.hypot(*state["eyes_target"]) * math.tan(math.radians(17 * min(intensity, 1.3)))
+            offsets["eyes"] = [(at(0), [0, 0, 0]), (at(.05), [far, -.25 * far, 0]), (at(.68), [far, -.25 * far, 0]), (at(.73), [0, 0, 0])]
+        if gesture == "drink":
+            offsets["cf_j_head"] = [(at(u), [v, 0, 0]) for u, v in ((.40, 0), (.50, -7), (.62, -9), (.74, 0))]
+        layer(id, offsets, length)
+        held = [c for c in call("dump")["contacts"] if c["id"] == id]
+        if any(b in TORSO for b in offsets) and {f"{c['id']}:{c['limb']}" for c in held} - moved_limbs(timeline()):
+            bake()
+        if gesture == "shrug":
+            free = [s for s in ("left", "right") if f"{s}_hand" not in {c["limb"] for c in held}]
+            return {s: swing(id, s, [(at(0), None), (at(.38), ge.loosen), (at(.6), ge.loosen), (at(1), None)], None, length) for s in free}
+        if gesture in ge.BODY:
+            return {}
+        if gesture == "drink":
+            return {side: drink(id, side, cup, at, length)}
+        shape = "relaxed"
+        if gesture == "point":
+            aim = local(id, point or whereabouts(target_id, body_part))
+            keys, shape = [(at(0), None), (at(.24), ge.point_at(aim)), (at(.74), ge.point_at(aim)), (at(1), None)], "point"
+        elif gesture == "touch":
+            # Se resuelve el contacto de verdad, se anota el brazo y se deshace.
+            info = json.loads(reach(id, f"{side}_hand", target_id, body_part, point))
+            a = ge.arm(call("full", id=id), side)
+            call("undo", steps=1)
+            if not info["reachable"]: raise ToolError(f"No llega: faltan {100 * (info['needed_length'] - info['limb_length']):.0f} cm.")
+            goal = lambda *_: {"wrist": a["wrist"], "fingers": a["fingers"], "palm": a["palm"]}
+            back = lambda *_: {"wrist": ge.add(a["wrist"], a["palm"], -.05), "fingers": a["fingers"], "palm": a["palm"]}
+            keys = [(at(0), None), (at(.24), back), (at(.32), goal), (at(.7), goal), (at(.78), back), (at(1), None)]
+        else:
+            _, poses, shape = ge.ARMS[gesture]
+            keys = [(at(u), g) for u, g in poses]
+        return {side: swing(id, side, keys, (shape, [at(.04), at(.24), at(.76), at(.96)]), length)}
+    missed = once(work)
+    call("tl_seek", time=0)
+    far = {k: round(100 * v, 1) for k, v in missed.items() if v > .01}
+    return dump({"gesture": gesture, "from": time, "to": round(time + span, 2), "duration": length, **({"missed_cm": far} if far else {})})
+
+
+def local(id: int, world: list[float]) -> list[float]:
+    """Punto del mundo en los ejes del personaje."""
+    at, q, scale = call("full", id=id)["space"]
+    return [x / s for x, s in zip(ge.turn(ge.inverse(q), ge.sub(world, at)), scale)]
+
+
+def whereabouts(id: int, part: str | None) -> list[float]:
+    o = next((o for o in call("dump")["objects"] if o["id"] == id), None)
+    if not o: raise ToolError("No existe target_id.")
+    if o["kind"] != "character": return call("bounds", id=id)["center"] if o["kind"] == "item" else o["world_position"]
+    f = call("full", id=id)
+    bone = BODY_PARTS[part] if part else "face"
+    p = ge.add(f["head"][0], f["head"][2], .07) if bone in ("face", "cf_j_head") else f["ik"][bone][0] if bone in f["ik"] else f["chest"][0]
+    at, q, scale = f["space"]
+    return ge.add(at, ge.turn(q, [x * s for x, s in zip(p, scale)]))
+
+
+def swing(id: int, side: str, keys: list, hand: tuple | None, length: float, watch=None) -> float:
+    """Mueve un brazo por las posturas de keys partiendo de lo que ya haga, y los dedos hacia una forma."""
+    times = grid(length, 1 / 10, [k[0] for k in keys] + [keys[0][0] + i / 24 for i in range(int(24 * (keys[-1][0] - keys[0][0])))])
+    before = full(id, times)  # antes de tocar nada: así el brazo sigue acompañando al cuerpo fuera del gesto
+    s = side[0].upper()
+    fingers = [f"cf_j_{f}0{n}_{s}" for f in ("thumb", "index", "middle", "ring", "little") for n in (1, 2, 3)] if hand else []
+    if (id, "joints") not in rest: rest[(id, "joints")] = call("joints", id=id)
+    call("animate_ready", continued=True, id=id, ik=f"cf_j_hand_{s}", bones=",".join(fingers) or None)
+    moved, miss = ge.move_arm(keys, times, before, side)
+    if watch: watch(times, before, moved)
+    paths, out = call("guides", id=id), []
+    for name, kind, bone, alias, eps in (("wrist", "guideObjectPos", f"cf_j_hand_{s}", "hand", .0006), ("rot", "guideObjectRot", f"cf_j_hand_{s}", "hand", .002),
+                                         ("elbow", "guideObjectPos", f"cf_j_forearm01_{s}", "elbow", .002)):
+        track = near(moved[name]) if name == "rot" else moved[name]
+        out.append(an.track(kind, an.simplify(track, eps), id, paths["ik"][bone], f"{side}_{alias}", an.LINEAR))
+    if hand:
+        name, (a, b, c, d) = hand
+        shape = shapes.get((name, side)) or shapes.setdefault((name, side), call("hand_shape", id=id, side=side, pattern=HANDS[name]))
+        for i, f in enumerate(fingers):
+            lag = .025 * (i // 3)  # los dedos no se abren todos a la vez
+            weight = [(a + lag, 0.0), (b + lag, 1.0), (c + lag, 1.0), (d + lag, 0.0)]
+            track = [(t, ge.slerp(x["fk"][f], shape[f], ge.value_at(weight, t))) for t, x in zip(times, before)]
+            if max(math.dist(q, track[0][1]) for _, q in near(track)) > .01:
+                out.append(an.track("guideObjectRot", an.simplify(near(track), .004), id, paths["fk"][f], f, an.LINEAR))
+    call("tl_load", continued=True, xml=an.document(out, length))
+    follow_torso(id, length)
+    return miss
+
+
+def drink(id: int, side: str, cup: dict, at, length: float) -> float:
+    """La mano coge el vaso por fuera, y desde ahí el vaso va rígido con la mano hasta que lo deja."""
+    box, f = call("bounds", id=cup["id"]), call("full", id=id)
+    center, tall, wide = local(id, box["center"]), box["size"][1], min(box["size"][0], box["size"][2]) / 2
+    origin, facing, scale = f["space"]
+    x = 1 if side == "right" else -1
+    fwd = ge.unit([f["chest"][1][0], 0, f["chest"][1][2]])
+    out = ge.unit(ge.add(ge.cross([0, 1, 0], fwd), fwd, -.35 * x))
+    out = [v * x for v in out]
+    palm, fingers = [-v for v in out], ge.unit(ge.add(ge.cross(out, [0, x, 0]), [0, -.12, 0]))
+    if ge.dot(fingers, fwd) < 0: fingers = [-v for v in fingers]
+    grab = {"wrist": ge.add(ge.add(ge.add(center, out, wide * .75 + .028), fingers, -.085), [0, 1, 0], .022), "fingers": fingers, "palm": palm}
+    near_it = grab | {"wrist": ge.add(ge.add(grab["wrist"], out, .05), [0, 1, 0], .035)}
+    across = ge.cross([0, 1, 0], fwd)
+
+    def tipped(angle):
+        def pose(a, body):
+            head, look, up = body["head"]
+            flat = ge.unit([look[0], 0, look[2]])
+            yaw = math.degrees(math.atan2(flat[0], flat[2]) - math.atan2(fwd[0], fwd[2]))
+            yaw = max(-50, min(50, (yaw + 180) % 360 - 180))
+            tilt = an.multiply(ge.spin(ge.cross([0, 1, 0], flat), -angle), ge.spin([0, 1, 0], yaw))
+            lip = ge.add(ge.add(head, look, MOUTH[0]), up, MOUTH[1])
+            middle = ge.add(ge.add(lip, ge.turn(ge.spin(ge.cross([0, 1, 0], flat), -angle), flat), wide), ge.turn(tilt, [0, 1, 0]), -tall * .5)
+            return {"wrist": ge.add(middle, ge.turn(tilt, ge.sub(grab["wrist"], center))), "fingers": ge.turn(tilt, fingers), "palm": ge.turn(tilt, palm)}
+        return pose
+    hold = lambda *_: grab
+    up = lambda *_: grab | {"wrist": ge.add(grab["wrist"], [0, .05, 0])}
+    keys = [(at(0), None), (at(.14), lambda *_: near_it), (at(.19), hold), (at(.24), hold), (at(.44), tipped(4)), (at(.52), tipped(32)), (at(.64), tipped(38)),
+            (at(.70), tipped(4)), (at(.86), hold), (at(.89), hold), (at(.93), lambda *_: near_it), (at(1), None)]
+    paths = {}
+
+    def carry(times, fulls, moved):
+        i = min(range(len(times)), key=lambda k: abs(times[k] - at(.24)))
+        q0, p0 = moved["rot"][i][1], moved["wrist"][i][1]
+        world = an.quaternion(cup["world_rotation"])
+        pos, rot = [(0.0, cup["world_position"])], [(0.0, world)]
+        for (t, p), (_, q) in zip(moved["wrist"], moved["rot"]):
+            if not at(.24) <= t <= at(.86): continue
+            step = an.multiply(q, ge.inverse(q0))
+            home = local_from(f["space"], cup["world_position"])
+            place = ge.add(p, ge.turn(step, ge.sub(home, p0)))
+            pos.append((t, ge.add(origin, ge.turn(facing, [a * s for a, s in zip(place, scale)]))))
+            rot.append((t, an.multiply(an.multiply(an.multiply(facing, step), ge.inverse(facing)), world)))
+        pos.append((at(.86) + .001, cup["world_position"])); rot.append((at(.86) + .001, world))
+        paths["xml"] = [an.track("guideObjectPos", an.simplify(pos, .0006), cup["id"], "", "root", an.LINEAR),
+                        an.track("guideObjectRot", an.simplify(near(rot), .002), cup["id"], "", "root", an.LINEAR)]
+    miss = swing(id, side, keys, ("cupped", [at(.08), at(.2), at(.88), at(.97)]), length, carry)
+    call("tl_load", continued=True, xml=an.document(paths["xml"], length))
+    sip = [(at(.36), 1.0), (at(.44), .1), (at(.68), .1), (at(.76), 1.0)]
+    if character(id)["face"]["mouth_open"] > .05: rates(id, lambda t, eyes, mouth: (None, mouth * ge.value_at(sip, t)), length)
+    return miss
+
+
+MOUTH = (.088, -.018)  # de la base de la cabeza a los labios: hacia delante y hacia arriba; medido en la taza de prueba
+
+
+def local_from(space: list, world: list[float]) -> list[float]:
+    at, q, scale = space
+    return [x / s for x, s in zip(ge.turn(ge.inverse(q), ge.sub(world, at)), scale)]
+
+
+# --- cara y habla ---
+class FaceKey(BaseModel):
+    time: Annotated[float, Field(ge=0)]
+    expression: Literal[*EXPRESSIONS]
+
+
+def rates(id: int, change, length: float) -> None:
+    """Reescribe ojos y boca partiendo de lo que ya hacen. change(tiempo, ojos, boca) -> (ojos, boca)."""
+    times = grid(length, 1 / 30)
+    rows = [change(t, f["eyes_open"], f["mouth_open"]) for t, f in zip(times, full(id, times))]
+    out = [an.track(VALUES[name][0], [(t, v[0]) for t, v in an.simplify([(t, [r[i]]) for t, r in zip(times, rows)], .012)], id, None, name, an.LINEAR)
+           for i, name in enumerate(("eyes_open", "mouth_open")) if any(r[i] is not None for r in rows)]
+    call("tl_load", continued=True, xml=an.document(out, length))
+
+
+@mcp.tool()
+def animate_face(id: int, keys: list[FaceKey], fade: Annotated[float, Field(ge=.1, le=2)] = .35, back: bool = True) -> str:
+    """Cambia de expresión a lo largo de la animación, de forma gradual y con un parpadeo que tapa el cambio de ojos.
+
+    Da todos los cambios en una llamada: sustituyen a los anteriores. Antes de la primera clave queda la cara actual, y con back=True
+    vuelve a ella al final, para que el clip empalme con su bucle. Llámalo después de add_idle y antes de add_speech.
+    El rubor y las lágrimas no se animan: ponlos con set_expression.
+    """
+    face = character(id)["face"]
+    keys = sorted(keys, key=lambda k: k.time)
+    last = max(k.time for k in keys) + fade + (fade + .2 if back else 0)
+    length = clip_length(last)
+    now = {"eyebrows": face["eyebrows"], "eyes": face["eyes"], "mouth": face["mouth"], "eyes_open": face["eyes_open"], "mouth_open": face["mouth_open"]}
+    table = dict(eyebrows=EYEBROWS, eyes=EYES, mouth=MOUTHS)
+    steps = [(0.0, now)] + [(max(k.time, .02), {n: table[n][v] if n in table else v for n, v in EXPRESSIONS[k.expression].items() if n in now}) for k in keys]
+    if back: steps.append((length - fade - .1, now))
+    if any(b[0] - a[0] < fade + .1 for a, b in zip(steps[1:], steps[2:])):
+        raise ToolError("Hay cambios de expresión demasiado juntos; sepáralos o baja fade.")
+    if any(t.get("object") == id and t["type"] == "characterMouth" for t in mine(timeline())):
+        raise ToolError("Ya hay expresiones animadas en ese personaje: deshaz o quítalas con clear_tracks y repite.")
+
+    def ramp(name, t):
+        value = now[name]
+        for start, v in steps[1:]:
+            value += (v[name] - value) * ge.smooth(max(0, min(1, (t - start) / fade)))
+        return value
+    blinks = [t + .09 for (_, a), (t, b) in zip(steps, steps[1:]) if a["eyes"] != b["eyes"] or a["eyes_open"] != b["eyes_open"]]
+
+    def change(t, eyes, mouth):
+        shut = max([0] + [1 - max(0, abs(t - b) - .025) / (.07 if t < b else .13) for b in blinks])
+        eyes = eyes / (now["eyes_open"] or 1) * ramp("eyes_open", t) * (1 - max(0, min(1, shut)))
+        return eyes, max(0, min(1, mouth - now["mouth_open"] + ramp("mouth_open", t)))
+
+    def work():
+        call("face", continued=True, id=id, blink=False)
+        rates(id, change, length)
+        out = [an.track(kind, [(round(t + .09, 3) if t else 0.0, v[n]) for t, v in steps], id, None, n, an.STEP)
+               for n, kind in (("eyebrows", "characterEyebrows"), ("eyes", "characterEyes"), ("mouth", "characterMouth"))]
+        call("tl_load", continued=True, xml=an.document(out, length))
+    once(work)
+    call("tl_seek", time=0)
+    return dump({"duration": length, "changes": len(steps) - 1})
+
+
+@mcp.tool()
+def add_speech(
+    id: int, text: str | None = None, audio: str | None = None, time: Annotated[float, Field(ge=0)] = 0.3,
+    rate: Annotated[float, Field(ge=3, le=9)] = 5.5, intensity: Annotated[float, Field(ge=.2, le=1.3)] = .8, beats: bool = True,
+) -> str:
+    """Mueve la boca al hablar. text: la frase, sílaba a sílaba y con pausas en la puntuación; audio: ruta de una voz grabada, sigue su volumen.
+
+    rate: sílabas por segundo (5.5 normal, 4 lento, 7 rápido). beats: pequeños movimientos de cabeza en las palabras fuertes.
+    Va después de add_idle y animate_face; se suma a lo que haya. until: cuándo termina.
+    """
+    if (text is None) == (audio is None): raise ToolError("Indica text o audio, uno de los dos.")
+    character(id)
+    if text is not None:
+        keys, stress = ge.speech(text, rate)
+    else:
+        if not Path(audio).is_file(): raise ToolError("No existe ese audio.")
+        done = subprocess.run([shutil.which("ffmpeg") or "ffmpeg", "-v", "error", "-i", audio, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True, stdin=subprocess.DEVNULL)
+        if done.returncode or not done.stdout: raise ToolError("ffmpeg no pudo leer ese audio.")
+        keys, stress = ge.envelope(array.array("h", done.stdout), 8000)
+    end = keys[-1][0]
+    if end < .2: raise ToolError("No hay nada que decir.")
+    length = clip_length(time + end)
+
+    def work():
+        # Al hablar, la boca que ya estuviera abierta (una risa) deja sitio a las sílabas.
+        calm = [(-.12, 1.0), (0.0, .25), (end, .25), (end + .2, 1.0)]
+        rates(id, lambda t, eyes, mouth: (None, max(mouth * ge.value_at(calm, t - time), min(1, intensity * ge.value_at(keys, t - time)))), length)
+        spaced = [s for i, s in enumerate(stress) if i == 0 or s - stress[i - 1] > .7] if beats else []
+        if spaced:
+            nod = [(0.0, [0, 0, 0])]
+            for i, s in enumerate(spaced):
+                for t, v in ((s - .18, [0, 0, 0]), (s + .06, [3.2 - i % 2, 1.4 * (-1) ** i, 0]), (s + .4, [0, 0, 0])):
+                    if nod[-1][0] + .05 < time + t < length: nod.append((round(time + t, 3), v))
+            layer(id, {"cf_j_neck": nod}, length)
+    once(work)
+    call("tl_seek", time=0)
+    return dump({"until": round(time + end, 2), "duration": length})
+
+
+# --- de una postura a otra ---
+postures: dict[str, dict] = {}
+
+
+@mcp.tool()
+def mark_posture(id: int, name: str) -> str:
+    """Recuerda la postura actual (cuerpo, manos, cara, mirada y sitio) para usarla en transition. Con un bucle puesto, anota su primer
+    cuadro, y así la transición empalma con él. Solo dura mientras esté abierto el servidor."""
+    call("tl_play", on=False); call("tl_seek", time=0)
+    postures[name] = {"id": id, "full": call("full", id=id), "look": character(id)["eyes_look"], "face": character(id)["face"]}
+    return dump({"marked": name})
+
+
+@mcp.tool()
+def transition(
+    id: int, start: str, end: str | None = None, duration: Annotated[float, Field(ge=.5, le=8)] = 1.6,
+    wait: Annotated[float, Field(ge=0, le=10)] = .3, settle: Annotated[float, Field(ge=.2, le=10)] = .7,
+) -> str:
+    """Pasa de una postura marcada con mark_posture a otra (end=null: la actual): ojos, cabeza, torso y por último brazos, con la cara cambiando a la vez y con pasos si los pies cambian.
+
+    Pasos: postura A → mark_posture; montar la B con cualquier herramienta (también en otro sitio cercano) → mark_posture o end=null; transition.
+    Para unir bucles, marca cada postura con su add_idle puesto y quita después esas pistas con clear_tracks(id).
+    wait y settle: tiempo quieto antes y después. Durante el cambio las manos no siguen contactos. Se exporta con loop=False.
+    """
+    names = [start] + ([end] if end else [])
+    if any(n not in postures or postures[n]["id"] != id for n in names):
+        raise ToolError(f"Postura sin marcar para ese personaje. Hay: {', '.join(k for k, v in postures.items() if v['id'] == id) or 'ninguna'}.")
+    if any(t.get("object") == id for t in mine(timeline())):
+        raise ToolError("Ese personaje ya tiene animación; quítala con clear_tracks(id).")
+    look, face = character(id)["eyes_look"], character(id)["face"]
+    a = postures[start]["full"]
+    others = mine(timeline())
+    length = max(wait + duration + settle, timeline()["duration"] if others else 0)
+
+    def work():
+        # Todo se expresa en el sitio actual del personaje: así el cambio de lugar lo hacen cadera y pies.
+        now = call("full", id=id)
+        b = postures[end]["full"] if end else now
+        A, B = moved(a, now), moved(b, now)
+        walk = math.dist(A["ik"]["cf_j_hips"][0], B["ik"]["cf_j_hips"][0])
+        if walk > 1.2: raise ToolError(f"Las posturas están a {walk:.1f} m; para eso haría falta caminar.")
+        legs = ("cf_j_thigh", "cf_j_leg0")
+        turning = {n: (A["fk"][n], B["fk"][n]) for n in B["fk"] if n in A["fk"] and not n.startswith(legs) and apart(A["fk"][n], B["fk"][n]) > .003}
+        arms = [f"cf_j_{n}_{s}" for n in ("shoulder", "arm00", "forearm01", "hand") for s in "LR"]
+        rest[(id, "joints")] = call("joints", id=id)
+        call("animate_ready", continued=True, id=id, bones=",".join(n for n in {*turning, *arms} if not n.startswith(("cf_j_foot", "cf_j_toes"))), ik="cf_j_hips,cf_j_leg03_L,cf_j_leg03_R")
+        rest[(id, "joints")] = {k: v for k, v in call("joints", id=id).items() if "arm" not in k}
+        paths, out = call("guides", id=id), []
+        rise = B["ik"]["cf_j_hips"][0][1] - A["ik"]["cf_j_hips"][0][1]
+        lean = min(20, 60 * abs(rise)) if abs(rise) > .1 else 0
+
+        def window(name: str) -> tuple[float, float, str]:
+            late = .06 if name.endswith("_L") else 0  # los dos lados no van a la vez
+            for keys, value in ((("head",), (.03, .55, "smooth")), (("neck",), (.0, .5, "smooth")), (("spine02",), (.12, .8, "settle")), (("shoulder",), (.14 + late, .84, "settle")),
+                                (("arm00",), (.16 + late, .92, "settle")), (("forearm01",), (.2 + late, .97, "settle")), (("hand",), (.26 + late, 1.04, "settle"))):
+                if any(f"cf_j_{k}" in name for k in keys): return value
+            return (.34 + late, 1.06, "smooth") if any(f in name for f in ("thumb", "index", "middle", "ring", "little")) else (.08, .78, "smooth")
+        when = lambda u: round(wait + u * duration, 4)
+        curve = {"smooth": an.SMOOTH, "settle": ((0, 0, 0, 0), (.78, 1.025, .25, .25), (1, 1, 0, 0))}
+        for n, (p, q) in turning.items():
+            u0, u1, how = window(n)
+            if lean and n in ("cf_j_spine01", "cf_j_waist01"):
+                # Levantarse o sentarse pide echar el pecho adelante a mitad de camino.
+                keys = [(when(u0 + (u1 - u0) * i / 14), an.multiply(ge.slerp(p, q, ge.smooth(i / 14)), an.quaternion([lean / 2 * math.sin(math.pi * i / 14), 0, 0]))) for i in range(15)]
+                out.append(an.track("guideObjectRot", near(keys), id, paths["fk"][n], n, an.LINEAR))
+            else:
+                out.append(an.track("guideObjectRot", [(when(u0), p, curve[how]), (when(u1), q)], id, paths["fk"][n], n))
+
+        def glide(bone, alias, u0, u1, lift=0.0):
+            p, q = A["ik"][bone][0], B["ik"][bone][0]
+            if math.dist(p, q) < .001 and not lift: 
+                keys = [(0.0, p), (length, q)]
+            else:
+                keys = [(when(u0 + (u1 - u0) * i / 14), ge.add(ge.lerp(p, q, ge.smooth(i / 14)), [0, lift * math.sin(math.pi * i / 14)**1.3, 0])) for i in range(15)]
+            out.append(an.track("guideObjectPos", keys, id, paths["ik"][bone], alias, an.LINEAR))
+        steps = {s: math.dist(A["ik"][f"cf_j_leg03_{s}"][0], B["ik"][f"cf_j_leg03_{s}"][0]) for s in "LR"}
+        glide("cf_j_hips", "body", .06, .84, -.012 if max(steps.values()) > .04 and not lean else 0)
+        # Si un pie está en el aire (sentada, piernas cruzadas) bajan casi a la vez; si no, un paso detrás del otro.
+        loose = any(abs(A["ik"][f"cf_j_leg03_{s}"][0][1] - B["ik"][f"cf_j_leg03_{s}"][0][1]) > .06 for s in "LR") or lean
+        for s, side, span in (("R", "right", (.04, .56) if loose else (.08, .52)), ("L", "left", (.1, .64) if loose else (.44, .88))):
+            lift = 0 if steps[s] <= .025 else .02 if loose else min(.09, .35 * steps[s])
+            glide(f"cf_j_leg03_{s}", f"{side}_foot", *span, lift)
+            glide(f"cf_j_leg01_{s}", f"{side}_knee", *span, lift * 1.6)
+            p, q = A["ik"][f"cf_j_leg03_{s}"][1], B["ik"][f"cf_j_leg03_{s}"][1]
+            out.append(an.track("guideObjectRot", [(when(span[0]), p), (when(span[1]), q)], id, paths["ik"][f"cf_j_leg03_{s}"], f"{side}_foot"))
+        if look == 4 and postures[start]["look"] == 4 and math.dist(A["eyes"], B["eyes"]) > .01:
+            out.append(an.track("guideObjectPos", [(when(0), A["eyes"]), (when(.09), B["eyes"])], id, paths["eyes"], "eyes"))
+        # La cara cambia mientras gira la cabeza, con un parpadeo que tapa el salto de forma.
+        f0, f1 = postures[start]["face"], postures[end]["face"] if end else face
+        call("face", continued=True, id=id, blink=False)
+        mid = when(.22)
+        if any(f0[k] != f1[k] for k in ("eyebrows", "eyes", "mouth")):
+            out += [an.track(kind, [(0.0, f0[k]), (mid, f1[k])], id, None, k, an.STEP)
+                    for k, kind in (("eyebrows", "characterEyebrows"), ("eyes", "characterEyes"), ("mouth", "characterMouth")) if f0[k] != f1[k]]
+        out.append(an.track("characterEyesOpen", [(mid - .09, a["eyes_open"]), (mid - .02, 0.0), (mid + .03, 0.0), (mid + .17, b["eyes_open"])], id, None, "eyes_open"))
+        out.append(an.track("characterMouthOpen", [(mid - .15, a["mouth_open"]), (mid + .25, b["mouth_open"])], id, None, "mouth_open"))
+        call("tl_load", continued=True, xml=an.document(out, length))
+        follow_torso(id, length)
+        return max(steps.values())
+    step = once(work)
+    call("tl_seek", time=0)
+    return dump({"duration": length, "from": wait, "to": wait + duration, "step_cm": round(step * 100, 1)})
+
+
+def moved(f: dict, now: dict) -> dict:
+    """El mismo estado visto desde el sitio y la animación base que el personaje tiene ahora."""
+    (p0, q0, s0), space = f["space"], now["space"]
+    turn = an.multiply(ge.inverse(space[1]), q0)
+    ik = {n: [local_from(space, ge.add(p0, ge.turn(q0, [a * b for a, b in zip(p, s0)]))), an.multiply(turn, r)] for n, (p, r) in f["ik"].items()}
+    # La cadera cuelga de un hueso que cada animación base gira a su manera.
+    above = an.multiply(now["ik"]["cf_j_hips"][1], ge.inverse(now["seen"]["cf_j_hips"]))
+    ribs = an.multiply(ge.inverse(now["ribs"]), f["ribs"])
+    return f | {"ik": ik, "fk": f["seen"] | {"cf_j_hips": an.multiply(ge.inverse(above), ik["cf_j_hips"][1])}
+                | {n: an.multiply(ribs, f["seen"][n]) for n in ("cf_j_neck", "cf_j_shoulder_L", "cf_j_shoulder_R")}}
 
 
 @mcp.tool()
@@ -1369,7 +1843,7 @@ def ffmpeg(*args: str) -> None:
     exe = shutil.which("ffmpeg")
     if not exe:
         raise ToolError("Falta ffmpeg en el PATH.")
-    done = subprocess.run([exe, "-v", "error", "-n", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    done = subprocess.run([exe, "-v", "error", "-n", *args[:-1], "-sws_flags", "accurate_rnd+full_chroma_int+full_chroma_inp", args[-1]], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if done.returncode:
         raise ToolError(f"ffmpeg falló: {done.stderr[-400:]}")
 
@@ -1383,7 +1857,7 @@ def difference(a: Path, b: Path) -> float:
 def export_video(
     name: str, to_game: bool = False, loop: bool = True, transparent: bool = False,
     width: Annotated[int, Field(ge=320, le=1920)] = 1920, height: Annotated[int, Field(ge=180, le=1080)] = 1080,
-    mbps: Annotated[float, Field(ge=1, le=30)] = 8,
+    mbps: Annotated[float, Field(ge=1, le=30)] = 8, after: str | None = None, before: str | None = None,
 ) -> str:
     """Graba la animación como WebM (VP8, 30 fps, sin sonido), en el formato del juego. Nunca sobrescribe.
 
@@ -1391,8 +1865,10 @@ def export_video(
     to_game=True va a game/video, y eso hazlo únicamente si el usuario lo pide.
     loop: hace correr antes el pelo y la ropa para que el bucle cierre y, si aún salta, funde los últimos cuadros.
     seam compara el salto final con el movimiento normal entre cuadros: cerca de 1 no se nota.
+    after y before: para un gesto o una transición (loop=False), nombres ya exportados del bucle que suena antes y del que sigue; funde
+    con ellos los bordes y devuelve joins, el salto de cada empalme (1 o menos: no se nota). Mismo tamaño y misma cámara.
     transparent: para sprites; quita antes el mapa con set_map(-1). El vídeo sale al doble de ancho, con la máscara a la derecha.
-    Devuelve la línea Movie(...) para pegar en el .rpy. Tarda más o menos medio minuto por cada 100 cuadros.
+    Devuelve la línea Movie(...) para pegar en el .rpy; group evita el parpadeo en negro al pasar de un vídeo a otro de la misma carpeta. Tarda más o menos medio minuto por cada 100 cuadros.
     """
     base = (VIDEO_DIR if to_game else DRAFTS).resolve()
     if not re.fullmatch(r"[\w-]+(/[\w-]+)*", name):
@@ -1409,12 +1885,20 @@ def export_video(
         raise ToolError("No hay animación que grabar.")
     count = round(info["duration"] * fps)
     lead = min(12, count // 4) if loop else 0
+    clips = {}
+    if (after or before) and (loop or transparent):
+        raise ToolError("after y before son para clips con loop=False y sin transparencia.")
+    for role, other in (("after", after), ("before", before)):
+        if other:
+            clips[role] = base / f"{other}.webm"
+            if not clips[role].is_file(): raise ToolError(f"No existe {clips[role]}.")
     if count + lead > 1800:
         raise ToolError("Máximo 60 segundos.")
     with tempfile.TemporaryDirectory(prefix="charamcp_") as tmp:
         folder = Path(tmp)
+        cyclic = loop or an.seam(sample(2)["samples"]) < .003  # un gesto que vuelve a su sitio también llega con el pelo en marcha
         # Los cuadros previos al 0 sirven para fundir la costura: llevan justo al primero.
-        call("record", dir=tmp, fps=fps, frames=count + lead, prewarm=max(90, count) if loop else 60, start=-lead / fps, width=width,
+        call("record", dir=tmp, fps=fps, frames=count + lead, prewarm=max(90, count) if cyclic else 60, start=-lead / fps, hold=not cyclic, width=width,
              height=height, transparent=transparent)
         at = lambda i, kind="f": folder / f"{kind}{i:04d}.png"
         seam = None
@@ -1430,6 +1914,19 @@ def export_video(
                         last = at(count + i, kind)
                         Picture.blend(Picture.open(last).convert("RGB"), Picture.open(at(i, kind)).convert("RGB"), 3 * w * w - 2 * w**3).save(last)
                 seam = difference(at(lead + count - 1), at(lead)) / normal
+        joins = {}
+        for role, video in clips.items():
+            # El bucle vecino marca cómo seguiría la imagen: sus primeros cuadros tras after, los últimos antes de before.
+            sub = folder / role
+            sub.mkdir()
+            ffmpeg("-i", str(video), str(sub / "%04d.png"))
+            frames = sorted(sub.glob("*.png"))
+            if Picture.open(frames[0]).size != (width, height): raise ToolError(f"{video.name} tiene otro tamaño.")
+            k = min(14 if cyclic else 5, count // 4, len(frames) // 2)  # en una transición el cuerpo espera quieto: un fundido largo se vería doble
+            for i in range(k):
+                own, other = (at(i), frames[i]) if role == "after" else (at(count - 1 - i), frames[-1 - i])
+                Picture.blend(Picture.open(other).convert("RGB"), Picture.open(own).convert("RGB"), ge.smooth((i + 1) / (k + 1))).save(own)
+            joins[role] = (frames[-1] if role == "after" else frames[0], max(difference(a, b) for a, b in zip(frames[:20], frames[1:20])))
         if transparent and Picture.open(at(lead, "m")).convert("L").getextrema()[0] > 250:
             raise ToolError("No hay fondo que quitar: la imagen está llena (¿hay un mapa cargado?).")
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -1438,10 +1935,16 @@ def export_video(
             source += ["-framerate", str(fps), "-start_number", str(lead), "-i", str(folder / "m%04d.png"), "-filter_complex", "hstack"]
         ffmpeg(*source, "-frames:v", str(count), "-c:v", "libvpx", "-b:v", f"{mbps}M", "-crf", "8", "-quality", "good", "-cpu-used", "2",
                "-pix_fmt", "yuv420p", "-an", str(out))
+        for role, (touch, normal) in joins.items():  # se mide en el vídeo final, con su compresión
+            edge = folder / f"{role}.png"
+            ffmpeg("-i", str(out), "-vf", f"select=eq(n\\,{0 if role == 'after' else count - 1})", "-frames:v", "1", str(edge))
+            joins[role] = round(difference(edge, touch) / max(normal, .1), 2)
     stem = name.replace("/", "_")
     movie = f'image movie {stem} = Movie(play="video/{name}.webm", channel="movie", loop={loop}, size=({width}, {height})'
-    movie += ", side_mask=True)" if transparent else ', start_image=Solid("#000000"))'
-    return dump({"file": str(out), "seconds": count / fps, "mb": round(out.stat().st_size / 1e6, 1),
+    movie += ", side_mask=True)" if transparent else f', group="{Path(name).parent.as_posix().replace("/", "_").strip(".") or stem}", start_image=Solid("#000000"))'
+    if before:
+        movie += f'\nimage {stem}_seguido:\n    "{stem}"\n    pause {count / fps - .03:.2f}\n    "{before.replace("/", "_")}"'
+    return dump({"file": str(out), "seconds": count / fps, "mb": round(out.stat().st_size / 1e6, 1), **({"joins": joins} if joins else {}),
                  **({"seam": round(seam, 2), "blended": blended} if loop else {}), "renpy": movie})
 
 

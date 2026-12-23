@@ -128,7 +128,11 @@ def review(names: list[str], samples: list[dict], loop: bool, ignore: set[str] =
             p = [s["bones"][c][b] for s in samples]
             v = [[(y - x) / step for x, y in zip(p[i], p[i + 1])] for i in range(n - 1)]
             pairs = [(i, v[i - 1], v[i]) for i in range(1, n - 1)] + ([(0, v[-1], v[0])] if loop else [])
-            i, jump = max(((i, math.dist(a, z)) for i, a, z in pairs), key=lambda x: x[1], default=(0, 0))
+            jumps = {i: math.dist(a, z) for i, a, z in pairs}
+            around = lambda i: [jumps[k] for k in ((i - 2) % (n - 1), (i + 2) % (n - 1)) if k in jumps] if loop else [jumps.get(i - 2, 0), jumps.get(i + 2, 0)]
+            # Cuenta si destaca sobre los cuadros vecinos, o si es enorme de por sí.
+            sudden = {i: j for i, j in jumps.items() if j > 1 or j > 2 * sum(around(i)) / max(1, len(around(i)))}
+            i, jump = max(sudden.items(), key=lambda x: x[1], default=(0, 0))
             # Un gesto rápido y suave cambia de velocidad poco a poco; un salto lo hace en un solo paso.
             if jump > .5:
                 issues.append({"type": "jerk", "id": int(c), "time": round(samples[i]["time"], 2), "detail": f"{name} cambia de velocidad de golpe ({jump:.1f} m/s)"})

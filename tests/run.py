@@ -249,6 +249,47 @@ def test_motor(a, b):
     s.call("tl_seek", time=1); assert far(mid, bones(a)) < .005
 
 
+def test_transicion(a, b):
+    now = lambda t: (lambda r: dict(zip(r["names"], r["samples"][0]["bones"][str(a)])))(s.call("tl_sample", times=str(t)))
+    s.load_pose(a, SIT); s.mark_posture(a, "A"); start = now(0)
+    s.load_pose(a, pose("de pie", "brazos cruzados")); s.call("transform", id=a, position=[-.3, 0, .2])
+    # Animar justo después de cargar una pose no debe cambiarla: antes los brazos quedaban en T.
+    before = now(0)
+    s.add_keys(a, [s.MotionTrack(target="cf_j_waist01", keys=[s.MotionKey(time=0, value=[0, 0, 0]), s.MotionKey(time=1, value=[0, 1, 0])])])
+    knees = {"cf_j_leg01_L", "cf_j_leg01_R"}  # una pierna casi recta admite otra rodilla al activar FK e IK
+    after = now(0)
+    assert far({k: v for k, v in before.items() if k not in knees}, after) < .01 and far(before, after) < .04, far(before, after)
+    s.undo(1); s.mark_posture(a, "B"); end = now(0)
+    r = J(s.transition(a, "A", duration=1.5))
+    assert far(start, now(0)) < .03 and far(end, now(r["duration"])) < .01, (far(start, now(0)), far(end, now(r["duration"])))
+    jerks = [i for i in J(s.check_motion())["issues"] if i["type"] == "jerk"]
+    assert not jerks, jerks
+    fails(s.transition, a, "A"); fails(s.transition, b, "A")
+    s.undo(1); assert far(end, now(0)) < .003
+
+
+def test_gestos(a, b):
+    for i in (a, b): s.load_pose(i, pose("de pie", "brazos sueltos"))
+    now = lambda t: (lambda r: {c: dict(zip(r["names"], v)) for c, v in r["samples"][0]["bones"].items()})(s.call("tl_sample", times=str(t)))
+    s.add_idle([a], "calm", 6, seed=3)
+    ends = now(0)[str(a)], now(6)[str(a)]
+    r = J(s.add_gesture(a, "wave", .5)); up = now(1.6)[str(a)]
+    assert "missed_cm" not in r and up["cf_j_hand_R"][1] > up["cf_j_spine03"][1] + .1
+    s.add_gesture(a, "nod", 3.5)
+    assert far(ends[0], now(0)[str(a)]) < .004 and far(ends[1], now(6)[str(a)]) < .004  # empalma con el bucle
+    shoulder = now(4.2)[str(b)]["cf_j_spine03"]
+    s.undo(1); s.add_gesture(a, "touch", 3, target_id=b, body_part="left_shoulder")
+    assert J(s.check_motion())["loop_gap_mm"] < 4
+    s.add_speech(a, "Hola, ¿qué tal?", time=1)
+    s.undo(1); s.animate_face(a, [s.FaceKey(time=1, expression="laughing")]); s.add_speech(a, "Hola, ¿qué tal?", time=2)
+    f = s.full(a, [0, 1.09, 1.8, 6])
+    assert f[1]["eyes_open"] < .15 and f[2]["mouth_open"] > .4 and abs(f[0]["mouth_open"] - f[3]["mouth_open"]) < .02
+    fails(s.add_gesture, a, "nod", 5.5); fails(s.add_gesture, a, "drink"); fails(s.add_gesture, a, "point")
+    s.export_video("x/bucle", width=320, height=180)
+    v = J(s.export_video("x/gesto", loop=False, after="x/bucle", before="x/bucle", width=320, height=180))
+    assert set(v["joins"]) == {"after", "before"} and "x_gesto_seguido" in v["renpy"], v
+
+
 def test_vida(a, b):
     s.load_pose(a, pose("de pie", "brazos cruzados"))
     s.reach(b, "left_hand", target_id=a, body_part="right_shoulder")

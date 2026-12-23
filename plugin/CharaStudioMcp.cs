@@ -295,6 +295,19 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 return "ok";
             }
             case "pin": return Pin(a);
+            case "full": { OCIChar who = GetChar(a); EnableBoth(who); Work read = delegate { return Full(who); }; return read; }
+            case "hand_shape": return HandShape(a);
+            case "bounds":
+            {
+                ObjectCtrlInfo what;
+                if (!St.dicObjectCtrl.TryGetValue(Int(a, "id"), out what)) throw new ArgumentException("no existe ese id");
+                Bounds box;
+                if (!WorldBounds(what, out box)) throw new ArgumentException("ese objeto no tiene volumen visible");
+                Obj size = new Obj();
+                size["center"] = box.center;
+                size["size"] = box.size;
+                return size;
+            }
             case "animate_ready": return AnimateReady(a);
             case "open_scene": return OpenScene(a);
             case "undo": return Undo(a);
@@ -1418,12 +1431,14 @@ public class CharaStudioMcpBridge : MonoBehaviour
         public OCIChar Char;
         readonly List<OCIChar.BoneInfo> bones = new List<OCIChar.BoneInfo>();
         // Donde pondria el FK hombros y muslos, en el espacio de sus objetivos IK: sirve para que acompanen al torso.
+        readonly OCIChar.IKInfo hips;
         public readonly OCIChar.IKInfo[] Joints = new OCIChar.IKInfo[4];
         public readonly Vector3[] Fk = new Vector3[4];
 
         public BodyFk(OCIChar c)
         {
             Char = c;
+            hips = Ik(c, "cf_j_hips");
             for (int i = 0; i < 4; i++) Joints[i] = Ik(c, JointBones[i]);
             foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
                 if (((int)kv.Value.boneGroup & BodyGroups) != 0) bones.Add(kv.Value);
@@ -1437,6 +1452,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
             if (!Char.oiCharInfo.enableFK || !Char.oiCharInfo.enableIK) return;
             foreach (OCIChar.BoneInfo b in bones)
                 b.guideObject.transformTarget.localRotation = Quaternion.Euler(b.boneInfo.changeAmount.rot);
+            // Con la cadera ya en su sitio el solucionador no tiene que arrastrarla, y el torso no se dobla por el camino.
+            if (IkOn(Char, hips.boneGroup)) hips.boneObject.position = hips.guideObject.transformTarget.position;
             for (int i = 0; i < 4; i++) Fk[i] = Joints[i].guideObject.transformTarget.parent.InverseTransformPoint(Joints[i].boneObject.position);
         }
     }
@@ -1536,6 +1553,12 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     static void ReleaseIk(OCIChar c, int groups)
     {
+        // Los brazos en IK tiran de la columna: al soltarlos se conserva tambien esa curva.
+        bool pulled = false;
+        for (int n = 3; n < 5; n++) if ((groups & (1 << n)) != 0 && IkOn(c, (OIBoneInfo.BoneGroup)(1 << n))) pulled = true;
+        if (pulled)
+            foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
+                if (((int)kv.Value.boneGroup & BodyGroups) == 1) kv.Value.boneInfo.changeAmount.rot = kv.Value.guideObject.transformTarget.localEulerAngles;
         for (int n = 0; n < 5; n++)
         {
             int g = 1 << n;
@@ -3016,6 +3039,21 @@ public class CharaStudioMcpBridge : MonoBehaviour
     // Deja listos los controles que se van a animar, sin cambiar la postura. bones: huesos FK y ik: objetivos IK.
     static object AnimateReady(Args a)
     {
+        // Recien activados FK e IK los huesos aun no estan resueltos: soltar un brazo ahi copiaria la postura en T.
+        bool hooked = false;
+        foreach (BodyFk h in hooks) if (h.Char == GetChar(a)) hooked = true;
+        if (hooked) return AnimateNow(a);
+        EnableBoth(GetChar(a));
+        Work later = delegate
+        {
+            AnimateNow(a);
+            return "ok";
+        };
+        return later;
+    }
+
+    static object AnimateNow(Args a)
+    {
         OCIChar c = GetChar(a);
         Dictionary<string, OCIChar.BoneInfo> map = FkBones(c);
         EnableBoth(c);
@@ -3046,6 +3084,77 @@ public class CharaStudioMcpBridge : MonoBehaviour
             if (free != 0) ReleaseIk(c, free);
         }
         Work after = delegate { return "ok"; };
+        return after;
+    }
+
+    // Estado completo ya resuelto: giros locales y, en el espacio de los objetivos IK, donde esta de verdad cada articulacion.
+    static Obj Full(OCIChar c)
+    {
+        Obj r = new Obj(), fk = new Obj(), seen = new Obj(), ik = new Obj(), hands = new Obj();
+        OICharInfo info = c.oiCharInfo;
+        foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
+        {
+            int g = (int)kv.Value.boneGroup;
+            bool body = (g & BodyGroups) != 0, limb = (g & BodyGroups & ~1) != 0;
+            if (!body && g != (int)OIBoneInfo.BoneGroup.Neck && g != (int)OIBoneInfo.BoneGroup.LeftHand && g != (int)OIBoneInfo.BoneGroup.RightHand) continue;
+            bool own = body ? info.enableFK && !(limb && IkOn(c, (OIBoneInfo.BoneGroup)(g & BodyGroups & ~1)))
+                : info.enableFK && info.activeFK[Array.IndexOf(FKCtrl.parts, kv.Value.boneGroup)];
+            seen[kv.Key] = Quat(kv.Value.guideObject.transformTarget.localRotation); // con IK el solucionador tambien dobla la columna
+            fk[kv.Key] = Quat(own ? Quaternion.Euler(kv.Value.boneInfo.changeAmount.rot) : kv.Value.guideObject.transformTarget.localRotation);
+        }
+        Transform space = null;
+        foreach (OCIChar.IKInfo i in c.listIKTarget)
+        {
+            space = i.guideObject.transformTarget.parent;
+            string n = i.boneObject.name;
+            bool held = n == "cf_j_hips" && IkOn(c, i.boneGroup);
+            ik[n] = new object[] { held ? i.targetInfo.changeAmount.pos : space.InverseTransformPoint(i.boneObject.position),
+                Quat(Quaternion.Inverse(space.rotation) * i.boneObject.rotation) };
+        }
+        foreach (string s in new string[] { "_L", "_R" })
+        {
+            Vector3 fingers = Bone(c, "cf_j_middle01" + s).position - Bone(c, "cf_j_hand" + s).position;
+            hands[s == "_L" ? "left" : "right"] = new object[] { space.InverseTransformDirection(fingers.normalized), space.InverseTransformDirection(PalmNormal(c, s)) };
+        }
+        Transform head = Bone(c, "cf_j_head"), chest = Bone(c, "cf_j_spine03");
+        r["ribs"] = Quat(Bone(c, "cf_j_spine03").localRotation); // sin control FK: depende de la animacion base
+        r["fk"] = fk;
+        r["seen"] = seen;
+        r["ik"] = ik;
+        r["hands"] = hands;
+        r["head"] = new object[] { space.InverseTransformPoint(head.position), space.InverseTransformDirection(head.forward), space.InverseTransformDirection(head.up) };
+        r["chest"] = new object[] { space.InverseTransformPoint(chest.position), space.InverseTransformDirection(chest.forward), space.InverseTransformDirection(chest.up) };
+        r["space"] = new object[] { space.position, Quat(space.rotation), space.lossyScale };
+        r["eyes"] = c.lookAtInfo.targetInfo.changeAmount.pos;
+        r["eyes_open"] = c.charFileStatus.eyesOpenMax;
+        r["mouth_open"] = info.mouthOpen;
+        return r;
+    }
+
+    // Giros de los dedos en una pose de mano, para poder llegar a ella poco a poco. Deja la mano como estaba.
+    static object HandShape(Args a)
+    {
+        OCIChar c = GetChar(a);
+        int lr = Str(a, "side") == "left" ? 0 : 1, old = c.oiCharInfo.handPtn[lr];
+        OIBoneInfo.BoneGroup g = lr == 0 ? OIBoneInfo.BoneGroup.LeftHand : OIBoneInfo.BoneGroup.RightHand;
+        bool fk = c.oiCharInfo.activeFK[Array.IndexOf(FKCtrl.parts, g)];
+        Dictionary<string, Vector3> keep = new Dictionary<string, Vector3>();
+        foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c)) if (kv.Value.boneGroup == g) keep[kv.Key] = kv.Value.boneInfo.changeAmount.rot;
+        if (fk) SetFkGroup(c, g, false);
+        c.ChangeHandAnime(lr, Int(a, "pattern"));
+        Work after = delegate
+        {
+            Obj r = new Obj();
+            Dictionary<string, OCIChar.BoneInfo> map = FkBones(c);
+            foreach (KeyValuePair<string, Vector3> kv in keep) r[kv.Key] = Quat(map[kv.Key].guideObject.transformTarget.localRotation);
+            c.ChangeHandAnime(lr, old);
+            if (fk)
+            {
+                SetFkGroup(c, g, true);
+                foreach (KeyValuePair<string, Vector3> kv in keep) map[kv.Key].boneInfo.changeAmount.rot = kv.Value;
+            }
+            return r;
+        };
         return after;
     }
 
@@ -3102,6 +3211,13 @@ public class CharaStudioMcpBridge : MonoBehaviour
             return null;
         }, delegate { return false; });
         if (!ok) yield break;
+        // Solo se miden huesos: sin dibujar la escena ni esperar a la pantalla va mucho mas rapido.
+        Camera view = St.cameraCtrl.mainCmaera;
+        int oldSync = QualitySettings.vSyncCount, oldRate = Application.targetFrameRate;
+        bool wasOn = view.enabled;
+        view.enabled = false;
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = -1;
         foreach (float time in times)
         {
             if (job.Cancelled || error != null) break;
@@ -3121,6 +3237,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             foreach (KeyValuePair<OCIChar, Transform[]> kv in bones)
             {
                 if (job.Args.ContainsKey("joints") && Int(job.Args, "joints") == kv.Key.objectInfo.dicKey) o["joints"] = Joints(kv.Key);
+                if (job.Args.ContainsKey("full") && Int(job.Args, "full") == kv.Key.objectInfo.dicKey) o["full"] = Full(kv.Key);
                 chars[kv.Key.objectInfo.dicKey.ToString()] = Array.ConvertAll<Transform, object>(kv.Value, delegate(Transform t) { return t.position; });
             }
             List<object> held = new List<object>();
@@ -3145,6 +3262,9 @@ public class CharaStudioMcpBridge : MonoBehaviour
             o["contacts"] = held;
             result.Add(o);
         }
+        view.enabled = wasOn;
+        QualitySettings.vSyncCount = oldSync;
+        Application.targetFrameRate = oldRate;
         Finish(job, delegate
         {
             Tl.Seek(back);
@@ -3180,7 +3300,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         int fps = 30, frames = 0, first = 0, w = 0, h = 0;
         float start = 0f;
         Texture2D tex = null;
-        bool ok = false, mask = Flag(job.Args, "transparent");
+        bool ok = false, mask = Flag(job.Args, "transparent"), hold = Flag(job.Args, "hold");
         List<OCIChar> blinking = new List<OCIChar>(); // el parpadeo al azar romperia el bucle
         Finish(job, delegate
         {
@@ -3215,7 +3335,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
         for (int i = first; i < frames && error == null && !job.Cancelled; i++)
         {
             yield return null;
-            try { Tl.Seek(Mathf.Repeat(start + (float)i / fps, duration)); }
+            // Un clip que no es ciclico espera quieto en su primer instante; el ultimo cuadro no debe dar la vuelta.
+            try { Tl.Seek(hold ? Mathf.Clamp(start + (float)i / fps, 0f, duration) : Mathf.Repeat(start + (float)i / fps, duration)); }
             catch (Exception e) { error = e; break; }
             if (i < 0) continue;
             yield return new WaitForEndOfFrame();
