@@ -507,7 +507,8 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
             entry["card"] = cards.get(o["id"]) or find_card(o)
             if not entry["card"]:
                 notes.append(f"{entry['alias']} ({o['name']}): tarjeta no encontrada; indícala con cards y overwrite=True, o con cast al aplicar")
-            keys = ("anime", "anime_time", "fk", "hip", "ankle", "upright", "eyes_look", "eyes_target", "face", "hands")
+            keys = ("anime", "anime_time", "fk", "hip", "ankle", "upright", "eyes_look", "eyes_target", "face", "hands",
+                    "raw_fk", "raw_ik", "active_ik", "size")
         elif o["kind"] == "item":
             keys = ("item", "colors")
         else:
@@ -623,7 +624,10 @@ def add_saved(o: dict, ids: dict, cast: dict, origin: list, yaw: float, to: list
         call("transform", continued=True, id=id, **where, scale=o["scale"])
         call("pose_state", continued=True, id=id, anime=o["anime"], anime_time=o["anime_time"], eyes_look=o["eyes_look"],
              eyes_target=o["eyes_target"], hip=o.get("hip"), ankle=o.get("ankle"), upright=o.get("upright"),
-             targets=";".join(f"{b}:{vec(r)}" for b, r in o["fk"].items()) if "fk" in o else None)
+             targets=";".join(f"{b}:{vec(r)}" for b, r in o["fk"].items()) if "fk" in o else None,
+             **({"raw_fk": ";".join(f"{b}:{vec(r)}" for b, r in o["raw_fk"].items()),
+                 "raw_ik": ";".join(f"{b}:{vec(p)}:{vec(r)}" for b, (p, r) in o["raw_ik"].items()),
+                 "active_ik": o["active_ik"], "size": vec(o["size"])} if "raw_fk" in o else {}))
         call("face", continued=True, id=id, **o["face"])
         for side, pattern in zip(("left", "right"), o["hands"]):
             if pattern:
@@ -647,6 +651,16 @@ def add_saved(o: dict, ids: dict, cast: dict, origin: list, yaw: float, to: list
 def save_studio_scene() -> str:
     """Guarda la escena completa como archivo propio de CharaStudio (siempre uno nuevo, en UserData/studio/scene)."""
     return call("save_studio_scene")
+
+
+def open_studio_scene(path: str | None = None, backup: bool = True) -> dict:
+    """Abre una escena de CharaStudio (o una nueva, sin path) guardando antes una copia de la actual. Uso interno."""
+    if backup and call("scene")["objects"]:
+        saved = Path(call("save_studio_scene"))
+        folder = saved.parent / "_mcp_copias"
+        folder.mkdir(exist_ok=True)
+        saved.rename(folder / saved.name)
+    return call("open_scene", path=path)
 
 
 @mcp.tool()

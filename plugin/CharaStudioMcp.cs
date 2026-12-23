@@ -16,6 +16,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using Studio;
+using System.Xml;
 using UnityEngine;
 using Args = System.Collections.Generic.Dictionary<string, string>;
 using Obj = System.Collections.Generic.Dictionary<string, object>;
@@ -139,11 +140,20 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     void Update()
     {
+        if (Time.frameCount % 30 == 0 && Singleton<Studio.Studio>.IsInstance()) Tl.HookBodies();
         Job job = null;
         lock (jobs) if (jobs.Count > 0) job = jobs.Dequeue();
         if (job == null || job.Cancelled) return;
         if (job.Cmd == "capture") { StartCoroutine(Capture(job)); return; }
+        if (job.Cmd == "record") { StartCoroutine(Record(job)); return; }
         if (job.Cmd == "capture_views") { StartCoroutine(CaptureViews(job)); return; }
+        StartCoroutine(RunJob(job));
+    }
+
+    // Al final del cuadro los huesos ya estan donde se ven.
+    IEnumerator RunJob(Job job)
+    {
+        yield return new WaitForEndOfFrame();
         Work after = null;
         Finish(job, delegate
         {
@@ -157,8 +167,10 @@ public class CharaStudioMcpBridge : MonoBehaviour
     // Los comandos que miden su resultado esperan a que FK e IK se hayan aplicado.
     static IEnumerator FinishLater(Job job, Work after)
     {
-        for (int i = 0; i < 3; i++) yield return new WaitForEndOfFrame();
+        for (int i = 0; i < 8; i++) yield return new WaitForEndOfFrame(); // las medidas de BonemodX tardan unos 6 en asentarse
         while (Singleton<Map>.IsInstance() && Singleton<Map>.Instance.isLoading && !job.Cancelled) yield return null;
+        while (openDone != null && !openDone() && !job.Cancelled) yield return null;
+        openDone = null;
         for (int i = 0; i < 300 && AnyDead(); i++) yield return null; // al quitar un mapa sus objetos tardan en irse
         Finish(job, after);
     }
@@ -217,7 +229,9 @@ public class CharaStudioMcpBridge : MonoBehaviour
         object res = Execute(cmd, a); // si falla no se guarda nada en el historial
         history.Add(s);
         if (history.Count > MaxHistory) history.RemoveAt(0);
-        return res;
+        if (res is Work) return res;
+        Work settled = delegate { return res; };
+        return settled;
     }
 
     object Execute(string cmd, Args a)
@@ -256,6 +270,13 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "item_colors": return ItemColors(a);
             case "save_studio_scene": return SaveStudioScene();
             case "render": return Render(a);
+            case "guides": return Guides(GetChar(a));
+            case "tl_load": return Tl.Load(Str(a, "xml"));
+            case "tl_info": return Tl.Describe();
+            case "tl_seek": return Tl.SeekTo(Num(Str(a, "time")));
+            case "tl_play": Tl.Call(Flag(a, "on") ? "Play" : "Pause"); return "ok";
+            case "tl_clear": return Tl.Clear(Str(a, "alias"));
+            case "open_scene": return OpenScene(a);
             case "undo": return Undo(a);
             case "camera": return SetCamera(a);
         }
@@ -736,6 +757,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
         if (contacts.Count == 0) throw new ArgumentException("no hay contactos recordados; se crean con reach");
         foreach (Contact k in contacts)
         {
+            // Si ya esta en su sitio no se toca: recolocarlo cambiaria el codo.
+            if (Vector3.Distance(Bone(k.Char, EndBone(k.Limb)).position, k.WorldWrist) < 0.002f) continue;
             EnableBoth(k.Char);
             UseIk(k.Char, (OIBoneInfo.BoneGroup)k.Group);
             OCIChar.IKInfo ik = Ik(k.Char, EndBone(k.Limb));
@@ -975,6 +998,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         Unhook(c);
         DropContact(c, 0);
         if (!PauseCtrl.Load(c, full)) throw new ArgumentException("CharaStudio no pudo leer esa pose");
+        c.animeSpeed = 0f; // la animacion de base seguia moviendo cadera y piernas varios centimetros
         // Muchas poses fijan la falda con valores de otro cuerpo; asi vuelve a caer con su fisica.
         SetFkGroup(c, OIBoneInfo.BoneGroup.Skirt, false);
         return Describe(Int(a, "id"), c);
@@ -1109,6 +1133,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     static void Unhook(OCIChar c)
     {
+        if (c != null) Tl.Mark(c, false);
         for (int i = hooks.Count - 1; i >= 0; i--)
         {
             if (c != null && hooks[i].Char != c && hooks[i].Char.finalIK != null) continue;
@@ -1140,6 +1165,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         {
             Unhook(c);
             hooks.Add(new BodyFk(c));
+            Tl.Mark(c, true);
         }
         if (both)
         {
@@ -1733,6 +1759,18 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 fk[kv.Key] = kv.Value.guideObject.transformTarget.localEulerAngles;
             }
             d["fk"] = fk;
+            // Valores exactos de los controles: solo valen para un cuerpo de la misma talla.
+            Obj raw = new Obj(), ik = new Obj();
+            foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
+                if (fk.ContainsKey(kv.Key)) raw[kv.Key] = kv.Value.boneInfo.changeAmount.rot;
+            foreach (OCIChar.IKInfo i in c.listIKTarget)
+                ik[i.boneObject.name] = new object[] { i.targetInfo.changeAmount.pos, i.targetInfo.changeAmount.rot };
+            d["raw_fk"] = raw;
+            d["raw_ik"] = ik;
+            string on = "";
+            foreach (bool b in info.activeIK) on += b ? "1" : "0";
+            d["active_ik"] = info.enableIK ? on : "";
+            d["size"] = Sizes(c);
             Transform root = c.guideObject.transformTarget;
             Vector3 hip = HipCenter(c), knee = Bone(c, "cf_j_leg01_L").position;
             d["hip"] = root.InverseTransformPoint(hip);
@@ -1756,6 +1794,23 @@ public class CharaStudioMcpBridge : MonoBehaviour
     }
 
     // Aplica una postura guardada: primero como FK puro y, ya visible, la convierte a FK+IK.
+    static List<object> Sizes(OCIChar c)
+    {
+        string[] b = { "cf_j_arm00_L", "cf_j_forearm01_L", "cf_j_hand_L", "cf_j_thigh00_L", "cf_j_leg01_L", "cf_j_leg03_L" };
+        List<object> l = new List<object>();
+        for (int i = 0; i < b.Length - 1; i++)
+            if (i != 2) l.Add(Vector3.Distance(Bone(c, b[i]).position, Bone(c, b[i + 1]).position) / c.guideObject.transformTarget.lossyScale.y);
+        return l;
+    }
+
+    static bool SameSize(OCIChar c, string saved)
+    {
+        string[] s = saved.Split(',');
+        List<object> now = Sizes(c);
+        for (int i = 0; i < now.Count; i++) if (Mathf.Abs((float)now[i] - Num(s[i])) > 0.001f) return false;
+        return true;
+    }
+
     static object PoseState(Args a)
     {
         OCIChar c = GetChar(a);
@@ -1797,6 +1852,22 @@ public class CharaStudioMcpBridge : MonoBehaviour
             Vector3 shift = root.TransformPoint(hip) - HipCenter(c);
             // De pie mandan los pies; sentado o agachado, la cadera.
             if (upright) shift.y = root.position.y + ankle * root.lossyScale.y - LowAnkle(c);
+            if (a.ContainsKey("raw_fk") && SameSize(c, Str(a, "size")))
+            {
+                string active = a.ContainsKey("active_ik") ? a["active_ik"] : "";
+                if (active != "") EnableBoth(c);
+                foreach (string[] t in ParseTargets(a["raw_fk"], null))
+                    if (map.ContainsKey(t[0])) map[t[0]].boneInfo.changeAmount.rot = Vec(t[1]);
+                if (active == "") return "ok";
+                foreach (string[] t in ParseTargets(a["raw_ik"], null))
+                {
+                    ChangeAmount ca = Ik(c, t[0]).targetInfo.changeAmount;
+                    ca.pos = Vec(t[1]);
+                    ca.rot = Vec(t[2]);
+                }
+                for (int i = 0; i < active.Length; i++) SetIkGroup(c, i, active[i] == '1');
+                return "ok";
+            }
             // Se leen antes: EnableBoth deja los huesos un momento en su postura neutra.
             List<Vector3> pos = new List<Vector3>();
             List<Quaternion> rot = new List<Quaternion>();
@@ -1948,6 +2019,302 @@ public class CharaStudioMcpBridge : MonoBehaviour
             RenderTexture.ReleaseTemporary(big);
             RenderTexture.ReleaseTemporary(small);
         }
+    }
+
+    // ---------------------------------------------------------------- Timeline
+
+    // El plugin Timeline se usa por reflexion: sus pistas se leen y escriben con su propio XML.
+    static class Tl
+    {
+        const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        static Type type;
+
+        static Type T
+        {
+            get
+            {
+                if (type == null)
+                    foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+                        if (a.GetName().Name == "Timeline") type = a.GetType("Timeline.Timeline");
+                if (type == null) throw new ArgumentException("falta el plugin Timeline");
+                return type;
+            }
+        }
+
+        static object Self { get { return T.GetField("_self", All).GetValue(null); } }
+
+        static object Get(object o, string field) { return o.GetType().GetField(field, All).GetValue(o); }
+
+        public static object Call(string name, params object[] args)
+        {
+            foreach (MethodInfo m in T.GetMethods(All))
+            {
+                ParameterInfo[] p = m.GetParameters();
+                if (m.Name != name || p.Length != args.Length) continue;
+                bool fits = true;
+                for (int i = 0; i < p.Length; i++) if (args[i] != null && !p[i].ParameterType.IsInstanceOfType(args[i])) fits = false;
+                if (fits) return m.Invoke(m.IsStatic ? null : Self, args);
+            }
+            throw new ArgumentException("esta version de Timeline no tiene " + name);
+        }
+
+        public static List<object> Tracks()
+        {
+            List<object> l = new List<object>();
+            foreach (object o in (IEnumerable)Call("GetAllInterpolables", false)) l.Add(o);
+            return l;
+        }
+
+        // El XML usa "objectId" (id de escena); Timeline espera la posicion en una lista.
+        public static object Load(string xml)
+        {
+            XmlDocument doc = new XmlDocument();
+            doc.LoadXml(xml);
+            List<KeyValuePair<int, ObjectCtrlInfo>> objs = Objects();
+            foreach (XmlNode n in doc.SelectNodes("//interpolable[@objectId]"))
+            {
+                int id = int.Parse(n.Attributes["objectId"].Value), at = -1;
+                for (int i = 0; i < objs.Count; i++) if (objs[i].Key == id) at = i;
+                if (at < 0) throw new ArgumentException("no existe el objeto " + id);
+                XmlAttribute x = doc.CreateAttribute("objectIndex");
+                x.Value = at.ToString();
+                n.Attributes.Append(x);
+            }
+            int before = Tracks().Count, wanted = doc.SelectNodes("//interpolable").Count;
+            Call("SceneLoad", doc.DocumentElement, objs);
+            HookBodies();
+            // Timeline acepta huesos inexistentes y despues falla con ellos.
+            int lost = 0;
+            foreach (object o in Tracks())
+            {
+                string alias = (string)Get(o, "alias");
+                if (alias == null || !alias.StartsWith("mcp:") || !((string)Get(o, "id")).StartsWith("guideObject")) continue;
+                GuideObject g = Get(o, "parameter") as GuideObject;
+                if (g != null) continue;
+                Call("RemoveInterpolable", o);
+                lost++;
+            }
+            if (lost > 0) throw new ArgumentException(lost + " pistas apuntan a un hueso que no existe");
+            int added = Tracks().Count - before;
+            if (added != wanted) throw new ArgumentException("Timeline acepto " + added + " de " + wanted + " pistas");
+            return Describe();
+        }
+
+        public static object Describe()
+        {
+            List<object> l = new List<object>();
+            foreach (object o in Tracks())
+            {
+                Obj d = new Obj();
+                object model = o;
+                ObjectCtrlInfo oci = (ObjectCtrlInfo)Get(o, "oci");
+                if (oci != null) d["object"] = oci.objectInfo.dicKey;
+                d["type"] = Get(model, "id");
+                d["name"] = o.GetType().GetProperty("name", All).GetValue(o, null);
+                d["alias"] = Get(o, "alias");
+                List<object> times = new List<object>();
+                foreach (object k in ((IDictionary)Get(o, "keyframes")).Keys) times.Add(k);
+                d["times"] = times;
+                l.Add(d);
+            }
+            Obj r = new Obj();
+            r["tracks"] = l;
+            r["duration"] = Duration;
+            r["time"] = T.GetField("_playbackTime", All).GetValue(Self);
+            r["playing"] = T.GetField("_isPlaying", All).GetValue(Self);
+            return r;
+        }
+
+        static bool Available
+        {
+            get
+            {
+                if (type == null && Array.Find(AppDomain.CurrentDomain.GetAssemblies(),
+                    delegate(Assembly a) { return a.GetName().Name == "Timeline"; }) == null) return false;
+                return Self != null;
+            }
+        }
+
+        const string Marker = "mcp:torso";
+
+        // Pista desactivada que se guarda con la escena: al reabrirla indica que el personaje necesita BodyFk.
+        // Va en un dedo del pie porque ahi no choca con ninguna animacion.
+        public static void Mark(OCIChar c, bool on)
+        {
+            if (!Available) return;
+            object found = null;
+            foreach (object o in Tracks()) if (Get(o, "oci") == c && (string)Get(o, "alias") == Marker) found = o;
+            if (on == (found != null)) return;
+            if (!on)
+            {
+                Call("RemoveInterpolable", found);
+                return;
+            }
+            OCIChar.BoneInfo b = FkBones(c)["cf_j_toes_L"];
+            Quaternion q = Quaternion.Euler(b.boneInfo.changeAmount.rot);
+            Load(string.Format(CultureInfo.InvariantCulture, "<root><interpolable enabled=\"false\" owner=\"Timeline\" id=\"guideObjectRot\" "
+                + "objectId=\"{0}\" guideObjectPath=\"{1}\" bgColorR=\"0.5\" bgColorG=\"0.5\" bgColorB=\"0.5\" alias=\"{2}\">"
+                + "<keyframe time=\"0\" valueX=\"{3}\" valueY=\"{4}\" valueZ=\"{5}\" valueW=\"{6}\">"
+                + "<curveKeyframe time=\"0\" value=\"0\" inTangent=\"0\" outTangent=\"0\" />"
+                + "<curveKeyframe time=\"1\" value=\"1\" inTangent=\"0\" outTangent=\"0\" /></keyframe></interpolable></root>",
+                c.objectInfo.dicKey, PathFrom(c.guideObject.transformTarget, b.guideObject.transformTarget), Marker, q.x, q.y, q.z, q.w));
+        }
+
+        // Las pistas del MCP en columna u hombros necesitan BodyFk, que no se guarda con la escena.
+        public static void HookBodies()
+        {
+            if (!Available) return;
+            foreach (object o in Tracks())
+            {
+                OCIChar c = Get(o, "oci") as OCIChar;
+                string alias = (string)Get(o, "alias");
+                if (c == null || alias == null || !alias.StartsWith("mcp:") || !c.oiCharInfo.enableFK || !c.oiCharInfo.enableIK) continue;
+                bool hooked = false;
+                foreach (BodyFk h in hooks) if (h.Char == c) hooked = true;
+                if (hooked) continue;
+                GuideObject g = Get(o, "parameter") as GuideObject;
+                foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c))
+                    if (g != null && kv.Value.guideObject == g && ((int)kv.Value.boneGroup & BodyGroups) != 0) hooked = true;
+                if (hooked) hooks.Add(new BodyFk(c));
+            }
+        }
+
+        public static float Duration { get { return (float)T.GetField("_duration", All).GetValue(Self); } }
+
+        public static void Seek(float time) { Call("Seek", time); Call("Interpolate", true); Call("Interpolate", false); }
+
+        public static object SeekTo(float time)
+        {
+            Seek(time);
+            Work after = delegate { return "ok"; };
+            return after;
+        }
+
+        // Borra solo las pistas cuyo alias empieza asi; las del usuario no se tocan.
+        public static object Clear(string alias)
+        {
+            int n = 0;
+            foreach (object o in Tracks())
+            {
+                string s = (string)Get(o, "alias");
+                if (s == null || !s.StartsWith(alias) || s == Marker) continue;
+                Call("RemoveInterpolable", o);
+                n++;
+            }
+            return n;
+        }
+    }
+
+    // Ruta que Timeline usa para identificar cada hueso FK y objetivo IK.
+    static object Guides(OCIChar c)
+    {
+        Obj fk = new Obj(), ik = new Obj();
+        Transform root = c.guideObject.transformTarget;
+        foreach (KeyValuePair<string, OCIChar.BoneInfo> kv in FkBones(c)) fk[kv.Key] = PathFrom(root, kv.Value.guideObject.transformTarget);
+        foreach (OCIChar.IKInfo i in c.listIKTarget) ik[i.boneObject.name] = PathFrom(root, i.guideObject.transformTarget);
+        Obj r = new Obj();
+        r["fk"] = fk;
+        r["ik"] = ik;
+        return r;
+    }
+
+    static string PathFrom(Transform root, Transform t)
+    {
+        string s = t.name;
+        for (t = t.parent; t != null && t != root; t = t.parent) s = t.name + "/" + s;
+        return s;
+    }
+
+    // Graba la animacion cuadro a cuadro con reloj fijo, para que pelo y ropa se muevan igual en cada toma.
+    IEnumerator Record(Job job)
+    {
+        string dir = null;
+        int fps = 30, frames = 0, first = 0, w = 0, h = 0;
+        float start = 0f;
+        Texture2D tex = null;
+        bool ok = false;
+        Finish(job, delegate
+        {
+            RequireReady();
+            dir = Str(job.Args, "dir");
+            if (!Directory.Exists(dir)) throw new ArgumentException("no existe la carpeta de cuadros");
+            fps = Mathf.Clamp(Int(job.Args, "fps"), 5, 60);
+            frames = Mathf.Clamp(Int(job.Args, "frames"), 1, 1800);
+            first = -Mathf.Clamp(Int(job.Args, "prewarm"), 0, 1800);
+            start = Num(Str(job.Args, "start"));
+            w = Mathf.Clamp(Int(job.Args, "width"), 64, 1920);
+            h = Mathf.Clamp(Int(job.Args, "height"), 64, 1920);
+            Tl.Call("Pause");
+            tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            ok = true;
+            return null;
+        }, delegate { return false; });
+        if (!ok) yield break;
+
+        Camera cam = St.cameraCtrl.mainCmaera;
+        int oldRate = Time.captureFramerate;
+        Exception error = null;
+        float duration = Tl.Duration;
+        Time.captureFramerate = fps;
+        for (int i = first; i < frames && error == null && !job.Cancelled; i++)
+        {
+            yield return null;
+            try { Tl.Seek(Mathf.Repeat(start + (float)i / fps, duration)); }
+            catch (Exception e) { error = e; break; }
+            if (i < 0) continue;
+            yield return new WaitForEndOfFrame();
+            int oldMask = cam.cullingMask;
+            RenderTexture oldTarget = cam.targetTexture;
+            try
+            {
+                cam.cullingMask = oldMask & ~LayerMask.GetMask("Studio/Col", "Studio/Select");
+                Shoot(cam, tex);
+                File.WriteAllBytes(Path.Combine(dir, "f" + i.ToString("0000") + ".png"), tex.EncodeToPNG());
+            }
+            catch (Exception e) { error = e; }
+            finally
+            {
+                cam.cullingMask = oldMask;
+                cam.targetTexture = oldTarget;
+            }
+        }
+        Time.captureFramerate = oldRate;
+        Destroy(tex);
+        Finish(job, delegate
+        {
+            if (error != null) throw error;
+            return frames;
+        });
+    }
+
+    // Reemplaza la escena abierta; el servidor guarda antes una copia.
+    object OpenScene(Args a)
+    {
+        bool blank = !a.ContainsKey("path"); // sin ruta: escena nueva
+        string dir = Path.GetFullPath(Path.Combine(root, "UserData/studio/scene")) + Path.DirectorySeparatorChar;
+        string full = blank ? dir : Path.GetFullPath(Path.Combine(dir, a["path"]));
+        if (!blank && (!full.StartsWith(dir, StringComparison.OrdinalIgnoreCase) || !File.Exists(full)))
+            throw new ArgumentException("no existe esa escena");
+        Unhook(null);
+        contacts.Clear();
+        history.Clear();
+        created.Clear();
+        cards.Clear();
+        bool done = false;
+        StartCoroutine(Loading(full, delegate { done = true; }));
+        Work after = delegate { return Scene(); };
+        openDone = delegate { return done; };
+        return after;
+    }
+
+    static Check openDone;
+
+    IEnumerator Loading(string full, Action done)
+    {
+        if (full.EndsWith(Path.DirectorySeparatorChar.ToString())) St.InitScene(false);
+        else yield return StartCoroutine(St.LoadSceneCoroutine(full));
+        for (int i = 0; i < 90; i++) yield return null; // los plugins (Timeline entre ellos) cargan lo suyo despues
+        done();
     }
 
     // ---------------------------------------------------------------- geometria

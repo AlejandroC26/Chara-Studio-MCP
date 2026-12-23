@@ -1,0 +1,56 @@
+{
+ "retrato": [
+  {
+   "file": "2.png",
+   "why": "mirada directa, hombros sueltos"
+  },
+  {
+   "file": "CharaStudio-2026-09-11-21-58-24-Render.png",
+   "why": "cabeza ladeada, fondo con profundidad"
+  },
+  {
+   "file": "CharaStudio-2026-10-12-21-27-50-Render.png",
+   "why": "mano en primer plano, gesto pensativo"
+  },
+  {
+   "file": "CharaStudio-2026-10-17-19-58-25-Render.png",
+   "why": "mano al pecho, luz de ventana"
+  }
+ ],
+ "medio": [
+  {
+   "file": "CharaStudio-2026-09-04-21-18-40-Render.png",
+   "why": "brazos cruzados con peso en una pierna"
+  },
+  {
+   "file": "CharaStudio-2026-09-08-22-36-25-Render.png",
+   "why": "palma abierta al hablar, vista sobre la cabeza"
+  },
+  {
+   "file": "CharaStudio-2026-09-10-20-59-05-Render.png",
+   "why": "sentado, brazo sobre el respaldo"
+  },
+  {
+   "file": "CharaStudio-2026-11-14-22-25-58-Render.png",
+   "why": "mano en la cara y otra en la cadera"
+  }
+ ],
+ "dos_personajes": [
+  {
+   "file": "6.png",
+   "why": "gesto de sorpresa y torso girado"
+  },
+  {
+   "file": "CharaStudio-2026-09-26-10-53-20-Render.png",
+   "why": "comida en mesa, miradas cruzadas"
+  },
+  {
+   "file": "CharaStudio-2026-10-03-21-50-45-Render.png",
+   "why": "contacto en la cara, objetos en primer plano"
+  },
+  {
+   "file": "CharaStudio-2026-10-13-20-51-31-Render.png",
+   "why": "abrazo con las manos apoyadas"
+  }
+ ]
+}
