@@ -39,6 +39,8 @@ Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
 | `export_image` | Exportar a WebP en la carpeta de imágenes de Wired Dreams, con fondo o transparente |
 | `add_keys` | Animar huesos, manos, pies, cuerpo, ojos, boca o cámara con claves de Timeline |
 | `bake_contacts` | Hacer que manos y pies sigan a su apoyo durante el movimiento |
+| `add_idle` | Bucle vivo: respiración, balanceo, parpadeo, mirada, cabeza y dedos, según el ánimo |
+| `export_video` | WebM VP8 a 30 fps como los del juego, con costura limpia; también transparente |
 | `list_tracks`, `clear_tracks`, `preview` | Ver y quitar pistas del MCP; reproducir |
 | `capture_motion`, `check_motion` | Hoja de instantes; tirones, pies que patinan, contactos que resbalan y cierre del bucle |
 | `undo` | Deshacer hasta 30 cambios del MCP |
@@ -111,9 +113,19 @@ Orden: escena lista → `add_keys` (con `loop=True` para un bucle) → `bake_con
 - `undo` incluye las pistas del MCP. `clear_tracks` vuelve antes al instante 0.
 - `animation.py` escribe el XML. El comando interno `record` graba cuadro a cuadro con reloj fijo y `ffmpeg` lo convierte a WebM.
 
+### Bucles vivos
+
+`add_idle` (en `idle.py`) da a cada componente sus propios huesos y pocas claves, para retocarlo por separado: el pecho en
+`cf_j_spine02` y hombros, el balanceo en `body` y `cf_j_spine01`, la cabeza en `cf_j_head`. Las manos que ya descansan sobre
+el propio cuerpo quedan fijadas a él. Apaga el parpadeo automático, que al ser aleatorio rompería el bucle.
+
+`export_video` graba en `videos/` y solo con `to_game=True` en `game/video`. Los transparentes llevan la máscara al lado
+(`side_mask=True` en Ren'Py); ambos tipos están comprobados en Ren'Py 8.5.2. `tests/loops.py` genera los tres de muestra.
+La animación no se guarda con `save_scene`: usa `save_studio_scene`.
+
 ## Pruebas
 
-`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos siete minutos; ejecuta una por nombre para ir más rápido). Trabajan en una escena
+`.venv\Scripts\python tests/run.py [nombre]` con CharaStudio abierto (unos ocho minutos; ejecuta una por nombre para ir más rápido). Trabajan en una escena
 nueva; la que tengas abierta se guarda antes en `UserData/studio/scene/_mcp_copias`.
 `tests/baseline.py` monta las tres escenas de comparación; `tests/before/` guarda cómo se veían antes de mejorar.
 `tests/improved.py` las monta con las herramientas de naturalidad.

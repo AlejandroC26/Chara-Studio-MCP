@@ -3,6 +3,7 @@ import json, math, os, sys, tempfile, time, traceback
 from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp(prefix="charamcp_"))
+os.environ["VIDEO_DIR"] = os.environ["DRAFTS_DIR"] = str(TMP / "video")
 os.environ["SCENES_DIR"], os.environ["EXPORT_DIR"] = str(TMP / "scenes"), str(TMP / "images")
 (TMP / "images").mkdir()
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -246,6 +247,30 @@ def test_motor(a, b):
     s.undo(1)
     reopen()
     s.call("tl_seek", time=1); assert far(mid, bones(a)) < .005
+
+
+def test_vida(a, b):
+    s.load_pose(a, pose("de pie", "brazos cruzados"))
+    s.reach(b, "left_hand", target_id=a, body_part="right_shoulder")
+    s.look_at(a, target_id=b, head=False)
+    before, face = (bones(a), bones(b)), dump(a)["face"]
+    s.add_keys(b, [s.MotionTrack(target="cf_j_head", keys=[s.MotionKey(time=0, value=[0, 0, 0]), s.MotionKey(time=2, value=[6, 0, 0])])], duration=4, loop=True)
+    own = [t for t in J(s.list_tracks())["tracks"] if t["track"] == "cf_j_head"]
+    r = J(s.add_idle(seed=5))
+    tracks = J(s.list_tracks())["tracks"]
+    assert r["duration"] == 4 and own[0] in tracks  # respeta lo ya animado
+    assert {"eyes", "eyes_open", "body", "cf_j_spine02"} <= {t["track"] for t in tracks if t["id"] == a}
+    assert not dump(a)["face"]["blink"]
+    m = J(s.check_motion())
+    assert m["loop_gap_mm"] < 2 and not [i for i in m["issues"] if i["type"] in ("jerk", "foot_slide", "loop_open")], m
+    s.add_idle(seed=6); assert len(J(s.list_tracks())["tracks"]) <= len(tracks) + 6  # otra variante reemplaza a la anterior
+    s.undo(2)
+    assert [t["track"] for t in J(s.list_tracks())["tracks"]] == ["cf_j_head"] and dump(a)["face"] == face
+    assert far(before[0], bones(a)) < .003 and far(before[1], bones(b)) < .003
+    s.add_idle([a], "nervous", seed=5)
+    v = J(s.export_video("x/uno", width=320, height=180))
+    assert v["seconds"] == 4 and v["seam"] < 1.8 and Path(v["file"]).stat().st_size > 5000, v
+    fails(s.export_video, "x/uno"); fails(s.export_video, "../x")
 
 
 if __name__ == "__main__":

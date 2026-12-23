@@ -133,7 +133,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             if (eq > 0) job.Args[pair.Substring(0, eq)] = Uri.UnescapeDataString(pair.Substring(eq + 1));
         }
         lock (jobs) jobs.Enqueue(job);
-        if (job.Done.WaitOne(JobTimeoutMs, false)) return job.Response;
+        if (job.Done.WaitOne(job.Cmd == "record" ? 900000 : JobTimeoutMs, false)) return job.Response;
         job.Cancelled = true;
         return Fail("CharaStudio no respondio a tiempo (puede estar cargando)");
     }
@@ -286,6 +286,15 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "tl_play": Tl.Call(Flag(a, "on") ? "Play" : "Pause"); return "ok";
             case "tl_clear": return Tl.Clear(Str(a, "alias"), a.ContainsKey("id") ? Int(a, "id") : -1);
             case "joints": return Joints(GetChar(a));
+            case "look_front":
+            {
+                // Mirar al frente equivale a un objetivo lejano justo delante de la cabeza.
+                OCIChar c = GetChar(a);
+                c.ChangeLookEyesPtn(4, false);
+                c.lookAtInfo.targetInfo.changeAmount.pos = new Vector3(0f, 0.1f, 1.5f);
+                return "ok";
+            }
+            case "pin": return Pin(a);
             case "animate_ready": return AnimateReady(a);
             case "open_scene": return OpenScene(a);
             case "undo": return Undo(a);
@@ -2613,7 +2622,6 @@ public class CharaStudioMcpBridge : MonoBehaviour
         Work after = delegate
         {
             Camera cam = St.cameraCtrl.mainCmaera;
-            List<MonoBehaviour> effects = new List<MonoBehaviour>();
             RenderTexture oldTarget = cam.targetTexture, oldActive = RenderTexture.active;
             int oldMask = cam.cullingMask;
             Color oldColor = cam.backgroundColor;
@@ -2631,21 +2639,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 string color = Convert.ToBase64String(tex.EncodeToPNG());
                 if (!mask) return color;
 
-                foreach (MonoBehaviour m in cam.GetComponents<MonoBehaviour>())
-                    if (m != null && m.enabled && m.GetType().GetMethod("OnRenderImage",
-                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) != null) effects.Add(m);
-                foreach (MonoBehaviour m in effects) m.enabled = false;
-                Shoot(cam, tex);
-                Color32[] o = tex.GetPixels32();
-                cam.backgroundColor = Color.white;
-                Shoot(cam, tex);
-                Color32[] l = tex.GetPixels32();
-                for (int i = 0; i < o.Length; i++)
-                {
-                    byte v = (byte)(255 - Mathf.Clamp(l[i].g - o[i].g, 0, 255));
-                    o[i] = new Color32(v, v, v, 255);
-                }
-                tex.SetPixels32(o);
+                ShootMask(cam, tex);
                 return color + "," + Convert.ToBase64String(tex.EncodeToPNG());
             }
             finally
@@ -2654,13 +2648,38 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 cam.cullingMask = oldMask;
                 cam.backgroundColor = oldColor;
                 cam.clearFlags = oldFlags;
-                foreach (MonoBehaviour m in effects) m.enabled = true;
                 foreach (OCIChar c in blinking) if (Alive(c)) c.ChangeBlink(true);
                 RenderTexture.active = oldActive;
                 Destroy(tex);
             }
         };
         return after;
+    }
+
+    // Deja en tex la opacidad: compara el mismo cuadro sobre negro y sobre blanco, sin efectos de imagen.
+    static void ShootMask(Camera cam, Texture2D tex)
+    {
+        List<MonoBehaviour> effects = new List<MonoBehaviour>();
+        foreach (MonoBehaviour m in cam.GetComponents<MonoBehaviour>())
+            if (m != null && m.enabled && m.GetType().GetMethod("OnRenderImage",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) != null) effects.Add(m);
+        try
+        {
+            foreach (MonoBehaviour m in effects) m.enabled = false;
+            cam.backgroundColor = Color.black;
+            Shoot(cam, tex);
+            Color32[] o = tex.GetPixels32();
+            cam.backgroundColor = Color.white;
+            Shoot(cam, tex);
+            Color32[] l = tex.GetPixels32();
+            for (int i = 0; i < o.Length; i++)
+            {
+                byte v = (byte)(255 - Mathf.Clamp(l[i].g - o[i].g, 0, 255));
+                o[i] = new Color32(v, v, v, 255);
+            }
+            tex.SetPixels32(o);
+        }
+        finally { foreach (MonoBehaviour m in effects) m.enabled = true; }
     }
 
     static void Shoot(Camera cam, Texture2D tex)
@@ -2980,6 +2999,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
         Obj r = new Obj();
         r["fk"] = fk;
         r["ik"] = ik;
+        Transform eyes = c.lookAtInfo.guideObject.transformTarget;
+        if (eyes.IsChildOf(root)) r["eyes"] = PathFrom(root, eyes);
         return r;
     }
 
@@ -3012,6 +3033,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             if (!map.ContainsKey(n)) throw new ArgumentException("hueso FK desconocido: " + n);
             int g = (int)map[n].boneGroup;
             if ((g & BodyGroups) == 0) UseFk(c, (OIBoneInfo.BoneGroup)g);
+            else if (n.StartsWith("cf_j_shoulder")) torso = true; // la clavicula no suelta la mano apoyada
             else if ((g & BodyGroups & ~1) != 0) ReleaseIk(c, g & BodyGroups & ~1);
             else torso = true;
         }
@@ -3023,6 +3045,28 @@ public class CharaStudioMcpBridge : MonoBehaviour
             foreach (Contact k in contacts) if (k.Char == c) free &= ~k.Group;
             if (free != 0) ReleaseIk(c, free);
         }
+        Work after = delegate { return "ok"; };
+        return after;
+    }
+
+    // Fija la mano donde esta ahora, respecto a otro hueso del mismo cuerpo, sin cambiar la postura.
+    static object Pin(Args a)
+    {
+        OCIChar c = GetChar(a);
+        Transform hand = Bone(c, EndBone(Str(a, "limb"))), anchor = Bone(c, Str(a, "bone"));
+        Contact k = new Contact();
+        k.Char = c;
+        k.Limb = Str(a, "limb");
+        k.Target = c;
+        k.Anchor = anchor;
+        k.Wrist = anchor.InverseTransformPoint(hand.position);
+        EnableBoth(c);
+        OCIChar.IKInfo ik = Ik(c, EndBone(k.Limb));
+        k.Group = (int)ik.boneGroup;
+        UseIk(c, ik.boneGroup);
+        k.Rot = Quaternion.Inverse(anchor.rotation) * ik.guideObject.transformTarget.rotation;
+        DropContact(c, k.Group);
+        contacts.Add(k);
         Work after = delegate { return "ok"; };
         return after;
     }
@@ -3136,7 +3180,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
         int fps = 30, frames = 0, first = 0, w = 0, h = 0;
         float start = 0f;
         Texture2D tex = null;
-        bool ok = false;
+        bool ok = false, mask = Flag(job.Args, "transparent");
+        List<OCIChar> blinking = new List<OCIChar>(); // el parpadeo al azar romperia el bucle
         Finish(job, delegate
         {
             RequireReady();
@@ -3150,6 +3195,13 @@ public class CharaStudioMcpBridge : MonoBehaviour
             h = Mathf.Clamp(Int(job.Args, "height"), 64, 1920);
             Tl.Call("Pause");
             tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            foreach (KeyValuePair<int, ObjectCtrlInfo> kv in Objects())
+            {
+                OCIChar c = kv.Value as OCIChar;
+                if (c == null || !c.charFileStatus.eyesBlink) continue;
+                c.ChangeBlink(false);
+                blinking.Add(c);
+            }
             ok = true;
             return null;
         }, delegate { return false; });
@@ -3169,20 +3221,35 @@ public class CharaStudioMcpBridge : MonoBehaviour
             yield return new WaitForEndOfFrame();
             int oldMask = cam.cullingMask;
             RenderTexture oldTarget = cam.targetTexture;
+            Color oldColor = cam.backgroundColor;
+            CameraClearFlags oldFlags = cam.clearFlags;
             try
             {
                 cam.cullingMask = oldMask & ~LayerMask.GetMask("Studio/Col", "Studio/Select");
+                if (mask)
+                {
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    cam.backgroundColor = Color.black;
+                }
                 Shoot(cam, tex);
                 File.WriteAllBytes(Path.Combine(dir, "f" + i.ToString("0000") + ".png"), tex.EncodeToPNG());
+                if (mask)
+                {
+                    ShootMask(cam, tex);
+                    File.WriteAllBytes(Path.Combine(dir, "m" + i.ToString("0000") + ".png"), tex.EncodeToPNG());
+                }
             }
             catch (Exception e) { error = e; }
             finally
             {
                 cam.cullingMask = oldMask;
                 cam.targetTexture = oldTarget;
+                cam.backgroundColor = oldColor;
+                cam.clearFlags = oldFlags;
             }
         }
         Time.captureFramerate = oldRate;
+        foreach (OCIChar c in blinking) if (Alive(c)) c.ChangeBlink(true);
         Destroy(tex);
         Finish(job, delegate
         {

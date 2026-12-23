@@ -48,6 +48,23 @@ def flow(keys: list[tuple], loop: bool, step: float = .1) -> list[tuple]:
     return out + [keys[-1]]
 
 
+def wrap(keys: list[tuple], duration: float) -> tuple[list[tuple], list]:
+    """Cierra un ciclo cuyas claves no caen en 0: parte la curva suave que cruza la costura en dos mitades exactas.
+    Devuelve las claves, con una en 0 y otra en duration, y la curva de cada una."""
+    (tl, a), (tf, b) = keys[-1], keys[0]
+    if tf < 1e-4:
+        return keys + [(duration, b)], [SMOOTH] * (len(keys) + 1)
+    span = tf + duration - tl
+    u = (duration - tl) / span
+    if u < 1e-4:
+        return [(0.0, a), *keys], [SMOOTH] * (len(keys) + 1)
+    s, slope = 3 * u * u - 2 * u**3, 6 * u - 6 * u * u
+    mid = [x + (y - x) * s for x, y in zip(a, b)]
+    before = ((0, 0, 0, 0), (1, 1, slope * u / max(s, 1e-6), 0))
+    after = ((0, 0, 0, slope * (1 - u) / max(1 - s, 1e-6)), (1, 1, 0, 0))
+    return [(0.0, mid), *keys, (duration, mid)], [after, *[SMOOTH] * (len(keys) - 1), before, SMOOTH]
+
+
 def simplify(keys: list[tuple], tolerance: float) -> list[tuple]:
     """Quita las claves que una línea recta ya explica (Ramer-Douglas-Peucker en el tiempo)."""
     if len(keys) < 3:

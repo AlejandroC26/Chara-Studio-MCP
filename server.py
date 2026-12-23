@@ -7,23 +7,29 @@ import math
 import re
 import os
 import random
+import shutil
 import socket
+import subprocess
+import tempfile
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
 
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from PIL import Image as Picture, ImageDraw, ImageMath
+from PIL import Image as Picture, ImageChops, ImageDraw, ImageMath, ImageStat
 from pydantic import BaseModel, Field
 
 import animation as an
+import idle
 import looks
 import poses
 
 KOIKATSU_DIR = Path(os.environ.get("KOIKATSU_DIR", r"D:\Juegos\Koikatsu"))
 ENDPOINT = KOIKATSU_DIR / "BepInEx" / "config" / "CharaStudioMcp.endpoint"
 SCENES = Path(os.environ.get("SCENES_DIR", Path(__file__).parent / "scenes"))
+VIDEO_DIR = Path(os.environ.get("VIDEO_DIR", r"D:\Juegos\Proyectos\Wired Dreams\game\video"))
+DRAFTS = Path(os.environ.get("DRAFTS_DIR", Path(__file__).parent / "videos"))
 EXPORT_DIR = Path(os.environ.get("EXPORT_DIR", r"D:\Juegos\Proyectos\Wired Dreams\game\images"))
 
 Vec3 = Annotated[list[float], Field(min_length=3, max_length=3, description="[x, y, z]")]
@@ -36,7 +42,7 @@ mcp = MCPServer(
         "Controla la escena abierta en CharaStudio (Koikatsu). Ejes de Unity: Y arriba, "
         "rotaciones en grados, distancias en metros. Orden para escenas con varios personajes: "
         "1) load_pose, 2) place_relative o sit_on, 3) reach para los contactos, 4) look_at, "
-        "5) set_expression, set_hand y attach para los detalles, 6) check_scene y capture_views para revisar y corregir; undo si algo empeora, 7) add_props para dar vida al fondo, frame_shot para encuadrar y, al final, apply_look para la luz. Para animar: add_keys, bake_contacts si hay contactos, check_motion y capture_motion. Flujo para poses: busca una pose guardada parecida, cárgala, "
+        "5) set_expression, set_hand y attach para los detalles, 6) check_scene y capture_views para revisar y corregir; undo si algo empeora, 7) add_props para dar vida al fondo, frame_shot para encuadrar y, al final, apply_look para la luz. Para un bucle vivo: add_idle, check_motion y export_video. Para animar a mano: add_keys, bake_contacts si hay contactos, check_motion y capture_motion. Flujo para poses: busca una pose guardada parecida, cárgala, "
         "ajústala con set_ik (manos, pies, cuerpo) o set_fk (rotación de huesos) y revisa cada "
         "cambio con capture. Usa get_rig para conocer los nombres de los huesos y sus valores."
     ),
@@ -133,7 +139,7 @@ def call(cmd: str, **args):
         pairs.append(f"{k}={quote(str(v), safe='')}")
     try:
         with socket.create_connection(("127.0.0.1", int(port)), timeout=5) as s:
-            s.settimeout(130)
+            s.settimeout(910 if cmd == "record" else 130)
             s.sendall(f"{token}\t{cmd}\t{'&'.join(pairs)}\n".encode())
             with s.makefile("rb") as f:
                 line = f.readline()
@@ -963,7 +969,7 @@ class MotionKey(BaseModel):
 
 
 class MotionTrack(BaseModel):
-    target: str = Field(description="Hueso FK de get_rig (gira), left_hand/right_foot/left_elbow/body... (IK), root, eyes_open, mouth_open o camera_fov")
+    target: str = Field(description="Hueso FK de get_rig (gira), left_hand/right_foot/left_elbow/body... (IK), root, eyes (a dónde mira), eyes_open, mouth_open o camera_fov")
     keys: list[MotionKey] = Field(min_length=1)
     property: Literal["rotation", "position"] | None = Field(None, description="Por defecto, giro en huesos y posición en IK y root")
     ease: Literal[*an.EASES, "flow"] = Field("smooth", description="flow pasa por las claves sin detenerse")
@@ -988,6 +994,15 @@ def add_keys(id: int | None, tracks: list[MotionTrack], duration: Annotated[floa
     Hombros y muslos acompañan solos al torso (pistas "sigue ..."). Los pies y manos con IK se quedan en su sitio aunque muevas body o la columna; los contactos con algo que se mueve
     necesitan después bake_contacts. Revisa con capture_motion y check_motion. Un solo undo.
     """
+    call("apply_scene")  # punto de deshacer
+    try:
+        return animate(id, tracks, duration, loop, relative)
+    except (ToolError, KeyError) as e:
+        call("undo", steps=1)
+        raise e if isinstance(e, ToolError) else ToolError(f"Falta el dato {e} para animar eso.")
+
+
+def animate(id: int | None, tracks: list[MotionTrack], duration: float | None, loop: bool, relative: bool = True) -> str:
     info = timeline()
     length = duration or max([info["duration"] if mine(info) else 0] + [k.time for t in tracks for k in t.keys]) or 4.0
     if any(k.time > length for t in tracks for k in t.keys):
@@ -1009,6 +1024,10 @@ def add_keys(id: int | None, tracks: list[MotionTrack], duration: Annotated[floa
             raise ToolError("Un ítem o una luz solo admite root.")
         if t.target in VALUES:
             plan.append((t, VALUES[t.target][0], None, 1)); continue
+        if t.target == "eyes":
+            if state["eyes_look"] != 4:
+                raise ToolError("Para animar la mirada, fíjala antes en un punto con look_at.")
+            plan.append((t, "guideObjectPos", "eyes", 3)); continue
         if ik:
             if prop == "rotation" and not t.target.endswith(("hand", "foot")):
                 raise ToolError(f"{t.target} solo admite position.")
@@ -1023,61 +1042,63 @@ def add_keys(id: int | None, tracks: list[MotionTrack], duration: Annotated[floa
             raise ToolError(f"{t.target}: cada valor debe tener {size} número(s).")
         if len({k.time for k in t.keys}) != len(t.keys):
             raise ToolError(f"{t.target}: hay dos claves en el mismo instante.")
-    call("animate_ready" if person else "apply_scene", id=id, bones=",".join(bones) or None, ik=",".join(limbs) or None)
-    try:
-        if person:
-            if not any(t.get("object") == id for t in mine(info)): rest[(id, "joints")] = call("joints", id=id)
-            state = next(o for o in call("dump")["objects"] if o["id"] == id)
-            guides = call("guides", id=id)
-        existing = {(t.get("object"), t["type"], t.get("path")): t.get("first") for t in mine(info)}
-        out = []
-        for t, kind, where, _ in plan:
-            path = where
-            if isinstance(where, tuple):
-                path = guides[where[0]].get(where[1])
-                if path is None:
-                    raise ToolError(f"{t.target} no existe; mira get_rig.")
-            spin, key = kind.endswith("Rot"), (id if state else None, kind, path)
-            base = rest.get(key, existing[key]) if key in existing else None
-            if base is None:
-                if kind == "cameraFOV": base = call("scene")["camera"]["fov"]
-                elif t.target in VALUES: base = state["face"][VALUES[t.target][1]]
-                elif where == "": base = state["rotation" if spin else "position"]
-                elif where[0] == "fk": base = state["raw_fk"][t.target]
-                else: base = state["raw_ik"][where[1]][int(spin)]
-            if spin and len(base) == 3:
-                base = an.quaternion(base)
-            rest[key] = base
-            keys = sorted(t.keys, key=lambda k: k.time)
-            points = [(k.time, k.value if isinstance(k.value, list) else [k.value]) for k in keys]
-            eases = [k.ease or (t.ease if t.ease != "flow" else "linear") for k in keys]
-            if loop:
-                # El final repite el comienzo; si no hay clave en 0, ambos extremos son la primera.
-                first = points[0]
-                if first[0] > 0: points.insert(0, (0.0, first[1])); eases.insert(0, eases[0])
+    if person:
+        call("animate_ready", continued=True, id=id, bones=",".join(bones) or None, ik=",".join(limbs) or None)
+        if not any(t.get("object") == id for t in mine(info)): rest[(id, "joints")] = call("joints", id=id)
+        state = next(o for o in call("dump")["objects"] if o["id"] == id)
+        guides = call("guides", id=id)
+    existing = {(t.get("object"), t["type"], t.get("path")): t.get("first") for t in mine(info)}
+    out = []
+    for t, kind, where, _ in plan:
+        path = where
+        if isinstance(where, tuple):
+            path = guides[where[0]].get(where[1])
+            if path is None:
+                raise ToolError(f"{t.target} no existe; mira get_rig.")
+        if where == "eyes":
+            path = guides["eyes"]
+        spin, key = kind.endswith("Rot"), (id if state else None, kind, path)
+        base = rest.get(key, existing[key]) if key in existing else None
+        if base is None:
+            if kind == "cameraFOV": base = call("scene")["camera"]["fov"]
+            elif t.target in VALUES: base = state["face"][VALUES[t.target][1]]
+            elif where == "eyes": base = state["eyes_target"]
+            elif where == "": base = state["rotation" if spin else "position"]
+            elif where[0] == "fk": base = state["raw_fk"][t.target]
+            else: base = state["raw_ik"][where[1]][int(spin)]
+        if spin and len(base) == 3:
+            base = an.quaternion(base)
+        rest[key] = base
+        keys = sorted(t.keys, key=lambda k: k.time)
+        points = [(k.time, k.value if isinstance(k.value, list) else [k.value]) for k in keys]
+        eases = [k.ease or (t.ease if t.ease != "flow" else "linear") for k in keys]
+        if loop:
+            # El final repite el comienzo; si no hay clave en 0, ambos extremos son la primera.
+            first = points[0]
+            if first[0] > 0 and set(eases) == {"smooth"} and t.ease == "smooth" and len(points) > 1 and points[-1][0] < length:
+                points, eases = an.wrap(points, length)
+            elif first[0] > 0: points.insert(0, (0.0, first[1])); eases.insert(0, eases[0])
+            if points[-1][0] < length - 1e-4 or points[-1][1] != points[0][1]:
                 points = [p for p in points if p[0] < length - 1e-4]
                 eases = eases[:len(points)] + [eases[0]]
-                points.append((length, first[1]))
-            if t.ease == "flow" and len(points) > 2:
-                points = an.flow(points, loop)
-                eases = ["linear"] * len(points)
-            values = []
-            for (time, v), ease in zip(points, eases):
-                if spin: v = an.multiply(base, an.quaternion(v)) if relative else an.quaternion(v)
-                elif relative: v = [a + b for a, b in zip(base if isinstance(base, list) else [base], v)]
-                values.append((time, v if spin or len(v) == 3 else v[0], an.EASES[ease]))
-            out.append(an.track(kind, values, id if kind != "cameraFOV" else None, path, t.target))
-        result = call("tl_load", continued=True, xml=an.document(out, length))
-        if person:
-            follow_torso(id, length)
-        call("tl_seek", time=0)
-    except (ToolError, KeyError) as e:
-        call("undo", steps=1)
-        raise e if isinstance(e, ToolError) else ToolError(f"Falta el dato {e} para animar eso.")
+                points.append((length, points[0][1]))
+        if t.ease == "flow" and len(points) > 2:
+            points = an.flow(points, loop)
+            eases = ["linear"] * len(points)
+        values = []
+        for (time, v), ease in zip(points, eases):
+            if spin: v = an.multiply(base, an.quaternion(v)) if relative else an.quaternion(v)
+            elif relative: v = [a + b for a, b in zip(base if isinstance(base, list) else [base], v)]
+            values.append((time, v if spin or len(v) == 3 else v[0], an.EASES[ease] if isinstance(ease, str) else ease))
+        out.append(an.track(kind, values, id if kind != "cameraFOV" else None, path, t.target))
+    result = call("tl_load", continued=True, xml=an.document(out, length))
+    if person:
+        follow_torso(id, length)
+    call("tl_seek", time=0)
     return dump({"duration": result["duration"], "tracks": [brief(t) for t in mine(result)]})
 
 
-TORSO = ("cf_j_hips", "cf_j_waist01", "cf_j_spine01", "cf_j_spine02", "body")
+TORSO = ("cf_j_shoulder_L", "cf_j_shoulder_R", "cf_j_hips", "cf_j_waist01", "cf_j_spine01", "cf_j_spine02", "body")
 
 
 def still(keys: list, tolerance: float) -> bool: return all(math.dist(v, keys[0][1]) <= tolerance for _, v in keys)
@@ -1151,6 +1172,69 @@ def moved_limbs(info: dict) -> set[str]:
 
 
 @mcp.tool()
+def add_idle(
+    ids: list[int] | None = None, mood: Literal[*idle.MOODS] = "calm", duration: Annotated[float, Field(ge=3, le=30)] = 6.0,
+    intensity: Annotated[float, Field(ge=.2, le=2)] = 1.0, seed: int | None = None, camera_push: Annotated[float, Field(ge=-3, le=3)] = 0.0,
+) -> str:
+    """Da vida a una pose en un bucle sin costura: respiración, balanceo, parpadeo, mirada, cabeza y dedos.
+
+    ids: null = todos los personajes, cada uno a su ritmo. Llámalo una vez por personaje para darles ánimos distintos.
+    No reemplaza lo que hayas animado con add_keys, y usa la duración de esa animación si la hay. Repetirlo prueba otra
+    variante (seed para repetir una). camera_push: grados de acercamiento lento que va y vuelve; 0.6 a 1.2 es sutil.
+    Mantiene los contactos y fija las manos que ya descansan sobre el propio cuerpo (pinned). Después: check_motion, capture_motion y export_video. Un solo undo.
+    """
+    state = {o["id"]: o for o in call("dump")["objects"] if o["kind"] == "character"}
+    ids = list(state) if ids is None else ids
+    if not ids or any(i not in state for i in ids):
+        raise ToolError("ids debe tener personajes de la escena.")
+    info, seed = timeline(), random.randrange(10**6) if seed is None else seed
+    made = [t for t in mine(info) if (t.get("object"), t["alias"][4:]) not in idle_tracks and not t["alias"][4:].startswith(("sigue ", "contacto "))]
+    if mine(info):
+        duration = info["duration"]
+    call("tl_seek", time=0)
+    call("apply_scene")  # punto de deshacer
+    try:
+        for n, id in enumerate(ids):
+            call("face", continued=True, id=id, blink=False)
+            if state[id]["eyes_look"] == 0 and mood != "asleep":  # mirar al frente: mismo aspecto, pero con un objetivo animable
+                call("look_front", continued=True, id=id)
+        fresh = {o["id"]: o for o in call("dump")["objects"]}
+        touch = {(c["id"], c["limb"]) for c in call("dump")["contacts"]}
+        trace, pinned = call("tl_sample", times="0"), []
+        for id in ids:
+            bones = dict(zip(trace["names"], trace["samples"][0]["bones"][str(id)]))
+            for side in ("left", "right"):
+                bone = idle.resting(bones, side[0].upper())
+                if bone and (id, f"{side}_hand") not in touch | {(t.get("object"), t["alias"][4:]) for t in made}:
+                    call("pin", continued=True, id=id, limb=f"{side}_hand", bone=bone)
+                    pinned.append(f"{id}:{side}_hand")
+        busy = {id: {c["limb"] for c in call("dump")["contacts"] if c["id"] == id} for id in ids}
+        for n, id in enumerate(ids):
+            own = {t["alias"][4:] for t in made if t.get("object") == id}
+            standing = fresh[id].get("upright", False) and fresh[id].get("ankle", 1) < .25 and on_feet(fresh[id])
+            parts = idle.generate(fresh[id], mood, duration, intensity, random.Random(f"{seed}/{n}/{id}"), busy[id], standing)
+            tracks = [MotionTrack(target=k, keys=[MotionKey(time=t, value=v if len(v) == 3 else v[0]) for t, v in keys]) for k, keys in parts.items() if k not in own]
+            animate(id, tracks, duration, True)
+            idle_tracks.update((id, t.target) for t in tracks)
+        if camera_push:
+            animate(None, [MotionTrack(target="camera_fov", keys=[MotionKey(time=0, value=0), MotionKey(time=duration / 2, value=-camera_push)])], duration, True)
+            idle_tracks.add((None, "camera_fov"))
+        slip = json.loads(bake(follow=False)) if any(busy.values()) or call("dump")["contacts"] else None
+    except (ToolError, KeyError) as e:
+        call("undo", steps=1)
+        raise e if isinstance(e, ToolError) else ToolError(f"Falta el dato {e} para animar eso.")
+    return dump({"seed": seed, "duration": duration, "tracks": len(mine(timeline())), **({"pinned": pinned} if pinned else {}), **({"contacts": slip} if slip else {})})
+
+
+idle_tracks: set[tuple] = set()  # pistas de add_idle: las únicas que add_idle puede reemplazar
+
+
+def on_feet(o: dict) -> bool:
+    """De pie de verdad: la cadera está bien por encima de los tobillos."""
+    return o["hip"][1] - o["ankle"] > .6
+
+
+@mcp.tool()
 def bake_contacts() -> str:
     """Hace que manos y pies con contacto (reach) sigan a su apoyo durante toda la animación, con claves en Timeline.
 
@@ -1158,6 +1242,15 @@ def bake_contacts() -> str:
     max_slip_mm: lo máximo que se separa una mano de su apoyo. out_of_reach: no llegan aunque se corrija; acerca a los
     personajes, repite reach con body=True o reduce el movimiento.
     """
+    call("apply_scene")  # punto de deshacer
+    try:
+        return bake()
+    except ToolError:
+        call("undo", steps=1)
+        raise
+
+
+def bake(follow: bool = True) -> str:
     info = timeline()
     own = moved_limbs(info)
     held = [f"{c['id']}:{c['limb']}" for c in call("dump")["contacts"]]
@@ -1167,9 +1260,9 @@ def bake_contacts() -> str:
     if not fix:
         raise ToolError("No hay contactos que seguir; se crean con reach.")
     length, step, last = info["duration"], .1, None
-    call("animate_ready", id=int(fix[0].split(":")[0]))  # punto de deshacer
-    for id in {t["object"] for t in mine(info) if t["alias"][4:] in TORSO}:
-        follow_torso(id, length)
+    if follow:
+        for id in {t["object"] for t in mine(info) if t["alias"][4:] in TORSO}:
+            follow_torso(id, length)
     while True:
         data = sample(max(3, round(length / step) + 1), fix=",".join(fix))["samples"]
         guides, out, have = {}, [], targets()
@@ -1270,6 +1363,86 @@ def open_studio_scene(path: str | None = None, backup: bool = True) -> dict:
         folder.mkdir(exist_ok=True)
         saved.rename(folder / saved.name)
     return call("open_scene", path=path)
+
+
+def ffmpeg(*args: str) -> None:
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        raise ToolError("Falta ffmpeg en el PATH.")
+    done = subprocess.run([exe, "-v", "error", "-n", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if done.returncode:
+        raise ToolError(f"ffmpeg falló: {done.stderr[-400:]}")
+
+
+def difference(a: Path, b: Path) -> float:
+    x, y = (Picture.open(p).convert("RGB").resize((480, 270)) for p in (a, b))
+    return sum(ImageStat.Stat(ImageChops.difference(x, y)).mean) / 3
+
+
+@mcp.tool()
+def export_video(
+    name: str, to_game: bool = False, loop: bool = True, transparent: bool = False,
+    width: Annotated[int, Field(ge=320, le=1920)] = 1920, height: Annotated[int, Field(ge=180, le=1080)] = 1080,
+    mbps: Annotated[float, Field(ge=1, le=30)] = 8,
+) -> str:
+    """Graba la animación como WebM (VP8, 30 fps, sin sonido), en el formato del juego. Nunca sobrescribe.
+
+    name: ruta sin extensión, por ejemplo "day03/scene_02/scene_02_04". Va a la carpeta videos/ del proyecto; solo con
+    to_game=True va a game/video, y eso hazlo únicamente si el usuario lo pide.
+    loop: hace correr antes el pelo y la ropa para que el bucle cierre y, si aún salta, funde los últimos cuadros.
+    seam compara el salto final con el movimiento normal entre cuadros: cerca de 1 no se nota.
+    transparent: para sprites; quita antes el mapa con set_map(-1). El vídeo sale al doble de ancho, con la máscara a la derecha.
+    Devuelve la línea Movie(...) para pegar en el .rpy. Tarda más o menos medio minuto por cada 100 cuadros.
+    """
+    base = (VIDEO_DIR if to_game else DRAFTS).resolve()
+    if not re.fullmatch(r"[\w-]+(/[\w-]+)*", name):
+        raise ToolError("name solo admite letras, números, guiones y / para carpetas.")
+    if to_game and not base.is_dir():
+        raise ToolError(f"No existe la carpeta de vídeos del juego: {base}")
+    out = base / f"{name}.webm"
+    if out.exists():
+        raise ToolError(f"Ya existe {out}; usa otro nombre.")
+    if width % 2 or height % 2:
+        raise ToolError("width y height deben ser pares.")
+    info, fps = timeline(), 30
+    if not info["tracks"]:
+        raise ToolError("No hay animación que grabar.")
+    count = round(info["duration"] * fps)
+    lead = min(12, count // 4) if loop else 0
+    if count + lead > 1800:
+        raise ToolError("Máximo 60 segundos.")
+    with tempfile.TemporaryDirectory(prefix="charamcp_") as tmp:
+        folder = Path(tmp)
+        # Los cuadros previos al 0 sirven para fundir la costura: llevan justo al primero.
+        call("record", dir=tmp, fps=fps, frames=count + lead, prewarm=max(90, count) if loop else 60, start=-lead / fps, width=width,
+             height=height, transparent=transparent)
+        at = lambda i, kind="f": folder / f"{kind}{i:04d}.png"
+        seam = None
+        if loop:
+            usual = sorted(difference(at(i), at(i + 1)) for i in range(lead, lead + count - 1, max(1, count // 12)))
+            normal = max(usual[len(usual) // 2], .05)
+            seam = difference(at(lead + count - 1), at(lead)) / normal
+            blended = seam > 1.25  # por ejemplo, con partículas, que nunca se repiten igual
+            if blended:
+                for i in range(lead):
+                    w = (i + 1) / (lead + 1)
+                    for kind in "fm" if transparent else "f":
+                        last = at(count + i, kind)
+                        Picture.blend(Picture.open(last).convert("RGB"), Picture.open(at(i, kind)).convert("RGB"), 3 * w * w - 2 * w**3).save(last)
+                seam = difference(at(lead + count - 1), at(lead)) / normal
+        if transparent and Picture.open(at(lead, "m")).convert("L").getextrema()[0] > 250:
+            raise ToolError("No hay fondo que quitar: la imagen está llena (¿hay un mapa cargado?).")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        source = ["-framerate", str(fps), "-start_number", str(lead), "-i", str(folder / "f%04d.png")]
+        if transparent:
+            source += ["-framerate", str(fps), "-start_number", str(lead), "-i", str(folder / "m%04d.png"), "-filter_complex", "hstack"]
+        ffmpeg(*source, "-frames:v", str(count), "-c:v", "libvpx", "-b:v", f"{mbps}M", "-crf", "8", "-quality", "good", "-cpu-used", "2",
+               "-pix_fmt", "yuv420p", "-an", str(out))
+    stem = name.replace("/", "_")
+    movie = f'image movie {stem} = Movie(play="video/{name}.webm", channel="movie", loop={loop}, size=({width}, {height})'
+    movie += ", side_mask=True)" if transparent else ', start_image=Solid("#000000"))'
+    return dump({"file": str(out), "seconds": count / fps, "mb": round(out.stat().st_size / 1e6, 1),
+                 **({"seam": round(seam, 2), "blended": blended} if loop else {}), "renpy": movie})
 
 
 @mcp.tool()
