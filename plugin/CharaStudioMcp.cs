@@ -344,6 +344,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "open_scene": return OpenScene(a);
             case "undo": return Undo(a);
             case "camera": return SetCamera(a);
+            case "camera_slots": return CameraSlots(a);
         }
         throw new ArgumentException("comando desconocido: " + cmd);
     }
@@ -4513,9 +4514,10 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     // ---------------------------------------------------------------- camara
 
-    static Obj CameraState()
+    static Obj CameraState() { return CameraState(St.cameraCtrl.Export()); }
+
+    static Obj CameraState(Studio.CameraControl.CameraData d)
     {
-        Studio.CameraControl.CameraData d = St.cameraCtrl.Export();
         Obj o = new Obj();
         o["target"] = d.pos;
         o["rotation"] = d.rotate;
@@ -4527,12 +4529,55 @@ public class CharaStudioMcpBridge : MonoBehaviour
     static object SetCamera(Args a)
     {
         Studio.CameraControl.CameraData d = St.cameraCtrl.Export();
+        if (a.ContainsKey("slot"))
+        {
+            Studio.CameraControl.CameraData kept = Slot(Int(a, "slot"));
+            if (!SlotUsed(kept)) throw new ArgumentException("la camara " + Int(a, "slot") + " esta vacia");
+            d.Copy(kept);
+        }
         if (a.ContainsKey("target")) d.pos = Vec(a["target"]);
         if (a.ContainsKey("rotation")) d.rotate = Vec(a["rotation"]);
         if (a.ContainsKey("distance")) d.distance = new Vector3(0f, 0f, -Num(a["distance"]));
         if (a.ContainsKey("fov")) d.parse = Num(a["fov"]);
         St.cameraCtrl.Import(d);
         return CameraState();
+    }
+
+    // Las diez camaras de los botones de CharaStudio: van dentro del archivo de escena.
+    static Studio.CameraControl.CameraData Slot(int n)
+    {
+        if (n < 1 || n > St.sceneInfo.cameraData.Length) throw new ArgumentException("la camara va de 1 a " + St.sceneInfo.cameraData.Length);
+        return St.sceneInfo.cameraData[n - 1];
+    }
+
+    static bool SameView(Studio.CameraControl.CameraData x, Studio.CameraControl.CameraData y)
+    {
+        return Vector3.Distance(x.pos, y.pos) < .002f && Vector3.Distance(x.distance, y.distance) < .002f
+            && Quaternion.Angle(Quaternion.Euler(x.rotate), Quaternion.Euler(y.rotate)) < .1f && Mathf.Abs(x.parse - y.parse) < .05f;
+    }
+
+    // Sin usar, una camara esta a cero o en la vista inicial del Studio.
+    static bool SlotUsed(Studio.CameraControl.CameraData d)
+    {
+        return d != null && d.parse > 0f && !SameView(d, St.cameraCtrl.ExportResetData());
+    }
+
+    // save: guarda la vista actual en esa camara. Devuelve las que estan en uso; current: es la vista de ahora.
+    static object CameraSlots(Args a)
+    {
+        Studio.CameraControl.CameraData now = St.cameraCtrl.Export();
+        if (a.ContainsKey("save")) { Slot(Int(a, "save")); St.sceneInfo.cameraData[Int(a, "save") - 1] = now; }
+        List<object> r = new List<object>();
+        for (int i = 1; i <= St.sceneInfo.cameraData.Length; i++)
+        {
+            Studio.CameraControl.CameraData d = Slot(i);
+            if (!SlotUsed(d)) continue;
+            Obj o = CameraState(d);
+            o["slot"] = i;
+            o["current"] = SameView(d, now);
+            r.Add(o);
+        }
+        return r;
     }
 
     IEnumerator Capture(Job job)

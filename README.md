@@ -229,7 +229,7 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `refresh_contacts` | Repetir los contactos de `reach` después de mover algo |
 | `check_scene` | Medir en la piel choques, manos, asiento y suelas; avisar de contactos perdidos, articulaciones forzadas, tronco volcado, ropa interior visible y pies sin apoyo; dice adónde mira cada uno |
 | `save_scene`, `find_scenes`, `apply_scene` | Escenas y poses de grupo reutilizables, con otro reparto si se quiere |
-| `save_studio_scene` | Guardar la escena como archivo propio de CharaStudio |
+| `save_studio_scene` | Guardar la escena como archivo propio de CharaStudio, con su cámara original en la cámara 1 (`set_camera` con `slot=1` vuelve a ella) |
 | `export_image` | Exportar a WebP en `EXPORT_DIR`, con fondo o transparente |
 | `add_keys` | Animar huesos, manos, pies, cuerpo, ojos, boca o cámara con claves de Timeline |
 | `bake_contacts` | Hacer que manos y pies sigan a su apoyo durante el movimiento |

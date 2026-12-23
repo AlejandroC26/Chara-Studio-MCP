@@ -50,7 +50,7 @@ mcp = MCPServer(
         "ESCENA: 0) list_scene; si hay algo del usuario, no lo quites: new_scene guarda copia, pero avisa antes. "
         "1) add_character y find_poses → load_pose o blend_pose, 2) place_relative o sit_on, 3) relax_pose, "
         "4) reach para los contactos, 5) look_at, 6) set_expression, set_hand y attach, 7) add_props y set_map, 8) frame_shot para encuadrar y, "
-        "después, apply_look para la luz, 9) check_scene y capture_views; mira siempre la imagen y usa undo si algo empeora.\n"
+        "después, apply_look para la luz, 9) check_scene y capture_views; mira siempre la imagen y usa undo si algo empeora. 10) con el encuadre final puesto, save_studio_scene: deja la cámara original en la cámara 1.\n"
         "COPIAR UNA REFERENCIA: antes de tocar nada escribe una ficha por personaje: posición (x, y de la cara en la imagen, de 0 a 1), "
         "inclinación del tronco, qué pierna cruza y hacia dónde apuntan rodillas y pies, dónde está cada mano, giro y ladeo de la cabeza, y adónde "
         "van los ojos. No des por hecho que miran a cámara. Orden: cámara → align_to_image → piernas y torso (find_poses con legs) → contactos → miradas → "
@@ -1034,10 +1034,13 @@ def capture_views(
 @mcp.tool()
 def set_camera(
     target: Vec3 | None = None, rotation: Vec3 | None = None,
-    distance: float | None = None, fov: float | None = None,
+    distance: float | None = None, fov: float | None = None, slot: Annotated[int, Field(ge=1, le=10)] | None = None,
 ) -> str:
-    """Mueve la cámara: gira alrededor de target a cierta distancia. Devuelve el estado resultante."""
-    return dump(call("camera", target=target, rotation=rotation, distance=distance, fov=fov))
+    """Mueve la cámara: gira alrededor de target a cierta distancia. Devuelve el estado resultante.
+
+    slot: vuelve a una cámara guardada con la escena; la 1 suele ser la original.
+    """
+    return dump(call("camera", target=target, rotation=rotation, distance=distance, fov=fov, slot=slot))
 
 
 @mcp.tool()
@@ -2339,9 +2342,16 @@ def check_motion(loop: bool = True) -> str:
 
 
 @mcp.tool()
-def save_studio_scene() -> str:
-    """Guarda la escena completa como archivo propio de CharaStudio (siempre uno nuevo, en UserData/studio/scene)."""
-    return call("save_studio_scene")
+def save_studio_scene(camera_slot: Annotated[int, Field(ge=1, le=10)] | None = None) -> str:
+    """Guarda la escena completa como archivo propio de CharaStudio (siempre uno nuevo, en UserData/studio/scene).
+
+    Con el encuadre final puesto: si la escena no tiene ninguna cámara guardada, la vista actual queda en la cámara 1 (botones 1 a 10 de
+    CharaStudio), para que el usuario pueda volver a ella. No pisa las que ya haya: usa camera_slot si cambiaste el encuadre a propósito.
+    camera.matches_view=False: la vista de ahora no es ninguna de las guardadas; el usuario pudo moverla. set_camera(slot=1) la recupera.
+    """
+    slots = call("camera_slots")
+    if camera_slot or not slots: slots = call("camera_slots", save=camera_slot or 1)
+    return dump({"file": call("save_studio_scene"), "camera": {"slots": [c["slot"] for c in slots], "matches_view": any(c["current"] for c in slots)}})
 
 
 def open_studio_scene(path: str | None = None, backup: bool = True) -> dict:

@@ -116,6 +116,26 @@ def test_exportar(a, b):
     fails(s.export_image, "../x")
 
 
+def test_camaras(a, b):
+    s.new_scene(); assert s.call("camera_slots") == []; fails(s.set_camera, slot=1)
+    c = J(s.add_character(A))["id"]; view = J(s.set_camera(target=[.1, .9, 0], rotation=[6, 170, 0], distance=2.5, fov=25))
+    files = []
+    def save(**k):
+        r = J(s.save_studio_scene(**k)); files.append(Path(r["file"])); return r["camera"]
+    try:
+        assert save() == {"slots": [1], "matches_view": True}
+        s.set_camera(target=[1, 1, 1], distance=5)
+        assert save() == {"slots": [1], "matches_view": False}  # la original no se pisa
+        assert save(camera_slot=3) == {"slots": [1, 3], "matches_view": True}
+        s.new_scene(); assert s.call("camera_slots") == []
+        s.open_studio_scene(files[1].name, backup=False); time.sleep(1)
+        now, back = s.call("camera"), J(s.set_camera(slot=1))
+        assert now["distance"] == 5 and all(math.dist(back[k], view[k]) < .01 for k in ("target", "rotation")), (now, back)
+        assert abs(back["distance"] - 2.5) < .01 and abs(back["fov"] - 25) < .01, back
+    finally:
+        for f in files: f.unlink()
+
+
 def reopen():
     f = Path(s.call("save_studio_scene"))
     try: s.open_studio_scene(f.name, backup=False)
@@ -484,7 +504,7 @@ def test_piezas_guardado(a, b):
     # Escena propia de CharaStudio: ObjectMap devuelve las piezas y el plugin rellena las copias
     s.edit_map_parts([tree["id"]], move=[1, 0, 0])
     want = map_state()
-    f = Path(s.save_studio_scene())
+    f = Path(J(s.save_studio_scene())["file"])
     try:
         s.open_studio_scene(f.name, backup=False)
         same(map_state(), want)
