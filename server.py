@@ -427,6 +427,7 @@ def set_fk(id: int, targets: list[FkTarget], relative: bool = False) -> str:
     Doblar natural: codo izquierdo Y positivo, codo derecho Y negativo, rodilla X positivo. Al revés, el IK
     corrige el doblez pero la muñeca queda torcida.
     Girar el torso (spine, waist, hips) suelta también los dos brazos: usa después refresh_contacts o repite reach.
+    Primera falange (index01…little01) recta: [0, 0, 0] en la izquierda y [0, 180, 180] en la derecha; cerrar suma a Z. Con otro giro se retuerce.
     """
     return dump(call("set_fk", id=id, relative=relative,
                      targets=";".join(f"{t.bone}:{vec(t.rotation)}" for t in targets)))
@@ -513,7 +514,8 @@ def reach(
 
 def bend_fingers(id: int, side: str, curl: dict[str, list[float]]) -> None:
     call("set_fk", id=id, continued=True, targets=";".join(
-        f"cf_j_{f}0{k + 1}_{side}:{vec([0, 0, v])}" for f in contact.FINGERS for k, v in enumerate(curl[f])))
+    x, y, z = contact.base(side)
+        f"cf_j_{f}0{k + 1}_{side}:{vec([0, 0, v] if k else [x, y, z + v])}" for f in contact.FINGERS for k, v in enumerate(curl[f])))
 
 
 @mcp.tool()
@@ -597,6 +599,8 @@ def measured(found: dict, chars: list[dict], floor: float | None) -> None:
         for s, side in (("L", "left"), ("R", "right")):
             at, limb = c["world"][f"hand_{s}"], f"{side}_hand"
             held = next((k for k in found["contacts"] if k["id"] == c["id"] and k["limb"] == limb), None)
+            if bad := contact.Hand(call("skin", id=c["id"], bone=f"cf_j_hand_{s}"), s).twisted():
+                issues.append({"type": "twisted_fingers", "id": c["id"], "detail": f"{limb}: {', '.join(bad)} del revés; repite reach o usa set_hand"})
             face = math.dist(at, c["world"]["face"]) < .2 and (not held or held.get("target_id") == c["id"])
             if face: near = c["id"]
             elif held: near = held.get("target_id")
@@ -990,6 +994,7 @@ def check_scene(floor: float | None = 0.0) -> str:
     Choques entre cuerpos, manos, asiento y suelas se miden en la piel y el calzado; los cruces con ítems usan solo el eje de cada hueso.
     No ve pelo ni falda. Confirma con capture_views.
     hands: manos apoyadas en alguien y su distancia (0 toca, negativo se hunde). hand_contact: se hunde, o se queda a punto de tocar; si es a propósito, ignóralo.
+    twisted_fingers: dedos girados sobre su eje; rompen los guantes y los nudillos. Corrígelo siempre.
     seats: distancia de nalgas y muslos al asiento; hasta -30 mm es normal.
     framing: defectos del encuadre actual (cabezas cortadas, caras tapadas o de espaldas, ropa interior visible).
     animated: personajes con pistas del MCP; su pose cambia al reproducir o exportar vídeo. Para una imagen fija, clear_tracks(id).

@@ -221,6 +221,11 @@ def depth(points, surface, limit=0.012):
     return max((-surface.exact(p) for p in points if all(lo[k] <= p[k] <= hi[k] for k in range(3))), default=0.0)
 
 
+def base(side):
+    """Giro de reposo de la primera falange, en grados: los huesos de la mano derecha nacen dados la vuelta respecto a los de la izquierda."""
+    return (0, 180, 180) if side == "R" else (0, 0, 0)
+
+
 class Hand:
     """Mano articulada: posición y giro de la muñeca más la flexión de cada falange."""
 
@@ -253,8 +258,11 @@ class Hand:
                 self.fixed.pop(e, None)
                 self.tip[e] = (chain[2], mul(flip(self.rot[chain[2]]), self.rot[e]),
                                apply(flip(self.rot[chain[2]]), sub(self.pos[e], self.pos[chain[2]])))
-        self.curl = {f: [euler(mul(flip(self.rot[self.rel[j][0]]), self.rot[j]))[2] for j in chain]
-                     for f, chain in self.chains.items()}
+        self.root = mul(turn((0, 1, 0), base(side)[1]), turn((0, 0, 1), base(side)[2]))
+
+    def twisted(self):
+        """Dedos girados sobre su propio eje, con la yema hacia el dorso: retuercen los nudillos y desgarran los guantes."""
+        return [f for f, chain in self.chains.items() if mul(flip(self.root), mul(flip(self.rot[0]), self.rot[chain[0]]))[2][2] < 0]
 
     def pose(self, pos, rot, curl, every=1):
         R, P = {0: rot}, {0: pos}
@@ -265,7 +273,8 @@ class Hand:
             for j, k in zip(chain, curl[f]):
                 parent, p = self.rel[j]
                 P[j] = add(P[parent], apply(R[parent], p))
-                R[j] = mul(R[parent], turn((0, 0, 1), k))
+                bend = turn((0, 0, 1), k)
+                R[j] = mul(R[parent], bend if parent else mul(self.root, bend))
         for e, (parent, r, p) in self.tip.items():
             R[e], P[e] = mul(R[parent], r), add(P[parent], apply(R[parent], p))
         return [(self.part[j], self.names[j], add(P[j], apply(R[j], v))) for j, v in self.local[::every]]
