@@ -141,7 +141,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     void Update()
     {
-        if (Time.frameCount % 30 == 0 && Singleton<Studio.Studio>.IsInstance()) Tl.HookBodies();
+        if (Time.frameCount % 30 == 0 && Singleton<Studio.Studio>.IsInstance()) { Tl.HookBodies(); Copies.Refresh(); }
         Job job = null;
         lock (jobs) if (jobs.Count > 0) job = jobs.Dequeue();
         if (job == null || job.Cancelled) return;
@@ -171,6 +171,20 @@ public class CharaStudioMcpBridge : MonoBehaviour
     {
         for (int i = 0; i < 8; i++) yield return new WaitForEndOfFrame(); // las medidas de BonemodX tardan unos 6 en asentarse
         while (Singleton<Map>.IsInstance() && Singleton<Map>.Instance.isLoading && !job.Cancelled) yield return null;
+        if (nextMap != -1)
+        {
+            for (int i = 0; i < 300 && (i < 5 || AnyDead()); i++) yield return new WaitForEndOfFrame();
+            St.AddMap(nextMap, true, true, true);
+            nextMap = -1;
+            yield return null;
+            while (Singleton<Map>.Instance.isLoading && !job.Cancelled) yield return null;
+        }
+        if (Singleton<Studio.Studio>.IsInstance() && Singleton<Map>.IsInstance() && MapKey() != settledMap)
+        {
+            for (int i = 0; i < 4; i++) yield return new WaitForEndOfFrame(); // ObjectMap empieza a separar las piezas un cuadro despues
+            while (MapBusy() && !job.Cancelled) yield return null;
+            settledMap = MapKey();
+        }
         while (openDone != null && !openDone() && !job.Cancelled) yield return null;
         openDone = null;
         for (int i = 0; i < 300 && AnyDead(); i++) yield return null; // al quitar un mapa sus objetos tardan en irse
@@ -221,7 +235,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     static readonly string[] Mutating = { "add_character", "add_item", "transform", "remove", "load_pose", "set_ik",
         "set_fk", "posture", "plant", "reach", "look_at", "place_relative", "sit_on", "refresh_contacts",
-        "face", "hand", "attach", "detach", "drop", "effects", "set_clothes", "add_light", "set_light", "set_map", "apply_scene", "tl_load", "tl_clear", "animate_ready" };
+        "face", "hand", "attach", "detach", "drop", "effects", "set_clothes", "add_light", "set_light", "set_map", "apply_scene", "tl_load", "tl_clear", "animate_ready", "map_edit", "map_copy" };
 
     object Run(string cmd, Args a)
     {
@@ -285,6 +299,10 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "add_light": return AddLight(a);
             case "set_light": return SetLight(a);
             case "set_map": return SetMap(a);
+            case "map_parts": { Work read = delegate { return ListParts(a); }; if (Flag(a, "view")) return read; return read(); } // la camara tarda unos cuadros en colocarse
+            case "map_pick": { Work read = delegate { return PickParts(a); }; return read; }
+            case "map_edit": return EditPart(a);
+            case "map_copy": return CopyPart(a);
             case "apply_scene": return "ok"; // solo crea el punto de deshacer; el servidor manda el resto con "continued"
             case "dump": return Dump(a);
             case "pose_state": return PoseState(a);
@@ -389,7 +407,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         if (o.parentInfo != null) d["parent"] = o.parentInfo.objectInfo.dicKey;
         OCIChar c = o as OCIChar;
         Bounds b;
-        if (o is OCIItem && WorldBounds(o, out b))
+        if ((o is OCIItem || Copies.Is(o)) && WorldBounds(o, out b))
         {
             d["bounds_center"] = b.center;
             d["bounds_size"] = b.size;
@@ -546,7 +564,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
     object Remove(Args a)
     {
         ObjectCtrlInfo o = GetObj(a);
-        if (!created.Contains(o))
+        if (!created.Contains(o) && !Copies.Is(o))
             throw new ArgumentException("solo se pueden quitar objetos agregados por el MCP en esta sesion");
         if (HasChildren(o)) throw new ArgumentException("el objeto lleva otros sujetos; usa antes detach o quitalos");
         Delete(o);
@@ -590,6 +608,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         readonly string tracks = Tl.Export();
         readonly float time = Tl.Now;
         readonly Vector3 mapPos = St.sceneInfo.caMap.pos, mapRot = St.sceneInfo.caMap.rot;
+        readonly List<PartState> parts = PartStates();
 
         public Snapshot(string label)
         {
@@ -600,6 +619,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 Objects.Add(o);
                 Action change = Save(o.objectInfo.changeAmount, true);
                 TreeNodeObject parent = o.treeNodeObject.parent;
+                bool shown = o.treeNodeObject.visible, copy = Copies.Is(o);
                 Action light = o is OCILight ? SaveLight((OCILight)o) : null;
                 Action pose = o is OCIChar ? SavePose((OCIChar)o) : null;
                 restore.Add(delegate
@@ -607,6 +627,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                     if (!Alive(o)) return;
                     if (o.treeNodeObject.parent != parent) St.treeNodeCtrl.SetParent(o.treeNodeObject, parent);
                     change();
+                    if (copy && o.treeNodeObject.visible != shown) o.treeNodeObject.visible = shown;
                     if (light != null) light();
                     if (pose != null) pose();
                 });
@@ -616,7 +637,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
         public void Restore()
         {
             foreach (Action a in restore) a();
-            if (St.sceneInfo.map != map) St.AddMap(map, true, true, true);
+            if (St.sceneInfo.map == map) RestoreParts(parts);
+            if (St.sceneInfo.map != map) ChangeMap(map);
             if (Json(ReadEffects()) != Json(effects)) WriteEffects(effects);
             contacts.Clear();
             foreach (Contact k in savedContacts) if (k.Valid) contacts.Add(k);
@@ -628,6 +650,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
         {
             St.sceneInfo.caMap.pos = mapPos;
             St.sceneInfo.caMap.rot = mapRot;
+            RestoreParts(parts); // tras recargar un mapa, sus piezas vuelven a estar como venian
+            Copies.Refresh();
         }
 
         static Action Save(ChangeAmount ca, bool all)
@@ -2322,14 +2346,14 @@ public class CharaStudioMcpBridge : MonoBehaviour
     {
         ObjectCtrlInfo o = GetObj(a);
         Bounds b;
-        if (!(o is OCIItem) || !WorldBounds(o, out b)) throw new ArgumentException("ese objeto no es un item con geometria");
+        if (!(o is OCIItem || Copies.Is(o)) || !WorldBounds(o, out b)) throw new ArgumentException("ese objeto no es un item con geometria");
         float from = a.ContainsKey("from_height") ? Num(a["from_height"]) : b.max.y + 0.05f, best = float.MaxValue;
         string on = null;
         Vector3 start = new Vector3(b.center.x, from, b.center.z);
         foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
         {
             float dist;
-            if (kv.Value == o || !(kv.Value is OCIItem) || Dead(kv.Value) || !kv.Value.treeNodeObject.visible) continue;
+            if (kv.Value == o || !(kv.Value is OCIItem || Copies.Is(kv.Value)) || Dead(kv.Value) || !kv.Value.treeNodeObject.visible) continue;
             if (RayObject(kv.Value, start, Vector3.down, from + 0.5f, out dist) && dist < best) { best = dist; on = kv.Value.treeNodeObject.textName; }
         }
         float height = on != null ? from - best : 0f;
@@ -2540,11 +2564,21 @@ public class CharaStudioMcpBridge : MonoBehaviour
         return Describe(l.objectInfo.dicKey, l);
     }
 
+    static int nextMap = -1;
+
+    // De un mapa a otro se pasa por "sin mapa": ObjectMap repite identificadores entre mapas, KKPE no registra las piezas
+    // nuevas y al guardar la escena falla y pierde lo suyo (huesos editados de los personajes incluidos).
+    static void ChangeMap(int no)
+    {
+        if (no != -1 && St.sceneInfo.map != -1) nextMap = no;
+        St.AddMap(nextMap != -1 ? -1 : no, true, true, true);
+    }
+
     static object SetMap(Args a)
     {
         int no = Int(a, "no");
         if (no != -1 && !Singleton<Info>.Instance.dicMapLoadInfo.ContainsKey(no)) throw new ArgumentException("ese mapa no existe");
-        if (St.sceneInfo.map != no) St.AddMap(no, true, true, true);
+        if (St.sceneInfo.map != no) ChangeMap(no);
         Work after = delegate
         {
             ChangeAmount ca = St.sceneInfo.caMap;
@@ -2557,6 +2591,583 @@ public class CharaStudioMcpBridge : MonoBehaviour
             return r;
         };
         return after;
+    }
+
+    // ---------------------------------------------------------------- piezas del mapa
+
+    // ObjectMap convierte cada pieza del mapa en carpeta, item o luz, y guarda con la escena las que se muevan u oculten.
+    static int settledMap;
+
+    static int MapKey()
+    {
+        GameObject root = Singleton<Map>.IsInstance() ? Singleton<Map>.Instance.mapRoot : null;
+        return root != null ? root.GetInstanceID() : 0;
+    }
+
+    static bool MapBusy()
+    {
+        // ObjectMap apaga el espacio de trabajo mientras separa las piezas.
+        return Singleton<Map>.Instance.isLoading || !((Transform)Field(typeof(GuideObjectManager), "transformWorkplace").GetValue(Singleton<GuideObjectManager>.Instance)).gameObject.activeSelf;
+    }
+
+    static List<ObjectCtrlInfo> MapParts()
+    {
+        List<ObjectCtrlInfo> l = new List<ObjectCtrlInfo>();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl) if (MapPart(kv.Value) && !Dead(kv.Value)) l.Add(kv.Value);
+        return l;
+    }
+
+    // Igual que los identificadores de ObjectMap: nombre[posicion entre hermanos]/...
+    static string PartPath(Transform t)
+    {
+        string s = "";
+        for (; t != null; t = t.parent) s = t.name + "[" + t.GetSiblingIndex() + "]" + (s == "" ? "" : "/" + s);
+        return s;
+    }
+
+    static ObjectCtrlInfo FindPart(string path)
+    {
+        foreach (ObjectCtrlInfo o in MapParts()) if (path.EndsWith("]") && PartPath(Body(o).transform) == path) return o;
+        return null;
+    }
+
+    static IDictionary originals;
+
+    // Como venia la pieza en el mapa: posicion, giro y escala locales, y si se veia.
+    static bool Original(Transform t, out Vector3[] at, out bool visible)
+    {
+        at = null;
+        visible = true;
+        if (originals == null)
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type type = asm.GetType("Core.ObjectMap.ObjectMap", false);
+                FieldInfo f = type == null ? null : type.GetField("OriginalProperties", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (f != null) originals = f.GetValue(null) as IDictionary;
+            }
+        if (originals == null || t == null || !originals.Contains(t)) return false;
+        object p = originals[t];
+        at = (Vector3[])p.GetType().GetProperty("OriginalTransform").GetValue(p, null);
+        visible = (bool)p.GetType().GetProperty("Visible").GetValue(p, null);
+        return true;
+    }
+
+    class PartState
+    {
+        public int Id;
+        public string Name;
+        public Vector3 Pos, Rot, Scale;
+        public bool Visible;
+    }
+
+    static List<PartState> PartStates()
+    {
+        List<PartState> l = new List<PartState>();
+        foreach (ObjectCtrlInfo o in MapParts())
+        {
+            PartState s = new PartState();
+            s.Id = o.objectInfo.dicKey; // sale de la ruta de la pieza: es el mismo al recargar el mapa
+            s.Name = Body(o).name;
+            s.Pos = o.objectInfo.changeAmount.pos;
+            s.Rot = o.objectInfo.changeAmount.rot;
+            s.Scale = o.objectInfo.changeAmount.scale;
+            s.Visible = o.treeNodeObject.visible;
+            l.Add(s);
+        }
+        return l;
+    }
+
+    static void RestoreParts(List<PartState> l)
+    {
+        foreach (PartState s in l)
+        {
+            ObjectCtrlInfo o;
+            if (!St.dicObjectCtrl.TryGetValue(s.Id, out o) || Dead(o) || Body(o).name != s.Name || !MapPart(o)) continue;
+            ChangeAmount ca = o.objectInfo.changeAmount;
+            if (ca.pos != s.Pos) ca.pos = s.Pos;
+            if (ca.rot != s.Rot) ca.rot = s.Rot;
+            if (ca.scale != s.Scale) ca.scale = s.Scale;
+            if (o.treeNodeObject.visible != s.Visible) o.treeNodeObject.visible = s.Visible;
+        }
+        HideAgain();
+    }
+
+    static List<object> MapEdits()
+    {
+        List<object> l = new List<object>();
+        foreach (ObjectCtrlInfo o in MapParts())
+        {
+            Vector3[] was;
+            bool shown;
+            Transform t = Body(o).transform;
+            ChangeAmount ca = o.objectInfo.changeAmount;
+            if (!Original(t, out was, out shown)) continue;
+            if ((was[0] - ca.pos).magnitude < 0.001f && Quaternion.Angle(Quaternion.Euler(was[1]), Quaternion.Euler(ca.rot)) < 0.1f
+                && (was[2] - ca.scale).magnitude < 0.001f && shown == o.treeNodeObject.visible) continue;
+            Obj d = new Obj();
+            d["path"] = PartPath(t);
+            d["position"] = ca.pos;
+            d["rotation"] = ca.rot;
+            d["scale"] = ca.scale;
+            d["visible"] = o.treeNodeObject.visible;
+            l.Add(d);
+        }
+        return l;
+    }
+
+    // Volumen de una pieza con todo lo que lleva dentro; si esta oculta, el que tendria.
+    static bool PartBounds(GameObject go, out Bounds b)
+    {
+        b = new Bounds();
+        bool any = false;
+        for (int pass = 0; pass < 2 && !any; pass++)
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(pass == 1))
+            {
+                if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || (pass == 0 && !r.enabled)) continue;
+                if (any) b.Encapsulate(r.bounds); else b = r.bounds;
+                any = true;
+            }
+        return any;
+    }
+
+    // Las mallas que Unity fundio con otras al crear el mapa se dibujan siempre en el mismo sitio.
+    static bool Fused(GameObject go)
+    {
+        foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true)) if (r.isPartOfStaticBatch) return true;
+        return false;
+    }
+
+    // ObjectMap no rellena parentInfo: el padre sale del arbol del Studio.
+    static ObjectCtrlInfo PartParent(ObjectCtrlInfo o)
+    {
+        ObjectCtrlInfo up = null;
+        if (o.treeNodeObject.parent != null) St.dicInfo.TryGetValue(o.treeNodeObject.parent, out up);
+        return up;
+    }
+
+    static List<ObjectCtrlInfo> PartsInside(ObjectCtrlInfo o)
+    {
+        List<ObjectCtrlInfo> l = new List<ObjectCtrlInfo>();
+        Transform top = Body(o).transform;
+        if (MapPart(o)) foreach (ObjectCtrlInfo x in MapParts()) if (x != o && Body(x).transform.IsChildOf(top)) l.Add(x);
+        return l;
+    }
+
+    // Mostrar una pieza enciende tambien las mallas de las hijas que estaban ocultas por su cuenta.
+    static void HideAgain()
+    {
+        foreach (ObjectCtrlInfo o in MapParts())
+            if (o is OCIItem && !o.treeNodeObject.visible) foreach (Renderer r in Body(o).GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+    }
+
+    static Obj DescribePart(ObjectCtrlInfo o)
+    {
+        GameObject go = Body(o);
+        Obj d = new Obj();
+        d["id"] = o.objectInfo.dicKey;
+        d["name"] = go.name;
+        d["kind"] = o is OCIFolder ? Copies.Is(o) ? "copy" : "group" : o is OCILight ? "light" : "mesh";
+        ObjectCtrlInfo up = PartParent(o);
+        if (up != null) d["parent"] = up.objectInfo.dicKey;
+        Bounds b;
+        if (PartBounds(go, out b))
+        {
+            d["base"] = new Vector3(b.center.x, b.min.y, b.center.z);
+            d["size"] = b.size;
+        }
+        else d["base"] = go.transform.position;
+        bool shown = true;
+        for (TreeNodeObject n = o.treeNodeObject; n != null; n = n.parent) shown &= n.visible; // tambien la oculta su carpeta
+        d["visible"] = shown;
+        if (Fused(go)) d["fused"] = true;
+        return d;
+    }
+
+    static void NeedParts()
+    {
+        if (St.sceneInfo.map == -1) throw new ArgumentException("no hay ningun mapa cargado; usa find_maps y set_map");
+        if (MapParts().Count == 0) throw new ArgumentException("este mapa no se ha separado en piezas: falta el plugin ObjectMap o supera su limite (Object Limit en org.krypto5863.ObjectMap.cfg)");
+    }
+
+    static object ListParts(Args a)
+    {
+        NeedParts();
+        List<ObjectCtrlInfo> all = MapParts();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in Objects()) if (Copies.Is(kv.Value)) all.Add(kv.Value);
+        Dictionary<int, float[]> seen = null;
+        if (Flag(a, "view"))
+        {
+            seen = new Dictionary<int, float[]>();
+            const int w = 640, h = 360;
+            int[] ids = IdPass(w, h, null);
+            for (int i = 0; i < ids.Length; i++)
+            {
+                if (ids[i] < 0) continue;
+                float[] s;
+                if (!seen.TryGetValue(ids[i], out s)) seen[ids[i]] = s = new float[3];
+                s[0]++; s[1] += i % w; s[2] += i / w;
+            }
+            // Un punto suyo de verdad: el pixel mas cercano a su centro.
+            Dictionary<int, float[]> best = new Dictionary<int, float[]>();
+            for (int i = 0; i < ids.Length; i++)
+            {
+                if (ids[i] < 0) continue;
+                float[] s = seen[ids[i]], k;
+                float x = i % w, y = i / w, dx = x - s[1] / s[0], dy = y - s[2] / s[0], far = dx * dx + dy * dy;
+                if (!best.TryGetValue(ids[i], out k)) best[ids[i]] = k = new float[] { float.MaxValue, 0f, 0f };
+                if (far < k[0]) { k[0] = far; k[1] = x; k[2] = y; }
+            }
+            foreach (KeyValuePair<int, float[]> kv in best)
+            {
+                float[] s = seen[kv.Key];
+                s[0] = s[0] / (w * h); s[1] = (kv.Value[1] + 0.5f) / w; s[2] = 1f - (kv.Value[2] + 0.5f) / h;
+            }
+        }
+        List<object> l = new List<object>();
+        foreach (ObjectCtrlInfo o in all)
+        {
+            float[] s = null;
+            if (seen != null && !seen.TryGetValue(o.objectInfo.dicKey, out s)) continue;
+            Obj d = DescribePart(o);
+            string en = Translate(Body(o).name);
+            if (en != Body(o).name) d["translated"] = en;
+            if (s != null) { d["seen"] = s[0]; d["x"] = s[1]; d["y"] = s[2]; }
+            l.Add(d);
+        }
+        return l;
+    }
+
+    // Que objeto hay en cada pixel de la vista (-1 = nada o algo ajeno a la escena): pinta cada uno de un color propio.
+    // Asi sirve tambien con las mallas que no se dejan leer. skip: ids que se apartan para ver lo de detras.
+    static int[] IdPass(int w, int h, HashSet<int> skip)
+    {
+        Shader shader = Shader.Find("Unlit/Color");
+        if (shader == null) throw new ArgumentException("falta el shader Unlit/Color");
+        Dictionary<Transform, int> owner = new Dictionary<Transform, int>();
+        foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+        {
+            if (Dead(kv.Value)) continue;
+            OCIChar c = kv.Value as OCIChar;
+            owner[c != null ? c.charInfo.transform : Body(kv.Value).transform] = kv.Key;
+        }
+        List<int> ids = new List<int>();
+        Dictionary<int, Material> paint = new Dictionary<int, Material>();
+        List<Renderer> painted = new List<Renderer>(), off = new List<Renderer>();
+        List<Material[]> old = new List<Material[]>();
+        List<MonoBehaviour> effects = new List<MonoBehaviour>();
+        Camera cam = St.cameraCtrl.mainCmaera;
+        RenderTexture oldTarget = cam.targetTexture, oldActive = RenderTexture.active;
+        CameraClearFlags oldFlags = cam.clearFlags;
+        Color oldBack = cam.backgroundColor;
+        int oldMask = cam.cullingMask, oldAa = QualitySettings.antiAliasing;
+        bool fog = RenderSettings.fog, hdr = cam.allowHDR;
+        RenderTexture rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear, 1);
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        Material none = new Material(shader);
+        none.color = Color.black;
+        try
+        {
+            foreach (MonoBehaviour m in cam.GetComponents<MonoBehaviour>())
+                for (Type type = m != null && m.enabled ? m.GetType() : null; type != null; type = type.BaseType) // el filtro de color lo hereda como privado
+                    if (type.GetMethod("OnRenderImage", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) != null) { m.enabled = false; effects.Add(m); break; }
+            foreach (Renderer r in UnityEngine.Object.FindObjectsOfType<Renderer>())
+            {
+                if (!r.enabled) continue;
+                int id = -1;
+                for (Transform t = r.transform; t != null; t = t.parent) if (owner.TryGetValue(t, out id)) break; else id = -1;
+                if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || (skip != null && skip.Contains(id))) { r.enabled = false; off.Add(r); continue; }
+                Material use = none;
+                if (id >= 0 && !paint.TryGetValue(id, out use))
+                {
+                    ids.Add(id);
+                    int n = ids.Count; // 0 es "nada"; saltos de 8 por canal para que el redondeo no confunda
+                    use = new Material(shader);
+                    use.color = new Color((n & 31) * 8 / 255f, (n >> 5 & 31) * 8 / 255f, (n >> 10 & 31) * 8 / 255f).gamma; // el Studio trabaja en espacio lineal
+                    paint[id] = use;
+                }
+                Material[] was = r.sharedMaterials, now = new Material[was.Length];
+                for (int i = 0; i < now.Length; i++) now[i] = use;
+                painted.Add(r);
+                old.Add(was);
+                r.sharedMaterials = now;
+            }
+            RenderSettings.fog = cam.allowHDR = false;
+            QualitySettings.antiAliasing = 0;
+            cam.cullingMask = oldMask & ~LayerMask.GetMask("Studio/Col", "Studio/Select");
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.black;
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            Color32[] px = tex.GetPixels32();
+            int[] res = new int[px.Length];
+            for (int i = 0; i < px.Length; i++)
+            {
+                int n = (px[i].r + 4) / 8 | (px[i].g + 4) / 8 << 5 | (px[i].b + 4) / 8 << 10;
+                res[i] = n > 0 && n <= ids.Count ? ids[n - 1] : -1;
+            }
+            return res;
+        }
+        finally
+        {
+            for (int i = 0; i < painted.Count; i++) painted[i].sharedMaterials = old[i];
+            foreach (Renderer r in off) r.enabled = true;
+            foreach (MonoBehaviour m in effects) m.enabled = true;
+            RenderSettings.fog = fog; cam.allowHDR = hdr;
+            QualitySettings.antiAliasing = oldAa;
+            cam.cullingMask = oldMask;
+            cam.clearFlags = oldFlags;
+            cam.backgroundColor = oldBack;
+            cam.targetTexture = oldTarget;
+            RenderTexture.active = oldActive;
+            RenderTexture.ReleaseTemporary(rt);
+            foreach (KeyValuePair<int, Material> kv in paint) DestroyImmediate(kv.Value);
+            DestroyImmediate(none);
+            DestroyImmediate(tex);
+        }
+    }
+
+    // Que hay en unos puntos de la imagen (0..1, y hacia abajo), y que queda detras.
+    static object PickParts(Args a)
+    {
+        const int w = 960, h = 540;
+        List<object> res = new List<object>();
+        Camera cam = St.cameraCtrl.mainCmaera;
+        foreach (string s in Str(a, "points").Split(';'))
+        {
+            string[] xy = s.Split(',');
+            float x = Num(xy[0]), y = 1f - Num(xy[1]);
+            int at = Mathf.Clamp((int)(x * w), 0, w - 1) + Mathf.Clamp((int)(y * h), 0, h - 1) * w;
+            HashSet<int> skip = new HashSet<int>();
+            List<object> hits = new List<object>();
+            float up = Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad / 2f);
+            Vector3 dir = cam.transform.TransformDirection(new Vector3((2f * x - 1f) * up * w / h, (2f * y - 1f) * up, 1f).normalized);
+            for (int layer = 0; layer < 3; layer++)
+            {
+                int id = IdPass(w, h, skip)[at];
+                if (id < 0) break;
+                skip.Add(id);
+                ObjectCtrlInfo o = St.dicObjectCtrl[id];
+                Obj d = MapPart(o) || Copies.Is(o) ? DescribePart(o) : Describe(id, o);
+                float dist;
+                if (RayObject(o, cam.transform.position, dir, 1000f, out dist)) d["point"] = cam.transform.position + dir * dist;
+                List<object> groups = new List<object>();
+                for (ObjectCtrlInfo p = PartParent(o); p != null; p = PartParent(p)) groups.Add(DescribePart(p));
+                if (groups.Count > 0) d["inside"] = groups;
+                hits.Add(d);
+            }
+            res.Add(hits);
+        }
+        return res;
+    }
+
+    static object EditPart(Args a)
+    {
+        ObjectCtrlInfo o = a.ContainsKey("path") ? FindPart(a["path"]) : GetObj(a);
+        if (o == null) throw new ArgumentException("el mapa ya no tiene la pieza " + a["path"]);
+        if (!MapPart(o) && !Copies.Is(o)) throw new ArgumentException("el objeto " + o.objectInfo.dicKey + " no es una pieza del mapa; usa set_transform");
+        ChangeAmount ca = o.objectInfo.changeAmount;
+        GameObject go = Body(o);
+        if (Flag(a, "raw")) // valores de save_scene
+        {
+            ca.pos = Vec(Str(a, "position"));
+            ca.rot = Vec(Str(a, "rotation"));
+            ca.scale = Vec(Str(a, "scale"));
+        }
+        else
+        {
+            Vector3[] was;
+            bool shown;
+            if (Flag(a, "reset"))
+            {
+                if (!Original(go.transform, out was, out shown)) throw new ArgumentException("no se sabe como venia la pieza " + o.objectInfo.dicKey + (Copies.Is(o) ? ": es una copia, quitala con remove_object" : ""));
+                List<ObjectCtrlInfo> all = PartsInside(o);
+                all.Insert(0, o);
+                foreach (ObjectCtrlInfo x in all)
+                {
+                    if (!Original(Body(x).transform, out was, out shown)) continue;
+                    ChangeAmount xa = x.objectInfo.changeAmount;
+                    xa.pos = was[0]; xa.rot = was[1]; xa.scale = was[2];
+                    if (x.treeNodeObject.visible != shown) x.treeNodeObject.visible = shown;
+                }
+            }
+            if (a.ContainsKey("position") || a.ContainsKey("move") || a.ContainsKey("turn") || a.ContainsKey("size"))
+            {
+                if (Fused(go)) throw new ArgumentException("la malla de " + o.objectInfo.dicKey + " (" + go.name + ") esta fundida con otras del mapa: no se puede mover ni copiar, solo ocultar");
+                // Gira y escala sobre el centro de su base: muchas piezas tienen el origen en otra parte.
+                Transform t = o.guideObject.transformTarget;
+                Bounds b;
+                Vector3 pivot = PartBounds(go, out b) ? new Vector3(b.center.x, b.min.y, b.center.z) : t.position, arm = t.position - pivot;
+                Vector3 to = a.ContainsKey("position") ? Vec(a["position"]) : pivot;
+                if (a.ContainsKey("move")) to += Vec(a["move"]);
+                Quaternion turn = Quaternion.Euler(0f, a.ContainsKey("turn") ? Num(a["turn"]) : 0f, 0f), rot = turn * t.rotation;
+                float k = a.ContainsKey("size") ? Num(a["size"]) : 1f;
+                SetWorldRot(o.guideObject, ca, rot);
+                ca.scale = ca.scale * k;
+                if (k != 1f) foreach (ObjectCtrlInfo x in PartsInside(o)) x.objectInfo.changeAmount.scale *= k; // el Studio impone a cada pieza su escala total
+                SetWorldPos(o.guideObject, ca, to + turn * arm * k);
+            }
+        }
+        if (a.ContainsKey("visible")) o.treeNodeObject.visible = Flag(a, "visible");
+        HideAgain();
+        Copies.Refresh();
+        Work after = delegate { return DescribePart(o); };
+        return after;
+    }
+
+    object CopyPart(Args a)
+    {
+        ObjectCtrlInfo o = a.ContainsKey("path") ? FindPart(a["path"]) : GetObj(a);
+        if (o == null) throw new ArgumentException("el mapa ya no tiene la pieza " + a["path"]);
+        if (!MapPart(o) && !Copies.Is(o)) throw new ArgumentException("el objeto " + o.objectInfo.dicKey + " no es una pieza del mapa");
+        if (o is OCILight) throw new ArgumentException("las luces del mapa no se copian; usa add_light");
+        GameObject go = Body(o);
+        Bounds b;
+        if (!PartBounds(go, out b)) throw new ArgumentException("esa pieza no tiene malla que copiar");
+        if (Fused(go)) throw new ArgumentException("la malla de " + go.name + " esta fundida con otras del mapa: no se puede copiar");
+        Vector3 at, turn, size;
+        string path;
+        if (Copies.Is(o))
+        {
+            path = Copies.Source(o);
+            at = o.guideObject.transformTarget.position; turn = o.objectInfo.changeAmount.rot; size = o.objectInfo.changeAmount.scale;
+        }
+        else
+        {
+            path = PartPath(go.transform);
+            at = new Vector3(b.center.x, b.min.y, b.center.z);
+            Quaternion rot;
+            Copies.Change(o, out rot, out size);
+            turn = rot.eulerAngles;
+        }
+        OCIFolder f = null;
+        Added(new Args(), delegate { f = AddObjectFolder.Add(); f.name = Copies.Prefix + path; });
+        ChangeAmount ca = f.objectInfo.changeAmount;
+        ca.pos = a.ContainsKey("position") ? Vec(a["position"]) : at;
+        ca.rot = a.ContainsKey("rotation") ? Vec(a["rotation"]) : turn;
+        ca.scale = a.ContainsKey("scale") ? Vec(a["scale"]) : size;
+        Copies.Refresh();
+        Work after = delegate { return DescribePart(f); };
+        return after;
+    }
+
+    // Copias de piezas del mapa. Cada una es una carpeta del Studio llamada "mcp:copia <ruta de la pieza>", que se guarda con la
+    // escena; este plugin la rellena al abrirla. Sin el plugin, o con otro mapa, la carpeta queda vacia.
+    static class Copies
+    {
+        public const string Prefix = "mcp:copia ";
+        const string Child = "mcp:copia";
+        static readonly Dictionary<OCIFolder, int> filled = new Dictionary<OCIFolder, int>(); // con que mapa se relleno
+
+        public static bool Is(ObjectCtrlInfo o)
+        {
+            OCIFolder f = o as OCIFolder;
+            return f != null && f.treeNodeObject != null && f.name != null && f.name.StartsWith(Prefix);
+        }
+
+        public static string Source(ObjectCtrlInfo o) { return ((OCIFolder)o).name.Substring(Prefix.Length); }
+
+        public static List<object> List()
+        {
+            List<object> l = new List<object>();
+            foreach (KeyValuePair<int, ObjectCtrlInfo> kv in Objects())
+            {
+                if (!Is(kv.Value)) continue;
+                Obj d = new Obj();
+                d["path"] = Source(kv.Value);
+                d["position"] = kv.Value.guideObject.transformTarget.position;
+                d["rotation"] = kv.Value.guideObject.transformTarget.eulerAngles;
+                d["scale"] = kv.Value.objectInfo.changeAmount.scale;
+                d["visible"] = kv.Value.treeNodeObject.visible;
+                l.Add(d);
+            }
+            return l;
+        }
+
+        // Cuanto se ha girado y escalado una pieza respecto a como venia en el mapa.
+        public static void Change(ObjectCtrlInfo o, out Quaternion rot, out Vector3 scale)
+        {
+            Transform t = Body(o).transform;
+            Vector3[] was;
+            bool shown;
+            rot = Quaternion.identity;
+            scale = Vector3.one;
+            if (!Original(t, out was, out shown)) return;
+            Quaternion up = t.parent != null ? t.parent.rotation : Quaternion.identity;
+            rot = t.rotation * Quaternion.Inverse(up * Quaternion.Euler(was[1]));
+            Vector3 s = o.objectInfo.changeAmount.scale;
+            for (int i = 0; i < 3; i++) if (Mathf.Abs(was[2][i]) > 1e-5f) scale[i] = s[i] / was[2][i];
+        }
+
+        public static void Refresh()
+        {
+            try
+            {
+                List<OCIFolder> l = new List<OCIFolder>();
+                foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl) if (Is(kv.Value) && !Dead(kv.Value)) l.Add((OCIFolder)kv.Value);
+                if (l.Count == 0) { filled.Clear(); return; }
+                if (MapBusy()) return;
+                int key = MapKey();
+                foreach (OCIFolder f in l)
+                {
+                    int with;
+                    Transform had = f.objectItem.transform.Find(Child);
+                    if (!filled.TryGetValue(f, out with) || with != key)
+                    {
+                        if (had != null) DestroyImmediate(had.gameObject);
+                        filled[f] = key;
+                        had = Fill(f);
+                    }
+                    if (had == null) continue;
+                    bool show = true;
+                    for (TreeNodeObject n = f.treeNodeObject; n != null; n = n.parent) show &= n.visible;
+                    if (had.gameObject.activeSelf != show) had.gameObject.SetActive(show);
+                }
+            }
+            catch (Exception e) { UnityEngine.Debug.LogException(e); }
+        }
+
+        static Transform Fill(OCIFolder f)
+        {
+            ObjectCtrlInfo o = FindPart(Source(f));
+            if (o == null) return null;
+            GameObject from = Body(o);
+            Quaternion rot;
+            Vector3 scale, size = from.transform.lossyScale;
+            Change(o, out rot, out scale);
+            for (int i = 0; i < 3; i++) size[i] /= scale[i];
+            rot = Quaternion.Inverse(rot) * from.transform.rotation; // como venia, aunque la pieza se haya girado
+            // Dentro de algo apagado los componentes no arrancan, y da tiempo a quitar los que KKPE cuelga de cada objeto del Studio.
+            GameObject off = new GameObject("mcp:tmp");
+            off.SetActive(false);
+            GameObject go = (GameObject)Instantiate(from, off.transform);
+            foreach (MonoBehaviour m in go.GetComponentsInChildren<MonoBehaviour>(true))
+                if (m != null && (m.GetType().Namespace ?? "").StartsWith("HSPE")) DestroyImmediate(m);
+            go.name = Child;
+            go.SetActive(true);
+            go.transform.SetParent(null, false);
+            DestroyImmediate(off);
+            go.transform.position = Vector3.zero;
+            go.transform.rotation = rot;
+            go.transform.localScale = size;
+            Renderer[] a = from.GetComponentsInChildren<Renderer>(true), b = go.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < a.Length && i < b.Length; i++)
+            {
+                Vector3[] was;
+                bool shown;
+                if (Original(a[i].transform, out was, out shown)) b[i].enabled = shown; // la pieza puede estar oculta
+                b[i].lightmapIndex = a[i].lightmapIndex;
+                b[i].lightmapScaleOffset = a[i].lightmapScaleOffset;
+            }
+            Bounds box;
+            Vector3 foot = PartBounds(go, out box) ? new Vector3(box.center.x, box.min.y, box.center.z) : Vector3.zero;
+            go.transform.SetParent(f.objectItem.transform, false);
+            go.transform.localPosition = -foot;
+            go.transform.localRotation = rot;
+            go.transform.localScale = size;
+            return go.transform;
+        }
     }
 
     // ---------------------------------------------------------------- escenas en archivo
@@ -2631,6 +3242,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
         r["map"] = St.sceneInfo.map;
         r["map_position"] = St.sceneInfo.caMap.pos;
         r["map_rotation"] = St.sceneInfo.caMap.rot;
+        r["map_edits"] = MapEdits();
+        r["map_copies"] = Copies.List();
         r["camera"] = CameraState();
         return r;
     }
@@ -3616,11 +4229,12 @@ public class CharaStudioMcpBridge : MonoBehaviour
     {
         OCIItem item = o as OCIItem;
         OCIChar c = o as OCIChar;
-        GameObject go = item != null ? item.objectItem : c != null ? c.charInfo.gameObject : null;
+        bool copy = Copies.Is(o); // carpeta con la copia de una pieza del mapa dentro
+        GameObject go = item != null ? item.objectItem : c != null ? c.charInfo.gameObject : copy ? ((OCIFolder)o).objectItem : null;
         if (go == null) yield break;
         bool part = MapPart(o); // una pieza de mapa puede contener a las demas: solo cuenta lo suyo
         foreach (Renderer r in part ? go.GetComponents<Renderer>() : go.GetComponentsInChildren<Renderer>())
-            if (r.enabled && (r is SkinnedMeshRenderer || (item != null && r is MeshRenderer))) yield return r;
+            if (r.enabled && (r is SkinnedMeshRenderer || ((item != null || copy) && r is MeshRenderer))) yield return r;
     }
 
     static bool WorldBounds(ObjectCtrlInfo o, out Bounds b)

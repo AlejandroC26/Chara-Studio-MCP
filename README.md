@@ -224,6 +224,8 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `attach`, `detach` | Sujetar un objeto a la mano, la espalda, otro ítem... |
 | `add_light`, `set_light` | Luces direccionales, puntuales y focos |
 | `find_maps`, `set_map` | Escenarios |
+| `find_map_parts`, `pick_map_parts` | Piezas del mapa: listarlas, numerarlas sobre la vista o saber qué hay en un punto de la imagen |
+| `edit_map_parts`, `copy_map_part` | Mover, girar, escalar, ocultar o devolver a su sitio piezas del mapa; duplicarlas |
 | `refresh_contacts` | Repetir los contactos de `reach` después de mover algo |
 | `check_scene` | Medir en la piel choques, manos, asiento y suelas; avisar de contactos perdidos, articulaciones forzadas, tronco volcado, ropa interior visible y pies sin apoyo; dice adónde mira cada uno |
 | `save_scene`, `find_scenes`, `apply_scene` | Escenas y poses de grupo reutilizables, con otro reparto si se quiere |
@@ -278,7 +280,7 @@ de vez en cuando con `save_studio_scene`: una vez CharaStudio se cerró solo con
 - CharaStudio olvida la tarjeta de cada personaje al reabrir una escena suya: pásalas a `save_scene` en `cards`.
 - Sideloader cambia los números de ítems y mapas de mods en cada arranque. `save_scene` guarda la identidad del mod (`guid` y `slot`)
   y `apply_scene` busca su número actual; si falta un mod, dice cuál. No anotes números mayores de 100000000 para otra sesión.
-- `list_scene` y `save_scene` ignoran las piezas de mapa que agrega ObjectMap, cuelguen de donde cuelguen.
+- `list_scene` ignora las piezas de mapa que agrega ObjectMap, cuelguen de donde cuelguen; para ellas está `find_map_parts`.
 - `export_image` nunca sobrescribe. La carpeta se cambia con `EXPORT_DIR`.
 - `remove_object` olvida lo que agregó si el plugin se recarga.
 - FK e IK funcionan a la vez (requiere el plugin KK_FKIK). CharaStudio aplica el FK del cuerpo
@@ -313,6 +315,21 @@ Orden recomendado: `find_poses` → `load_pose` o `blend_pose` → `sit_on` → 
 `legs` (qué pierna cruza, hacia dónde van las rodillas) se calcula en `catalog_tag.py`; solo se etiquetan las poses sentadas claras, así que
 sin etiqueta no significa sin cruzar. `drape_skirt` usa ángulos ajustados a mano: calcularlos por choques con las piernas deformaba la malla.
 No sirve con faldas de mods que llevan huesos propios. La ropa interior visible se mide desde la cámara actual, pintándola de blanco y de negro.
+
+## Piezas del mapa
+
+Necesitan el plugin ObjectMap (`KK_ObjectMap.dll`), que separa el mapa en piezas; ignora los mapas con más de 3000 (`Object Limit` en su configuración).
+`find_map_parts` las lista o las numera sobre la vista, `pick_map_parts` dice qué hay en un punto de la imagen, `edit_map_parts` las mueve,
+gira, escala u oculta y `copy_map_part` las duplica. Todavía no cambian de color.
+
+- Qué se puede tocar depende del mapa: si los árboles vienen en una sola malla, se mueven u ocultan todos juntos. Las piezas no se borran, se ocultan.
+- Los cambios se guardan con la escena del Studio (lo hace ObjectMap) y con `save_scene`.
+- Una copia es una carpeta `mcp:copia <ruta de la pieza>` que este plugin rellena al abrir la escena. Sin el plugin, o con otro mapa, queda vacía.
+- El identificador de una pieza sale de su ruta en el mapa: es el mismo cada vez que se carga ese mapa.
+- Para saber qué hay en cada píxel se pinta cada pieza de un color y se lee la imagen: las hojas cuentan como láminas enteras, sin sus huecos.
+- `set_map` descarga el mapa anterior antes de cargar otro. Cambiarlo directamente en CharaStudio puede hacer que KKPE falle al guardar la escena y
+  pierda sus datos (un choque entre ObjectMap y KKPE); si lo cambias a mano, pasa antes por «ninguno».
+- CharaStudio impone a cada pieza su escala total, así que `edit_map_parts` escala también las que lleva dentro.
 
 ## Luz y encuadre
 

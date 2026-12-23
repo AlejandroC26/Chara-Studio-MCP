@@ -20,7 +20,7 @@ from urllib.parse import quote
 
 from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from PIL import Image as Picture, ImageChops, ImageDraw, ImageMath, ImageStat
+from PIL import Image as Picture, ImageChops, ImageDraw, ImageFont, ImageMath, ImageStat
 from pydantic import BaseModel, Field
 
 import animation as an
@@ -56,6 +56,8 @@ mcp = MCPServer(
         "van los ojos. No des por hecho que miran a cámara. Orden: cámara → align_to_image → piernas y torso (find_poses con legs) → contactos → miradas → "
         "ropa (drape_skirt), fondo y luz. Marca las articulaciones en compare_reference(marks) y, tras cada paso, repítelo: corrige primero swapped, luego bones y joints, hasta que la nota no suba; check_scene sin avisos no significa que "
         "se parezca. Si una pose base no encaja, cámbiala antes de retocar brazos. Mano en la mejilla: rest_cheek, no reach. Un contacto se juzga con medidas y desde dos ángulos, no con una foto de frente.\n"
+        "MAPA: set_map → find_map_parts (resumen) y find_map_parts(in_view=True) o pick_map_parts para saber qué pieza es cada cosa → "
+        "edit_map_parts (mover, girar, escalar, ocultar) y copy_map_part. Son piezas del mapa, no ítems: no salen en list_scene.\n"
         "BUCLE: escena lista → add_idle por personaje → check_motion → export_video.\n"
         "GESTO O DIÁLOGO: con el bucle ya exportado y sin quitar add_idle → animate_face → add_speech y add_gesture → check_motion y "
         "capture_motion → export_video(loop=False, after=bucle, before=bucle).\n"
@@ -829,6 +831,135 @@ def set_map(map_id: int, position: Vec3 | None = None, rotation: Vec3 | None = N
     return dump(call("set_map", no=map_id, position=position, rotation=rotation))
 
 
+def no_digits(name: str) -> str:
+    return re.sub(r"[\s_.(\[]*\d+[)\]]*$", "", name) or name
+
+
+@mcp.tool()
+def find_map_parts(
+    query: str = "", in_view: bool = False, near: Vec3 | None = None, radius: Annotated[float, Field(gt=0)] = 5.0,
+    min_size: float = 0.0, offset: int = 0, limit: Annotated[int, Field(ge=1, le=100)] = 30,
+):
+    """Piezas del mapa cargado (árboles, muros, bancos...). Sin argumentos, un resumen: cada nombre, cuántas hay y sus tamaños.
+
+    Los nombres internos dicen poco (ki = árbol, kusa = hierba, isu = banco) o nada: usa in_view=True, que devuelve la vista de la cámara
+    con un número (label) sobre cada pieza, de la que más ocupa a la que menos (seen: parte de la imagen). near y radius: las que tocan esa esfera.
+    base: centro de su base en el mundo. min_size: su lado mayor, en metros. visible=false: está oculta.
+    kind: mesh (malla suelta), group (carpeta con varias piezas; editarla las cambia todas), light, copy (hecha con copy_map_part).
+    group: la pieza que la contiene, con cuántas mallas lleva dentro (meshes): un árbol puede ser un tronco con las hojas dentro.
+    Para cambiar el árbol entero edita la de fuera.
+    fused: fundida con otras; solo se puede ocultar. Para saber qué es algo concreto de la imagen usa pick_map_parts.
+    """
+    every = call("map_parts", view=in_view)
+    by_id = {p["id"]: p for p in (call("map_parts") if in_view else every)}
+    inside: dict[int, int] = {}
+    for p in by_id.values():
+        up = p.get("parent") if p["kind"] == "mesh" else None
+        while up in by_id:
+            inside[up] = inside.get(up, 0) + 1
+            up = by_id[up].get("parent")
+
+    def fits(p):
+        size = p.get("size", [0, 0, 0])
+        if not all(w in f"{p['name']} {p.get('translated', '')}".lower() for w in query.lower().split()) or max(size) < min_size: return False
+        if near is None: return True
+        gap = [max(abs(near[k] - p["base"][k] - (size[1] / 2 if k == 1 else 0)) - size[k] / 2, 0) for k in range(3)]
+        return math.hypot(*gap) <= radius
+
+    if not query and not in_view and near is None and not min_size:
+        names: dict[str, list] = {}
+        for p in every:
+            if p["kind"] != "group": names.setdefault(no_digits(p["name"]), []).append(p)
+        rows = [{"name": n, **({"translated": no_digits(l[0]["translated"])} if "translated" in l[0] else {}), "count": len(l),
+                 "largest": [round(x, 1) for x in max((p.get("size", [0, 0, 0]) for p in l), key=max)],
+                 "ids": [p["id"] for p in l[:3]]} for n, l in names.items()]
+        rows.sort(key=lambda x: -max(x["largest"]))
+        return dump({"meshes": sum(p["kind"] == "mesh" for p in every), "names": len(rows), "results": rows[offset:offset + limit]})
+    found = [p for p in every if fits(p)]
+    found.sort(key=lambda p: -p["seen"] if in_view else math.dist(near, p["base"]) if near else -max(p.get("size", [0])))
+    page = found[offset:offset + limit]
+    out = []
+    for n, p in enumerate(page, offset + 1):
+        up = by_id.get(p.get("parent"))
+        out.append(({"label": n} if in_view else {}) | {k: [round(x, 2) for x in v] if isinstance(v, list) else round(v, 3) if isinstance(v, float) else v for k, v in p.items() if k != "parent"}
+                   | ({"meshes": inside[p["id"]]} if p["id"] in inside else {})
+                   | ({"group": {"id": up["id"], "name": up["name"], "meshes": inside.get(up["id"], 0)}} if up else {}))
+    text = dump({"total": len(found), "results": out})
+    if not in_view: return text
+    img = Picture.open(io.BytesIO(base64.b64decode(call("capture", width=1280, height=720)))).convert("RGB")
+    draw, font, taken = ImageDraw.Draw(img), ImageFont.load_default(15), []
+    for n, p in enumerate(page, offset + 1):
+        x, y = p["x"] * 1280, p["y"] * 720
+        box = draw.textbbox((x, y), str(n), font=font, anchor="mm")
+        while any(box[0] < t[2] and t[0] < box[2] and box[1] < t[3] and t[1] < box[3] for t in taken):  # sin tapar otra etiqueta
+            y += 6
+            box = draw.textbbox((x, y), str(n), font=font, anchor="mm")
+        shift = max(4 - box[0], 0) - max(box[2] - 1276, 0)
+        box = [box[0] - 3 + shift, box[1] - 2, box[2] + 3 + shift, box[3] + 2]
+        taken.append(box)
+        draw.rectangle(box, fill=(0, 0, 0))
+        draw.text((x + shift, y), str(n), font=font, fill=(255, 230, 90), anchor="mm")
+    data = io.BytesIO()
+    img.save(data, "JPEG", quality=88)
+    return [Image(data=data.getvalue(), format="jpeg"), text]
+
+
+@mcp.tool()
+def pick_map_parts(points: Annotated[list[Annotated[list[float], Field(min_length=2, max_length=2)]], Field(min_length=1, max_length=8)]) -> str:
+    """Dice qué hay en unos puntos [x, y] de la imagen de capture (de 0 a 1, y hacia abajo).
+
+    Por cada punto, hasta tres objetos, del más cercano al más lejano: sirve para mirar a través de cristales, hojas o niebla. inside: las carpetas que lo
+    contienen, de dentro afuera. point: sitio exacto del mundo que se ve ahí (si la malla se deja leer), útil para colocar cosas.
+    """
+    return dump(call("map_pick", points=";".join(f"{x:.4f},{y:.4f}" for x, y in points)))
+
+
+@mcp.tool()
+def edit_map_parts(
+    ids: Annotated[list[int], Field(min_length=1)], move: Vec3 | None = None, position: Vec3 | None = None, turn: float | None = None,
+    size: Annotated[float, Field(gt=0, le=100)] | None = None, visible: bool | None = None, reset: bool = False,
+) -> str:
+    """Mueve, gira, escala u oculta piezas del mapa o copias. Todo se deshace con un solo undo y se guarda con la escena.
+
+    move: desplazamiento en metros, en ejes del mundo. position: dónde queda el centro de su base (solo con un id). turn: grados alrededor de su eje vertical.
+    size: factor sobre su tamaño de ahora (1.5 = la mitad más grande). Giro y tamaño se aplican a cada pieza sobre su propia base.
+    visible=False la oculta; las piezas del mapa no se pueden borrar. reset=True las devuelve, con lo que contengan, a como venían en el mapa (y luego aplica lo demás).
+    Una pieza arrastra las que lleva dentro (group, o un tronco con sus hojas): no pases a la vez las dos. Los personajes y objetos apoyados encima no se mueven con ellas.
+    """
+    if position is not None and len(ids) > 1:
+        raise ToolError("position solo admite un id; para varios usa move.")
+    if not reset and all(v is None for v in (move, position, turn, size, visible)):
+        raise ToolError("Indica qué cambiar: move, position, turn, size, visible o reset.")
+    return dump(once(lambda: [call("map_edit", continued=True, id=i, move=move, position=position, turn=turn, size=size, visible=visible,
+                                   reset=reset or None) for i in dict.fromkeys(ids)], "edit_map_parts", seek=False))
+
+
+class Spot(BaseModel):
+    position: Vec3 = Field(description="Centro de la base de la copia, en el mundo")
+    turn: float = Field(0, description="Grados alrededor de su eje vertical, sobre el giro del original")
+    size: float = Field(1, gt=0, le=100, description="Factor sobre el tamaño del original")
+
+
+@mcp.tool()
+def copy_map_part(id: int, places: Annotated[list[Spot], Field(min_length=1, max_length=40)], on_ground: bool = True) -> str:
+    """Duplica una pieza del mapa (o una carpeta entera, o una copia) en uno o varios sitios. Un solo undo las quita todas.
+
+    on_ground: ajusta la altura al suelo o superficie que haya bajo cada sitio, desde un metro por encima; ground=false si no encontró ninguna
+    legible y se quedó en la altura pedida. Varía turn y size para que no parezcan clones. Las copias se editan con edit_map_parts o set_transform y se quitan con
+    remove_object. En el Studio son carpetas "mcp:copia ...": necesitan este plugin y el mismo mapa para verse; no las renombres.
+    """
+    def work():
+        out = []
+        for p in places:
+            below = call("below", points=vec(p.position), up=1, max=30)[0] if on_ground else None
+            new = call("map_copy", continued=True, id=id)["id"]
+            at = [p.position[0], below["y"] if below else p.position[1], p.position[2]]
+            done = call("map_edit", continued=True, id=new, position=at, turn=p.turn, size=p.size)
+            out.append({k: done[k] for k in ("id", "base", "size")} | ({"ground": bool(below)} if on_ground else {}))
+        return out
+    return dump(once(work, "copy_map_part", seek=False))
+
+
 @mcp.tool()
 def refresh_contacts() -> str:
     """Repite los contactos creados con reach tras mover personajes, torsos o ítems. off_by: lo que falta, en metros."""
@@ -1138,7 +1269,7 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
     CharaStudio olvida la tarjeta de los personajes al reabrir una escena suya; si notes avisa de ello, repite con
     cards={id: "female/X.png"} (búscala con find_files).
     Con ids guarda solo esos objetos: sin mapa, cámara ni efectos.
-    Guarda personajes, ropa visible, poses, contactos, caras, manos, ítems, luces, efectos, mapa y cámara. No guarda animación,
+    Guarda personajes, ropa visible, poses, contactos, caras, manos, ítems, luces, efectos, mapa (con sus piezas cambiadas y copias) y cámara. No guarda animación,
     carpetas ni animación de ítems: para eso usa save_studio_scene.
     """
     path = scene_file(name)
@@ -1187,7 +1318,7 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
     ]
     scene = {"version": 1, "name": name, "description": description, "tags": tags, "objects": out, "contacts": contacts}
     if ids is None:
-        scene |= {k: state[k] for k in ("map", "map_position", "map_rotation", "camera")}
+        scene |= {k: state[k] for k in ("map", "map_position", "map_rotation", "map_edits", "map_copies", "camera")}
         scene["effects"] = call("get_effects")
     if mods := mod_identity(mod_numbers(scene)):
         scene["mods"] = mods
@@ -1279,6 +1410,12 @@ def apply_scene(
         if not characters_only and "map" in scene:
             map_pos, map_rot = place(scene["map_position"], scene["map_rotation"], origin, yaw, to)
             call("set_map", continued=True, no=scene["map"], position=map_pos, rotation=map_rot)
+            for e in scene.get("map_edits", []):
+                call("map_edit", continued=True, raw=1, **e)
+            for c in scene.get("map_copies", []):
+                at, rot = place(c["position"], c["rotation"], origin, yaw, to)
+                new = call("map_copy", continued=True, path=c["path"], position=at, rotation=rot, scale=c["scale"])["id"]
+                if not c["visible"]: call("map_edit", continued=True, id=new, visible=False)
             cam = scene["camera"]
             target, rot = place(cam["target"], cam["rotation"], origin, yaw, to)
             call("camera", target=target, rotation=rot, distance=cam["distance"], fov=cam["fov"])

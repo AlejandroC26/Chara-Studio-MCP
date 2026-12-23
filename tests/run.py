@@ -429,6 +429,68 @@ def test_mejilla(a, b):
         assert J(s.undo(1))["remaining"] == steps + 1  # todo rest_cheek es un solo undo
 
 
+def map_state():
+    d = s.call("dump")
+    return {"map_edits": d["map_edits"], "map_copies": sorted(d["map_copies"], key=lambda c: c["position"]),
+            "sizes": sorted(p["size"] for p in s.call("map_parts") if p["kind"] == "copy")}
+
+
+def test_piezas_mapa(a, b):
+    fails(s.find_map_parts)  # sin mapa
+    s.set_map(40)
+    parts = lambda: {p["id"]: p for p in s.call("map_parts")}
+    first = parts()
+    tree = next(p for p in first.values() if p["name"] == "o_kouen_ki_00_09")
+    leaves = next(p for p in first.values() if p.get("parent") == tree["id"])
+    assert any(r["name"].startswith("o_kouen_ki") and r["count"] == 13 for r in J(s.find_map_parts())["results"])
+    assert J(s.find_map_parts("o_kouen_isu"))["total"] == 12
+    assert tree["id"] in [p["id"] for p in J(s.find_map_parts(near=tree["base"], radius=1))["results"]]
+    # Señalar: el árbol en el centro de la imagen, y la vista numerada
+    s.set_camera(target=[tree["base"][0], 5, tree["base"][2]], rotation=[85, 0, 0], distance=9, fov=30)
+    hit = J(s.pick_map_parts([[.5, .5]]))[0][0]
+    assert hit["id"] == tree["id"] or hit["id"] == leaves["id"] and math.dist(hit["point"], [tree["base"][0], 5, tree["base"][2]]) < 6, hit
+    assert len(s.find_map_parts(in_view=True)) == 2
+    # Mover, escalar (con sus hojas), ocultar
+    s.edit_map_parts([tree["id"]], move=[-3, 0, 1], size=.5, turn=90)
+    now = parts()
+    assert math.dist(now[tree["id"]]["base"], [tree["base"][0] - 3, 0, tree["base"][2] + 1]) < .02
+    assert abs(now[leaves["id"]]["size"][1] / leaves["size"][1] - .5) < .01
+    s.undo(1); same(parts(), first)
+    s.edit_map_parts([tree["id"]], visible=False)
+    assert all(h["id"] != hit["id"] for h in J(s.pick_map_parts([[.5, .5]]))[0])
+    # Copias de una pieza oculta: se ven, se apoyan en el suelo y se deshacen de una vez
+    new = J(s.copy_map_part(tree["id"], [s.Spot(position=[0, 0, 0], size=.5), s.Spot(position=[-4, 0, 3], turn=40)]))
+    assert all(c["ground"] and abs(c["base"][1]) < .1 for c in new) and abs(new[0]["size"][1] / tree["size"][1] - .5) < .01, new
+    s.edit_map_parts([new[0]["id"]], move=[1, 0, 0]); assert abs(parts()[new[0]["id"]]["base"][0] - 1) < .02
+    fails(s.edit_map_parts, [a], move=[1, 0, 0]); fails(s.edit_map_parts, [tree["id"]])
+    s.undo(3); same(parts(), first)
+
+
+def test_piezas_guardado(a, b):
+    s.set_map(40)
+    parts = lambda: {p["id"]: p for p in s.call("map_parts")}
+    first = parts()
+    tree = next(p for p in first.values() if p["name"] == "o_kouen_ki_00_09")
+    s.edit_map_parts([tree["id"]], visible=False)
+    s.copy_map_part(tree["id"], [s.Spot(position=[0, 0, 0], size=.5), s.Spot(position=[-4, 0, 3], turn=40)])
+    want = map_state()
+    assert len(want["map_edits"]) == 1 and len(want["map_copies"]) == 2
+    s.set_map(20); s.undo(1)  # al volver al mapa, sus cambios siguen
+    same(map_state(), want)
+    s.save_scene("mapa_prueba", cards={a: A, b: B})
+    s.undo(2); same(parts(), first)
+    s.apply_scene("mapa_prueba", cast={"char1": a, "char2": b}); same(map_state(), want)
+    s.remove_object(s.call("map_parts")[-1]["id"]); assert len(s.call("dump")["map_copies"]) == 1
+    # Escena propia de CharaStudio: ObjectMap devuelve las piezas y el plugin rellena las copias
+    s.edit_map_parts([tree["id"]], move=[1, 0, 0])
+    want = map_state()
+    f = Path(s.save_studio_scene())
+    try:
+        s.open_studio_scene(f.name, backup=False)
+        same(map_state(), want)
+    finally: f.unlink()
+
+
 if __name__ == "__main__":
     bad = 0
     for name, f in [(k, v) for k, v in list(globals().items()) if k.startswith("test_") and (len(sys.argv) < 2 or sys.argv[1] in k)]:
