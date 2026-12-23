@@ -2121,5 +2121,13 @@
   "key_shadow": true,
   "grade": "1.000 1.150 0.980 1.070 0.970 0.860",
   "time": 1
+ },
+ "mods": {
+  "100045725": {
+   "guid": "Snydrex.Food.Mod",
+   "slot": 70575,
+   "nth": 0,
+   "mod": "SupremeFoodMod"
+  }
  }
 }

@@ -1,9 +1,0 @@
-{
-  "mcpServers": {
-    "charastudio": {
-      "command": "D:\\Juegos\\Proyectos\\CharaStudio-MCP\\.venv\\Scripts\\python.exe",
-      "args": ["D:\\Juegos\\Proyectos\\CharaStudio-MCP\\server.py"],
-      "env": { "KOIKATSU_DIR": "D:\\Juegos\\Koikatsu" }
-    }
-  }
-}

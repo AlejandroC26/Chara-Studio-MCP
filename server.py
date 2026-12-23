@@ -11,7 +11,9 @@ import array
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
@@ -53,7 +55,7 @@ mcp = MCPServer(
         "CAMBIO DE POSTURA: en cada postura, add_idle, mark_posture, export_video y clear_tracks; al final transition(id, a, b) y "
         "export_video(loop=False, after=bucle_a, before=bucle_b). No muevas la cámara entre medias.\n"
         "A MANO: add_keys, bake_contacts si hay contactos, check_motion. Huesos: get_rig, set_ik (manos, pies, cuerpo), set_fk (giros).\n"
-        "Prueba los vídeos a 640x360 antes de grabar a 1080p, que tarda uno o dos minutos."
+        "Prueba los vídeos a 960x540 antes de grabar a 1080p, que tarda uno o dos minutos."
     ),
 )
 
@@ -162,6 +164,35 @@ def call(cmd: str, **args):
     return reply["result"]
 
 
+# Sideloader renumera los ítems y mapas de mods en cada arranque: al guardar se anota su identidad (guid + slot) y al cargar se busca su número de ahora.
+MODS = 100_000_000
+
+
+def mod_numbers(value) -> set[int]:
+    if isinstance(value, (list, tuple)): return set().union(*map(mod_numbers, value))
+    if isinstance(value, dict): return mod_numbers(list(value.values()))
+    return {value} if type(value) is int and value >= MODS else set()
+
+
+def mod_identity(numbers: set[int]) -> dict[str, dict]:
+    out = {}
+    for m in call("mods", locals=",".join(map(str, numbers))) if numbers else []:
+        same = [x["localslot"] for x in call("mods", guid=m["guid"], slot=m["slot"])]
+        out[str(m["localslot"])] = {"guid": m["guid"], "slot": m["slot"], "nth": same.index(m["localslot"]), "mod": m["name"]}
+    return out
+
+
+def mod_number(who: dict) -> int | None:
+    same = call("mods", guid=who["guid"], slot=who["slot"])
+    return same[who.get("nth", 0)]["localslot"] if len(same) > who.get("nth", 0) else None
+
+
+def renumber(value, table: dict[int, int]):
+    if isinstance(value, list): return [renumber(v, table) for v in value]
+    if isinstance(value, dict): return {k: renumber(v, table) for k, v in value.items()}
+    return table.get(value, value) if type(value) is int else value
+
+
 def dump(value) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
@@ -174,11 +205,38 @@ def list_scene() -> str:
 
 @mcp.tool()
 def find_files(kind: Literal["character", "pose"], query: str = "", offset: int = 0, limit: int = 40) -> str:
-    """Busca tarjetas de personaje o poses guardadas por palabras de su ruta (y nombre, en poses).
+    """Busca tarjetas de personaje o poses guardadas por palabras de su ruta o de su nombre.
 
-    Los personajes están en /female/ y /male/; usa esas barras para filtrar por sexo.
+    Los personajes están en /female/ y /male/; usa esas barras para filtrar por sexo. name es el nombre dentro del juego: si varias
+    tarjetas coinciden, elige por él o pregunta. La primera búsqueda de personajes tarda unos segundos.
     """
-    return dump(call("find_files", kind=kind, query=query or None, offset=offset, limit=limit))
+    if kind == "pose":
+        return dump(call("find_files", kind=kind, query=query or None, offset=offset, limit=limit))
+    words = query.lower().split()
+    hits = [{"path": p, "name": n} for p, n in card_names().items() if all(w in f"/{p} {n}".lower() for w in words)]
+    return dump({"total": len(hits), "results": hits[offset:offset + limit]})
+
+
+def card_names() -> dict[str, str]:
+    """Nombre de cada tarjeta, leído del PNG y guardado para no repetirlo."""
+    base, store = KOIKATSU_DIR / "UserData" / "chara", Path(__file__).parent / "catalog" / "cards.json"
+    known = json.loads(store.read_text(encoding="utf-8")) if store.is_file() else {}
+
+    def read(path: Path):
+        rel, stamp = path.relative_to(base).as_posix(), int(path.stat().st_mtime)
+        if known.get(rel, [None])[0] == stamp: return rel, known[rel]
+        data, name = path.read_bytes(), []
+        for key in (b"\xa8lastname", b"\xa9firstname"):
+            at = data.find(key) + len(key)
+            if at >= len(key) and at < len(data) - 1:
+                size, skip = (data[at] & 31, 1) if data[at] >> 5 == 5 else (data[at + 1], 2)
+                name.append(data[at + skip:at + skip + size].decode("utf-8", "replace").strip())
+        return rel, [stamp, " ".join(filter(None, name))]
+    with ThreadPoolExecutor(8) as pool:
+        found = dict(sorted(pool.map(read, (p for sex in ("female", "male") for p in (base / sex).rglob("*.png")))))
+    if found != known:
+        store.write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
+    return {k: v[1] for k, v in found.items()}
 
 
 @mcp.tool()
@@ -215,17 +273,27 @@ def add_props(
 ) -> str:
     """Viste una superficie con objetos cotidianos, apoyados sobre lo que haya bajo center (pon Y algo por encima).
 
-    yaw: giro del conjunto; su frente (+Z) es el lado de quien los usa. Todo se deshace con un undo. Los fondos con objetos
-    dan vida: para conjuntos propios usa save_scene(ids=...) y apply_scene(move=..., yaw=...).
+    yaw: giro del conjunto; su frente (+Z) es el lado de quien los usa. En cafe_para_dos las personas están a los lados (±X):
+    si se sientan enfrentadas a lo largo de Z, usa yaw=90. missing: piezas de mods que no tienes. Todo se deshace con un undo.
+    Los fondos con objetos dan vida: para conjuntos propios usa save_scene(ids=...) y apply_scene(move=..., yaw=...).
     """
-    out, (r, _, f) = [], looks.axes(0, yaw)
-    for group, category, no, x, z, turn, size in looks.PROPS[name]:
-        where = looks.add(looks.add(center, r, x * spread), f, z * spread)
-        id = call("add_item", group=group, category=category, no=no, position=where, rotation=[0, yaw + turn, 0],
-                  scale=[size] * 3, continued=bool(out))["id"]
-        done = call("drop", id=id, from_height=center[1] + .02, continued=True)
-        out.append({"id": id, "on": done["on"], "size": done["size"]})
-    return dump(out)
+    (r, _, f), pieces, missing = looks.axes(0, yaw), [], []
+    for group, category, no, *spot in looks.PROPS[name]:
+        number = mod_number(no) if isinstance(no, dict) else no
+        if number is None: missing.append(no["mod"])
+        else: pieces.append((group, category, number, *spot))
+
+    def work():
+        out = []
+        for group, category, no, x, z, turn, size in pieces:
+            where = looks.add(looks.add(center, r, x * spread), f, z * spread)
+            id = call("add_item", group=group, category=category, no=no, position=where, rotation=[0, yaw + turn, 0],
+                      scale=[size] * 3, continued=True)["id"]
+            done = call("drop", id=id, from_height=center[1] + .02, continued=True)
+            out.append({"id": id, "on": done["on"], "size": done["size"]})
+        return out
+    out = once(work, "add_props")
+    return dump({"items": out, "missing": sorted(set(missing))} if missing else out)
 
 
 @mcp.tool()
@@ -679,7 +747,8 @@ def frame_shot(
     """Encuadra a un personaje: calcula distancia, aire sobre la cabeza y espacio hacia donde mira. Avisa de defectos.
 
     other_id: segundo personaje en dos_personajes; quien mira en sobre_hombro y primera_persona.
-    angle: grados alrededor del sujeto (0 = de frente, positivo a su izquierda). Sin angle prueba varios y elige el
+    angle: grados alrededor del sujeto (0 = de frente, positivo a su izquierda); en dos_personajes, 0 = de lado a la pareja, por
+    donde abren el cuerpo, y 90 queda detrás de uno. Sin angle prueba varios y elige el
     mejor (caras visibles y sin tapar). options=True devuelve además una hoja con las 6 mejores tomas para comparar.
     tightness > 1 acerca. blur_background desenfoca el fondo, con el foco en la cara.
     """
@@ -750,9 +819,9 @@ def frame_shot(
 @mcp.tool()
 def capture(
     width: Annotated[int, Field(ge=64, le=1920)] = 960,
-    height: Annotated[int, Field(ge=64, le=1920)] = 720,
+    height: Annotated[int, Field(ge=64, le=1920)] = 540,
 ) -> Image:
-    """Captura lo que ve la cámara, sin interfaz ni guías."""
+    """Captura lo que ve la cámara, sin interfaz ni guías, en el 16:9 de los vídeos. El desenfoque se ve más fuerte cuanto más pequeña es la imagen."""
     return Image(data=base64.b64decode(call("capture", width=width, height=height)), format="jpeg")
 
 
@@ -781,7 +850,8 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
     Sirve también como biblioteca de poses: guarda solo los personajes, por ejemplo tags=["pareja", "abrazo"].
     CharaStudio olvida la tarjeta de los personajes al reabrir una escena suya; si notes avisa de ello, repite con
     cards={id: "female/X.png"} (búscala con find_files).
-    Guarda personajes, ropa visible, poses, contactos, caras, manos, ítems, luces, efectos, mapa y cámara. No guarda
+    Con ids guarda solo esos objetos: sin mapa, cámara ni efectos.
+    Guarda personajes, ropa visible, poses, contactos, caras, manos, ítems, luces, efectos, mapa y cámara. No guarda animación,
     carpetas ni animación de ítems: para eso usa save_studio_scene.
     """
     path = scene_file(name)
@@ -832,6 +902,8 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
     if ids is None:
         scene |= {k: state[k] for k in ("map", "map_position", "map_rotation", "camera")}
         scene["effects"] = call("get_effects")
+    if mods := mod_identity(mod_numbers(scene)):
+        scene["mods"] = mods
     SCENES.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(scene, ensure_ascii=False, indent=1), encoding="utf-8")
     path.with_suffix(".jpg").write_bytes(base64.b64decode(call("capture", width=640, height=360)))
@@ -876,6 +948,11 @@ def apply_scene(
     if not path.exists():
         raise ToolError(f"No existe la escena {name}; mira find_scenes.")
     scene = json.loads(path.read_text(encoding="utf-8"))
+    if mods := scene.pop("mods", None):
+        table = {int(old): mod_number(who) for old, who in mods.items()}
+        if lost := {mods[str(old)]["mod"] for old, now in table.items() if now is None}:
+            raise ToolError(f"La escena usa mods que no están instalados: {', '.join(sorted(lost))}")
+        scene = renumber(scene, table)
     objects = [o for o in scene["objects"] if o["kind"] == "character" or not characters_only]
     chars = {o["alias"]: o for o in objects if o["kind"] == "character"}
     if unknown := set(cast) - set(chars):
@@ -896,7 +973,7 @@ def apply_scene(
         to = [a + b for a, b in zip(now["world_position"], to)]
         yaw += now["world_rotation"][1] - first["rotation"][1]
 
-    call("apply_scene")  # punto de deshacer
+    call("apply_scene", label=sys._getframe().f_code.co_name)  # punto de deshacer
     ids: dict[str, int] = {}
     try:
         pending = list(objects)
@@ -1003,7 +1080,7 @@ def add_keys(id: int | None, tracks: list[MotionTrack], duration: Annotated[floa
     Hombros y muslos acompañan solos al torso (pistas "sigue ..."). Los pies y manos con IK se quedan en su sitio aunque muevas body o la columna; los contactos con algo que se mueve
     necesitan después bake_contacts. Revisa con capture_motion y check_motion. Un solo undo.
     """
-    call("apply_scene")  # punto de deshacer
+    call("apply_scene", label=sys._getframe().f_code.co_name)  # punto de deshacer
     try:
         return animate(id, tracks, duration, loop, relative)
     except (ToolError, KeyError) as e:
@@ -1201,7 +1278,7 @@ def add_idle(
     if mine(info):
         duration = info["duration"]
     call("tl_seek", time=0)
-    call("apply_scene")  # punto de deshacer
+    call("apply_scene", label=sys._getframe().f_code.co_name)  # punto de deshacer
     try:
         for n, id in enumerate(ids):
             call("face", continued=True, id=id, blink=False)
@@ -1303,10 +1380,10 @@ def character(id: int) -> dict:
     return o
 
 
-def once(work):
+def once(work, label: str | None = None):
     """Todo lo que haga work se deshace con un solo undo."""
     call("tl_seek", time=0)
-    call("apply_scene")
+    call("apply_scene", label=label or sys._getframe(1).f_code.co_name)
     try:
         return work()
     except (ToolError, KeyError) as e:
@@ -1327,7 +1404,8 @@ def add_gesture(
 
     nod (asentir), shake (negar), tilt, shrug, bow, laugh, sigh, look_away; con el brazo de side: wave (saludar), think
     (mano a la barbilla), explain, point (señalar), touch (tocar y volver) y drink (coge la taza target_id, bebe y la deja).
-    side: null = el brazo del lado del objetivo, o el derecho. point y touch necesitan target_id (con body_part si es un personaje) o point. duration: por defecto la natural de cada uno.
+    side: null = el brazo del lado del objetivo; en los demás, el derecho, o el que no tape la cara si se le ve de perfil.
+    intensity: amplitud; en wave, también la altura de la mano. point y touch necesitan target_id (con body_part si es un personaje) o point. duration: por defecto la natural de cada uno.
     Orden: add_idle primero y los gestos después; si acaba antes que el bucle, el clip empalma con él. missed_cm: el brazo no llegó.
     La cara va aparte, con animate_face. Un solo undo.
     """
@@ -1350,6 +1428,10 @@ def add_gesture(
             to, ik = local(id, point or whereabouts(target_id, body_part)), call("full", id=id)["ik"]
             bone = "cf_j_hand" if gesture == "drink" else "cf_j_arm00"
             side = min(("right", "left"), key=lambda s: math.dist(ik[f"{bone}_{s[0].upper()}"][0], to))
+        else:
+            cam = call("scene")["camera"]
+            eye = local(id, ge.add(cam["target"], ge.turn(an.quaternion(cam["rotation"]), [0, 0, -cam["distance"]])))
+            if eye[0] > .45 * math.hypot(eye[0], eye[2]): side = "left"  # visto desde su derecha
 
     def work():
         offsets = {b: [(at(u), [x * intensity for x in v]) for u, v in keys] for b, keys in
@@ -1385,7 +1467,8 @@ def add_gesture(
             keys = [(at(0), None), (at(.24), back), (at(.32), goal), (at(.7), goal), (at(.78), back), (at(1), None)]
         else:
             _, poses, shape = ge.ARMS[gesture]
-            keys = [(at(u), g) for u, g in poses]
+            lift = lambda g: g and (lambda a, body: g({**a, "lift": min(intensity, 1.3)}, body))
+            keys = [(at(u), lift(g)) for u, g in poses]
         return {side: swing(id, side, keys, (shape, [at(.04), at(.24), at(.76), at(.96)]), length)}
     missed = once(work)
     call("tl_seek", time=0)
@@ -1520,7 +1603,7 @@ def rates(id: int, change, length: float) -> None:
 def animate_face(id: int, keys: list[FaceKey], fade: Annotated[float, Field(ge=.1, le=2)] = .35, back: bool = True) -> str:
     """Cambia de expresión a lo largo de la animación, de forma gradual y con un parpadeo que tapa el cambio de ojos.
 
-    Da todos los cambios en una llamada: sustituyen a los anteriores. Antes de la primera clave queda la cara actual, y con back=True
+    Da todos los cambios en una llamada; para rehacerlos, deshaz antes con undo. Antes de la primera clave queda la cara actual, y con back=True
     vuelve a ella al final, para que el clip empalme con su bucle. Llámalo después de add_idle y antes de add_speech.
     El rubor y las lágrimas no se animan: ponlos con set_expression.
     """
@@ -1723,7 +1806,7 @@ def bake_contacts() -> str:
     max_slip_mm: lo máximo que se separa una mano de su apoyo. out_of_reach: no llegan aunque se corrija; acerca a los
     personajes, repite reach con body=True o reduce el movimiento.
     """
-    call("apply_scene")  # punto de deshacer
+    call("apply_scene", label=sys._getframe().f_code.co_name)  # punto de deshacer
     try:
         return bake()
     except ToolError:
@@ -1818,12 +1901,13 @@ def check_motion(loop: bool = True) -> str:
     data = sample(min(600, max(3, round(length * 30) + 1)))
     issues = an.review(data["names"], data["samples"], loop, moved_limbs(info))
     seen, before = {}, None
-    for i in range(7):
-        call("tl_seek", time=length * i / 7)
+    steps = max(7, min(40, round(length * 4)))  # cada cuarto de segundo: un brazo cruza una mesa en menos de medio
+    for i in range(steps):
+        call("tl_seek", time=length * i / steps)
         found = {(x["type"], x["id"], x.get("other_id"), re.sub(r"[\d.,]+ cm", "", x["detail"])): x for x in call("check")["issues"] if x["type"].endswith("overlap")}
         before = found.keys() if before is None else before
         for k, x in found.items():
-            if k not in before: seen.setdefault(k, x | {"time": round(length * i / 7, 2)})
+            if k not in before: seen.setdefault(k, x | {"time": round(length * i / steps, 2)})
     call("tl_seek", time=0)
     slip = [c["off_by"] for s in data["samples"] for c in s["contacts"] if f"{c['id']}:{c['limb']}" not in moved_limbs(info)]
     return dump({"issues": issues + list(seen.values()), "max_slip_mm": round(max(slip) * 1000, 1) if slip else None,
@@ -1874,16 +1958,17 @@ def difference(a: Path, b: Path) -> float:
 def export_video(
     name: str, to_game: bool = False, loop: bool = True, transparent: bool = False,
     width: Annotated[int, Field(ge=320, le=1920)] = 1920, height: Annotated[int, Field(ge=180, le=1080)] = 1080,
-    mbps: Annotated[float, Field(ge=1, le=30)] = 8, after: str | None = None, before: str | None = None,
+    mbps: Annotated[float, Field(ge=1, le=30)] = 8, after: str | None = None, before: str | None = None, overwrite: bool = False,
 ) -> str:
-    """Graba la animación como WebM (VP8, 30 fps, sin sonido), en el formato del juego. Nunca sobrescribe.
+    """Graba la animación como WebM (VP8, 30 fps, sin sonido), en el formato del juego.
 
     name: ruta sin extensión, por ejemplo "day03/scene_02/scene_02_04". Va a la carpeta videos/ del proyecto; solo con
     to_game=True va a game/video, y eso hazlo únicamente si el usuario lo pide.
+    overwrite: rehacer una toma tuya de videos/; en el juego nunca se sobrescribe.
     loop: hace correr antes el pelo y la ropa para que el bucle cierre y, si aún salta, funde los últimos cuadros.
     seam compara el salto final con el movimiento normal entre cuadros: cerca de 1 no se nota.
     after y before: para un gesto o una transición (loop=False), nombres ya exportados del bucle que suena antes y del que sigue; funde
-    con ellos los bordes y devuelve joins, el salto de cada empalme (1 o menos: no se nota). Mismo tamaño y misma cámara.
+    con ellos los bordes y devuelve joins, el salto de cada empalme frente a lo que ya cambia el propio bucle, también al repetirse (cerca de 1 o menos: no se nota). Mismo tamaño y misma cámara.
     transparent: para sprites; quita antes el mapa con set_map(-1). El vídeo sale al doble de ancho, con la máscara a la derecha.
     Devuelve la línea Movie(...) para pegar en el .rpy; group evita el parpadeo en negro al pasar de un vídeo a otro de la misma carpeta. Tarda más o menos medio minuto por cada 100 cuadros.
     """
@@ -1893,8 +1978,10 @@ def export_video(
     if to_game and not base.is_dir():
         raise ToolError(f"No existe la carpeta de vídeos del juego: {base}")
     out = base / f"{name}.webm"
-    if out.exists():
-        raise ToolError(f"Ya existe {out}; usa otro nombre.")
+    if overwrite and to_game:
+        raise ToolError("En la carpeta del juego nunca se sobrescribe; usa otro nombre.")
+    if out.exists() and not overwrite:
+        raise ToolError(f"Ya existe {out}; usa otro nombre u overwrite=True.")
     if width % 2 or height % 2:
         raise ToolError("width y height deben ser pares.")
     info, fps = timeline(), 30
@@ -1943,19 +2030,23 @@ def export_video(
             for i in range(k):
                 own, other = (at(i), frames[i]) if role == "after" else (at(count - 1 - i), frames[-1 - i])
                 Picture.blend(Picture.open(other).convert("RGB"), Picture.open(own).convert("RGB"), ge.smooth((i + 1) / (k + 1))).save(own)
-            joins[role] = (frames[-1] if role == "after" else frames[0], max(difference(a, b) for a, b in zip(frames[:20], frames[1:20])))
+            joins[role] = (frames[-1] if role == "after" else frames[0], max(difference(a, b) for a, b in [*zip(frames[:20], frames[1:20]), *([(frames[-1], frames[0])] if cyclic else [])]))
         if transparent and Picture.open(at(lead, "m")).convert("L").getextrema()[0] > 250:
             raise ToolError("No hay fondo que quitar: la imagen está llena (¿hay un mapa cargado?).")
         out.parent.mkdir(parents=True, exist_ok=True)
         source = ["-framerate", str(fps), "-start_number", str(lead), "-i", str(folder / "f%04d.png")]
         if transparent:
             source += ["-framerate", str(fps), "-start_number", str(lead), "-i", str(folder / "m%04d.png"), "-filter_complex", "hstack"]
+        final = out
+        out = folder / "final.webm"  # si algo falla, la toma anterior sigue ahí
         ffmpeg(*source, "-frames:v", str(count), "-c:v", "libvpx", "-b:v", f"{mbps}M", "-crf", "8", "-quality", "good", "-cpu-used", "2",
                "-pix_fmt", "yuv420p", "-an", str(out))
         for role, (touch, normal) in joins.items():  # se mide en el vídeo final, con su compresión
             edge = folder / f"{role}.png"
             ffmpeg("-i", str(out), "-vf", f"select=eq(n\\,{0 if role == 'after' else count - 1})", "-frames:v", "1", str(edge))
             joins[role] = round(difference(edge, touch) / max(normal, .1), 2)
+        shutil.move(out, final)
+        out = final
     stem = name.replace("/", "_")
     movie = f'image movie {stem} = Movie(play="video/{name}.webm", channel="movie", loop={loop}, size=({width}, {height})'
     movie += ", side_mask=True)" if transparent else f', group="{Path(name).parent.as_posix().replace("/", "_").strip(".") or stem}", start_image=Solid("#000000"))'

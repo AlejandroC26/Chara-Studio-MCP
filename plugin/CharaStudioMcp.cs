@@ -227,7 +227,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
     {
         RequireReady();
         if (Array.IndexOf(Mutating, cmd) < 0 || Flag(a, "continued")) return Execute(cmd, a);
-        Snapshot s = new Snapshot(cmd);
+        Snapshot s = new Snapshot(a.ContainsKey("label") ? a["label"] : cmd);
         object res = Execute(cmd, a); // si falla no se guarda nada en el historial
         history.Add(s);
         if (history.Count > MaxHistory) history.RemoveAt(0);
@@ -281,6 +281,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "save_studio_scene": return SaveStudioScene();
             case "render": return Render(a);
             case "guides": return Guides(GetChar(a));
+            case "mods": return Mods(a);
             case "tl_load": return Tl.Load(Str(a, "xml"));
             case "tl_info": return Tl.Describe();
             case "tl_seek": return Tl.SeekTo(Num(Str(a, "time")));
@@ -331,12 +332,15 @@ public class CharaStudioMcpBridge : MonoBehaviour
         return false;
     }
 
-    // El plugin ObjectMap mete cada pieza del mapa (cientos) en la lista de objetos.
+    // El plugin ObjectMap mete cada pieza del mapa (cientos) en la lista de objetos. No siempre cuelgan de mapRoot,
+    // pero nunca estan registradas en la escena, que solo guarda los objetos de primer nivel.
     static bool MapPart(ObjectCtrlInfo o)
     {
-        if (!(o is OCIItem || o is OCIFolder || o is OCILight) || !Singleton<Map>.IsInstance()) return false;
-        GameObject map = Singleton<Map>.Instance.mapRoot, go = Body(o);
-        return map != null && go != null && go.transform.IsChildOf(map.transform);
+        if (!(o is OCIItem || o is OCIFolder || o is OCILight) || o.treeNodeObject == null) return false;
+        TreeNodeObject n = o.treeNodeObject;
+        while (n.parent != null) n = n.parent;
+        ObjectCtrlInfo top;
+        return St.dicInfo.TryGetValue(n, out top) && !St.sceneInfo.dicObject.ContainsKey(top.objectInfo.dicKey);
     }
 
     // Objetos propios de la escena, sin piezas del mapa ni restos a medio borrar.
@@ -457,7 +461,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         int g = Int(a, "group"), c = Int(a, "category"), n = Int(a, "no");
         Dictionary<int, Dictionary<int, Dictionary<int, Info.ItemLoadInfo>>> d = Singleton<Info>.Instance.dicItemLoadInfo;
         if (!d.ContainsKey(g) || !d[g].ContainsKey(c) || !d[g][c].ContainsKey(n))
-            throw new ArgumentException("ese item no existe; busca uno con find_items");
+            throw new ArgumentException("el item " + g + "/" + c + "/" + n + " no existe; busca uno con find_items (los numeros de los mods cambian al reiniciar CharaStudio)");
         return Added(a, delegate { St.AddItem(g, c, n); });
     }
 
@@ -2271,6 +2275,43 @@ public class CharaStudioMcpBridge : MonoBehaviour
         return o;
     }
 
+    // Sideloader renumera los objetos de mods en cada arranque: solo GUID + Slot los identifican siempre.
+    // locals=1,2 -> su identidad; guid + slot -> su numero de ahora.
+    static object Mods(Args a)
+    {
+        List<object> found = new List<object>();
+        Type type = null;
+        foreach (System.Reflection.Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            if (asm.GetName().Name == "Sideloader") type = asm.GetType("Sideloader.AutoResolver.UniversalAutoResolver");
+        if (type == null) return found;
+        const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        IEnumerable infos = null;
+        System.Reflection.PropertyInfo prop = type.GetProperty("LoadedStudioResolutionInfos", Any);
+        if (prop != null) infos = prop.GetValue(null, null) as IEnumerable;
+        if (infos == null)
+        {
+            System.Reflection.FieldInfo field = type.GetField("LoadedStudioResolutionInfo", Any);
+            if (field != null) infos = field.GetValue(null) as IEnumerable;
+        }
+        if (infos == null) return found;
+        List<string> locals = new List<string>((a.ContainsKey("locals") ? Str(a, "locals") : "").Split(','));
+        string guid = a.ContainsKey("guid") ? Str(a, "guid") : null, slot = a.ContainsKey("slot") ? Str(a, "slot") : null;
+        string[] names = { "GUID", "Slot", "LocalSlot", "ResolveItem", "Group", "Category", "Name" };
+        foreach (object info in infos)
+        {
+            Type t = info.GetType();
+            Obj o = new Obj();
+            foreach (string n in names)
+            {
+                System.Reflection.PropertyInfo p = t.GetProperty(n);
+                object v = p == null ? null : p.GetValue(info, null);
+                o[n.ToLowerInvariant()] = v is bool || v is int || v == null ? v : v.ToString();
+            }
+            if (guid == null ? locals.Contains(Convert.ToString(o["localslot"])) : (string)o["guid"] == guid && Convert.ToString(o["slot"]) == slot) found.Add(o);
+        }
+        return found;
+    }
+
     static object SetClothes(Args a)
     {
         OCIChar c = GetChar(a);
@@ -2441,6 +2482,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
         if (cards.TryGetValue(c, out card)) d["card"] = card;
         d["card_name"] = c.oiCharInfo.charFile.charaFileName ?? "";
         OICharInfo info = c.oiCharInfo;
+        d["clothes"] = Clothes(c);
         d["anime"] = new object[] { info.animeInfo.group, info.animeInfo.category, info.animeInfo.no };
         d["anime_time"] = c.charAnimeCtrl.animator.GetCurrentAnimatorStateInfo(0).normalizedTime;
         if (info.enableFK || info.enableIK)
@@ -2464,7 +2506,6 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 ik[i.boneObject.name] = new object[] { i.targetInfo.changeAmount.pos, i.targetInfo.changeAmount.rot };
             d["raw_fk"] = raw;
             d["raw_ik"] = ik;
-            d["clothes"] = Clothes(c);
             string on = "";
             foreach (bool b in info.activeIK) on += b ? "1" : "0";
             d["active_ik"] = info.enableIK ? on : "";

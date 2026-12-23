@@ -25,10 +25,13 @@ LOOKS = {
                    "lights": [("directional", -145, 30, 2, [.6, .75, 1], .35, 10)]},
 }
 # Conjuntos de objetos: (grupo, categoría, número, x, z, giro, escala) en metros desde el centro, z hacia quien los usa.
-CUP, SHORTCAKE, BOOKS = (4, 20, 932), (4, 62020, 100045725), (5749, 61117, 100044429)
+# Los de mods llevan su identidad: su número cambia en cada arranque.
+CUP = (4, 20, 932)
+SHORTCAKE = (4, 62020, {"guid": "Snydrex.Food.Mod", "slot": 70575, "mod": "SupremeFoodMod"})
+BOOKS, LAPTOP = ((5749, 61117, {"guid": "Sims4Ports01", "slot": slot, "mod": "Sims Ports"}) for slot in (21008, 21012))
 PROPS = {
     "cafe_para_dos": [(*CUP, -.42, .1, 20, 1), (*CUP, .42, .12, -35, 1), (*SHORTCAKE, -.24, .04, 10, .55), (*SHORTCAKE, .24, .06, 190, .55)],
-    "estudio": [(5749, 61117, 100044433, 0, -.1, 0, .85), (5, 22, 952, .32, .05, 12, .9), (*CUP, -.3, .02, 40, 1), (*BOOKS, .55, -.16, -18, .55)],
+    "estudio": [(*LAPTOP, 0, -.1, 0, .85), (5, 22, 952, .32, .05, 12, .9), (*CUP, -.3, .02, 40, 1), (*BOOKS, .55, -.16, -18, .55)],
     "merienda": [(4, 21, 706, 0, 0, 0, 1), (4, 20, 700, -.3, .06, 15, 1), (4, 21, 709, .3, .06, -25, 1), (*CUP, .5, -.05, 30, 1)],
     "mesilla": [(*CUP, .13, .05, 25, 1), (5, 24, 272, -.1, .08, -20, 1), (*BOOKS, -.02, -.1, 14, .45)],
 }

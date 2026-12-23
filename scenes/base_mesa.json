@@ -1844,5 +1844,19 @@
   ],
   "distance": 3,
   "fov": 23
+ },
+ "mods": {
+  "100044358": {
+   "guid": "Sims4Ports01",
+   "slot": 22101,
+   "nth": 0,
+   "mod": "Sims Ports"
+  },
+  "100044371": {
+   "guid": "Sims4Ports01",
+   "slot": 22115,
+   "nth": 0,
+   "mod": "Sims Ports"
+  }
  }
 }

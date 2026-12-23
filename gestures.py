@@ -141,7 +141,7 @@ def point_at(goal):
 def wave_at(lean):
     def f(a, full):
         r, x = a["upper"] + a["lower"], a["x"]
-        base = add(a["shoulder"], [x * .30 * r, .42 * r, .42 * r])
+        base = add(a["shoulder"], [x * .30 * r, (.06 + .36 * a.get("lift", 1)) * r, .42 * r])
         return {"wrist": add(base, [x * lean * .05, -abs(lean) * .01, 0]), "fingers": [x * (.12 + lean * .38), 1, .05], "palm": [-.15 * x, 0, 1]}
     return f
 
