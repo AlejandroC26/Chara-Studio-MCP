@@ -11,13 +11,15 @@ Controla la escena abierta en CharaStudio (Koikatsu) desde Claude.
 2. `python -m venv .venv` y `.venv\Scripts\python -m pip install -r requirements.txt`
 3. Abre Claude Code en esta carpeta: `.mcp.json` ya registra el servidor.
 
+ScriptLoader solo lo carga en CharaStudio (`#proc_filter`): el juego principal se lo salta.
+
 Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
 
 ## Herramientas
 
 | Herramienta | Uso |
 |---|---|
-| `list_scene` | Objetos y cámara |
+| `list_scene`, `new_scene` | Objetos y cámara; empezar de cero guardando copia de lo que haya |
 | `find_files`, `add_character` | Buscar y agregar personajes (`/female/`, `/male/`) |
 | `find_items`, `add_item` | Buscar y agregar ítems, incluidos los de mods |
 | `set_transform`, `remove_object` | Mover, rotar, escalar; quitar lo que agregó el MCP |
@@ -56,6 +58,24 @@ Para desinstalarlo, borra `<Koikatsu>/scripts/CharaStudioMcp.cs`.
 | `capture_views` | Frente, lado, atrás y arriba en una sola imagen |
 
 Orden recomendado: pose, colocación, contactos, miradas y revisión con `check_scene` y `capture_views`.
+
+## Recetas
+
+Pídelas con tus palabras; entre paréntesis, lo que Claude usa por debajo.
+
+1. **Imagen fija.** «Asmon sentado a la mesa de la cafetería, cansado, mirando a Emma; plano medio, luz de tarde.»
+   (`find_poses` → `load_pose` → `sit_on` → `relax_pose` → `look_at` → `set_expression` → `frame_shot` → `apply_look` → `check_scene` → `export_image`)
+2. **Bucle vivo.** «Dale vida a esta escena en un bucle de 6 segundos.» (`add_idle` → `check_motion` → `export_video`)
+3. **Gesto entre bucles.** «Que salude y diga "¡Hola!", y vuelva al bucle.»
+   (`animate_face` → `add_speech` → `add_gesture` → `export_video` con `after` y `before`)
+4. **Cambio de postura.** «Que se levante y se cruce de brazos, molesta.»
+   (`mark_posture` en cada postura con su bucle → `clear_tracks` → `transition` → `export_video`)
+5. **Repetir con otro reparto.** «Guarda esta escena y hazla con otros dos personajes.» (`save_scene` → `apply_scene` con `cast`)
+6. **Retocar a mano.** Abre Timeline en CharaStudio: las pistas `mcp:` son editables. Después, `check_motion` y `export_video`.
+7. **Llevarlo al juego.** Los vídeos se quedan en `videos/` hasta que lo pidas (`to_game=True`). Pega en tu `.rpy` la línea que devuelve.
+
+Si algo falla: «undo» deshace; «No se pudo hablar con CharaStudio» significa que está cerrado o cargando. En sesiones largas guarda
+de vez en cuando con `save_studio_scene`: una vez CharaStudio se cerró solo con la memoria del PC casi llena, sin causa aclarada.
 
 ## Notas
 

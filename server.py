@@ -42,11 +42,18 @@ mcp = MCPServer(
     "charastudio",
     instructions=(
         "Controla la escena abierta en CharaStudio (Koikatsu). Ejes de Unity: Y arriba, "
-        "rotaciones en grados, distancias en metros. Orden para escenas con varios personajes: "
-        "1) load_pose, 2) place_relative o sit_on, 3) reach para los contactos, 4) look_at, "
-        "5) set_expression, set_hand y attach para los detalles, 6) check_scene y capture_views para revisar y corregir; undo si algo empeora, 7) add_props para dar vida al fondo, frame_shot para encuadrar y, al final, apply_look para la luz. Para un bucle vivo: add_idle, check_motion y export_video. Para animar a mano: add_keys, bake_contacts si hay contactos, check_motion y capture_motion. Flujo para poses: busca una pose guardada parecida, cárgala, "
-        "ajústala con set_ik (manos, pies, cuerpo) o set_fk (rotación de huesos) y revisa cada "
-        "cambio con capture. Usa get_rig para conocer los nombres de los huesos y sus valores."
+        "rotaciones en grados, distancias en metros.\n"
+        "ESCENA: 0) list_scene; si hay algo del usuario, no lo quites: new_scene guarda copia, pero avisa antes. "
+        "1) add_character y find_poses → load_pose o blend_pose, 2) place_relative o sit_on, 3) relax_pose, "
+        "4) reach para los contactos, 5) look_at, 6) set_expression, set_hand y attach, 7) add_props y set_map, 8) frame_shot para encuadrar y, "
+        "después, apply_look para la luz, 9) check_scene y capture_views; mira siempre la imagen y usa undo si algo empeora.\n"
+        "BUCLE: escena lista → add_idle por personaje → check_motion → export_video.\n"
+        "GESTO O DIÁLOGO: con el bucle ya exportado y sin quitar add_idle → animate_face → add_speech y add_gesture → check_motion y "
+        "capture_motion → export_video(loop=False, after=bucle, before=bucle).\n"
+        "CAMBIO DE POSTURA: en cada postura, add_idle, mark_posture, export_video y clear_tracks; al final transition(id, a, b) y "
+        "export_video(loop=False, after=bucle_a, before=bucle_b). No muevas la cámara entre medias.\n"
+        "A MANO: add_keys, bake_contacts si hay contactos, check_motion. Huesos: get_rig, set_ik (manos, pies, cuerpo), set_fk (giros).\n"
+        "Prueba los vídeos a 640x360 antes de grabar a 1080p, que tarda uno o dos minutos."
     ),
 )
 
@@ -1837,6 +1844,16 @@ def open_studio_scene(path: str | None = None, backup: bool = True) -> dict:
         folder.mkdir(exist_ok=True)
         saved.rename(folder / saved.name)
     return call("open_scene", path=path)
+
+
+@mcp.tool()
+def new_scene() -> str:
+    """Empieza una escena vacía. Reemplaza la que hay en pantalla: avisa antes al usuario. Si tenía algo, guarda una copia
+    en UserData/studio/scene/_mcp_copias y devuelve su ruta. No se puede deshacer con undo."""
+    had = bool(call("scene")["objects"])
+    open_studio_scene()
+    copies = KOIKATSU_DIR / "UserData" / "studio" / "scene" / "_mcp_copias"
+    return dump({"backup": str(max(copies.glob("*.png"), key=lambda p: p.stat().st_mtime)) if had else None})
 
 
 def ffmpeg(*args: str) -> None:

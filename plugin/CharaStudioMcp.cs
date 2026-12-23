@@ -1,4 +1,5 @@
 // #name CharaStudio MCP bridge
+// #proc_filter CharaStudio
 // #desc Puente local (127.0.0.1) entre CharaStudio y el servidor MCP
 //
 // Lo carga BepInEx ScriptLoader desde <Koikatsu>/scripts. Solo C# 3 / .NET 3.5.
