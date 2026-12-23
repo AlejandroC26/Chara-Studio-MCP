@@ -95,11 +95,15 @@ def relaxed_fingers(side: str, rng: random.Random) -> dict:
     return out
 
 
-def skirt(length: str, front: float) -> dict:
-    """Falda de alguien sentado: giros en X de sus ocho tiras (00 delante, 04 detrás). Ajustados a mano; calcularlos por choques deformaba la malla."""
+def skirt(length: str, front: float, bend: float = 0, left: float = 0, right: float = 0, rise: float = 0) -> dict:
+    """Falda de alguien sentado: giros en X de sus ocho tiras (00 delante, 04 detrás). bend: cuánto cuelga el bajo de una corta sobre los muslos.
+    left, right: grados de más en la tira 10 o en la 70, para la rodilla que queda más alta al cruzar las piernas.
+    rise: cuánto se curva una corta hacia arriba pasada la cadera; con poco front y algo de rise sigue el muslo sin inflarse.
+
+    La forma está ajustada a mano; drape_skirt elige front y bend midiendo."""
     x = {f"{c}{n}": 0.0 for c in range(8) for n in range(6)}
     if length == "short":
-        x |= {"00": front, "10": front * .78, "70": front * .78, "20": front * .08, "60": front * .08}
+        x |= {"00": front, "10": front * .78 + left, "70": front * .78 + right, "20": front * .08, "60": front * .08, "01": rise, "11": rise, "71": rise, "02": -bend, "12": -bend, "72": -bend}
     else:  # sube por los muslos y se dobla en las rodillas; los lados se pliegan hacia delante
         x |= {"00": front, "10": front + 3, "70": front + 3, "03": -6, "13": -5, "73": -5, "04": -70, "14": -72, "74": -72,
               "22": -90, "62": -90, "23": -40, "63": -40}

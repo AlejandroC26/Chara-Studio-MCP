@@ -385,8 +385,17 @@ def test_avisos(a, b):
     s.load_pose(a, poses.search(posture="sentada en silla")[0]["path"])
     s.set_fk(a, [s.FkTarget(bone="cf_j_index01_L", rotation=[0, 0, 5])])  # el primer retoque activa FK e IK, y eso ya mueve algún milímetro
     before = bones(a)
-    r = J(s.drape_skirt(a, "long")); assert r["front"] >= 85, r
-    assert far(before, bones(a)) < .003  # la falda no mueve el cuerpo
+    top = s.skirt.thighs(s.call("skin", id=a, bone="cf_j_hips"))
+    sunk = lambda: s.skirt.sunk(s.call("skirt", id=a), top)[0]
+    left = []
+    for length in ("short", "long"):
+        r = J(s.drape_skirt(a, length)); left.append(r["sunk_mm"][1])
+        if length == "short": loose = r["loose_mm"][1]
+        assert abs(sunk() - left[-1]) < .1, (sunk(), r)  # deja puesta la que ha elegido
+        assert r["covered"] == (not s.call("exposed", id=a)), r
+        assert far(before, bones(a)) < .003  # la falda no mueve el cuerpo
+    assert left[0] < 4 and loose < 50, (left, loose)  # la falda de prueba es corta: ni atravesada ni inflada
+    s.undo(1); assert abs(sunk() - left[0]) < .1, (sunk(), left)  # todos los intentos se deshacen de una vez
     s.undo(1)
     s.add_keys(a, [s.MotionTrack(target="cf_j_head", keys=[s.MotionKey(time=0, value=[0, 0, 0]), s.MotionKey(time=2, value=[6, 0, 0])])], duration=4, loop=True)
     assert J(s.check_scene())["animated"] == [a]

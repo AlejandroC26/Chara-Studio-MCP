@@ -30,6 +30,7 @@ import idle
 import looks
 import poses
 import reference
+import skirt
 
 KOIKATSU_DIR = Path(os.environ.get("KOIKATSU_DIR", r"D:\Juegos\Koikatsu"))
 ENDPOINT = KOIKATSU_DIR / "BepInEx" / "config" / "CharaStudioMcp.endpoint"
@@ -426,8 +427,8 @@ def set_fk(id: int, targets: list[FkTarget], relative: bool = False) -> str:
     Una extremidad girada con FK deja de seguir su objetivo IK hasta el próximo set_ik o reach.
     Doblar natural: codo izquierdo Y positivo, codo derecho Y negativo, rodilla X positivo. Al revés, el IK
     corrige el doblez pero la muñeca queda torcida.
-    Girar el torso (spine, waist, hips) suelta también los dos brazos: usa después refresh_contacts o repite reach.
     Primera falange (index01…little01) recta: [0, 0, 0] en la izquierda y [0, 180, 180] en la derecha; cerrar suma a Z. Con otro giro se retuerce.
+    Girar el torso (spine, waist, hips) suelta también los dos brazos: usa después refresh_contacts o repite reach.
     """
     return dump(call("set_fk", id=id, relative=relative,
                      targets=";".join(f"{t.bone}:{vec(t.rotation)}" for t in targets)))
@@ -513,8 +514,8 @@ def reach(
 
 
 def bend_fingers(id: int, side: str, curl: dict[str, list[float]]) -> None:
-    call("set_fk", id=id, continued=True, targets=";".join(
     x, y, z = contact.base(side)
+    call("set_fk", id=id, continued=True, targets=";".join(
         f"cf_j_{f}0{k + 1}_{side}:{vec([0, 0, v] if k else [x, y, z + v])}" for f in contact.FINGERS for k, v in enumerate(curl[f])))
 
 
@@ -598,9 +599,9 @@ def measured(found: dict, chars: list[dict], floor: float | None) -> None:
     for c in chars:
         for s, side in (("L", "left"), ("R", "right")):
             at, limb = c["world"][f"hand_{s}"], f"{side}_hand"
-            held = next((k for k in found["contacts"] if k["id"] == c["id"] and k["limb"] == limb), None)
             if bad := contact.Hand(call("skin", id=c["id"], bone=f"cf_j_hand_{s}"), s).twisted():
                 issues.append({"type": "twisted_fingers", "id": c["id"], "detail": f"{limb}: {', '.join(bad)} del revés; repite reach o usa set_hand"})
+            held = next((k for k in found["contacts"] if k["id"] == c["id"] and k["limb"] == limb), None)
             face = math.dist(at, c["world"]["face"]) < .2 and (not held or held.get("target_id") == c["id"])
             if face: near = c["id"]
             elif held: near = held.get("target_id")
@@ -993,8 +994,8 @@ def check_scene(floor: float | None = 0.0) -> str:
 
     Choques entre cuerpos, manos, asiento y suelas se miden en la piel y el calzado; los cruces con ítems usan solo el eje de cada hueso.
     No ve pelo ni falda. Confirma con capture_views.
-    hands: manos apoyadas en alguien y su distancia (0 toca, negativo se hunde). hand_contact: se hunde, o se queda a punto de tocar; si es a propósito, ignóralo.
     twisted_fingers: dedos girados sobre su eje; rompen los guantes y los nudillos. Corrígelo siempre.
+    hands: manos apoyadas en alguien y su distancia (0 toca, negativo se hunde). hand_contact: se hunde, o se queda a punto de tocar; si es a propósito, ignóralo.
     seats: distancia de nalgas y muslos al asiento; hasta -30 mm es normal.
     framing: defectos del encuadre actual (cabezas cortadas, caras tapadas o de espaldas, ropa interior visible).
     animated: personajes con pistas del MCP; su pose cambia al reproducir o exportar vídeo. Para una imagen fija, clear_tracks(id).
@@ -1224,31 +1225,49 @@ def align_to_image(spots: list[ImageSpot], aspect: Annotated[float, Field(ge=.33
 
 
 @mcp.tool()
-def drape_skirt(id: int, length: Literal["short", "long"] = "short", front: Annotated[float, Field(ge=0, le=100)] | None = None) -> str:
-    """Coloca la falda de un personaje SENTADO sobre sus muslos, para que no se levante ni atraviese las piernas.
+def drape_skirt(id: int, length: Literal["short", "long"] = "short", front: Annotated[float, Field(ge=0, le=100)] | None = None,
+                bend: Annotated[float, Field(ge=0, le=60)] | None = None) -> str:
+    """Coloca la falda de un personaje SENTADO sobre sus muslos, para que no se levante ni la atraviesen las piernas.
 
     short: hasta la rodilla o menos. long: pasa de las rodillas y cae por delante de las piernas (mejor con las rodillas juntas).
-    front: grados que sube la parte de delante; sin él prueba de menos a más hasta que no se vea la ropa interior desde la cámara actual.
-    covered=False: no bastó; cambia piernas, encuadre o ropa. Úsalo al final: load_pose y blend_pose la sueltan. Mira la captura.
+    front: grados que sube la parte de delante. bend: grados que cuelga el bajo de una corta. Sin ellos prueba varios y mide cada uno: tela por
+    encima de los muslos y sin ropa interior a la vista desde la cámara actual.
+    sunk_mm: cuánto queda la tela por debajo de los muslos, de media, antes y después; por encima de 2 los muslos asoman a través de ella.
+    loose_mm: hueco medio entre la tela y el muslo; en una corta, más de 50 se ve inflada.
+    covered=False: no bastó; cambia piernas, encuadre o ropa. Úsalo al final, con piernas y cámara puestas: load_pose y blend_pose la sueltan.
     """
     if not call("has_skirt", id=id):
-        raise ToolError("Esa ropa no tiene falda, o su falda usa huesos propios y no se puede colocar.")
-
-    def apply(angle):
-        call("set_fk", id=id, continued=True, targets=";".join(f"{b}:{vec(v)}" for b, v in poses.skirt(length, angle).items()))
-        return next((e["pixels"] for e in call("exposed") if e["id"] == id), 0)
+        raise ToolError("Lo que lleva no es una falda suelta (pantalón, falda ceñida…): va pegada al cuerpo y se deforma con los muslos. Si la piel o la "
+                        "ropa interior la atraviesan, cruza o levanta menos las piernas.")
 
     def work():
-        tries = [front] if front is not None else [85, 90, 95] if length == "long" else [46, 52, 58, 64, 70]
-        seen = {}
-        for angle in tries:
-            seen[angle] = apply(angle)
-            if not seen[angle]: return angle, True
-        best = min(tries, key=seen.get)
-        if best != tries[-1]: apply(best)
-        return best, False
-    angle, covered = once(work, "drape_skirt", seek=False)
-    return dump({"front": angle, "covered": covered})
+        top = skirt.thighs(call("skin", id=id, bone="cf_j_hips"))
+        before, seen = skirt.sunk(call("skirt", id=id), top), []
+        long = length == "long"
+
+        def test(*shape):
+            call("set_fk", id=id, continued=True, targets=";".join(f"{k}:{vec(v)}" for k, v in poses.skirt(length, *shape).items()))
+            mean, worst, loose = skirt.sunk(call("skirt", id=id), top)
+            # De todas, no solo la suya: una falda larga tapa también a quien tiene al lado.
+            shown = sum(e["pixels"] for e in call("exposed"))
+            # Lo primero es que no se vea ropa interior; después que no asomen los muslos ni se infle la tela (una larga, que caiga).
+            seen.append((shown, mean + worst / 20 + (.15 * shape[0] if long else loose / 10) + .02 * sum(shape[2:4]), shape, mean, loose))
+        fronts = [front] if front is not None else range(60, 97, 4) if long else (46, 52, 58, 66, 76)
+        bends = [bend] if bend is not None else [0] if long else [0, 12, 30]
+        for f in fronts:
+            for b in bends:
+                for rise in [0] if long else [0, 24]: test(f, b, 0, 0, rise)
+        f, b, _, _, rise = min(seen)[2]
+        if not long:  # afina alrededor de la mejor
+            for x, y, z in ((f - 3, b, rise), (f + 3, b, rise), (f, b - 6, rise), (f, b + 6, rise), (f, b, rise - 8), (f, b, rise + 8)):
+                if (front is None or x == f) and (bend is None or y == b) and y >= 0: test(x, y, 0, 0, z)
+            f, b, _, _, rise = min(seen)[2]
+        for tilt in ((8, 0), (16, 0), (0, 8), (0, 16)): test(f, b, *tilt, rise)  # hacia la rodilla más alta
+        shown, _, shape, mean, loose = min(seen)
+        test(*shape)
+        return {"front": shape[0], "bend": shape[1], "sunk_mm": [round(before[0], 1), round(mean, 1)],
+                "loose_mm": [round(before[2]), round(loose)], "covered": not call("exposed", id=id)}
+    return dump(once(work, "drape_skirt", seek=False))
 
 
 def scene_file(name: str) -> Path:

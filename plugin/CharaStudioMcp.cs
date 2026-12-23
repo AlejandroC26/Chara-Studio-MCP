@@ -280,6 +280,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "refresh_contacts": return RefreshContacts();
             case "check": return CheckScene(a);
             case "has_skirt": return HasSkirt(GetChar(a));
+            case "skirt": return SkirtMesh(GetChar(a));
             case "skin": return Skin(a);
             case "surface": return Surface(a);
             case "below": return Below(a);
@@ -1945,6 +1946,47 @@ public class CharaStudioMcpBridge : MonoBehaviour
         return false;
     }
 
+    // Huesos de la falda (cf_j_sk_TIRA_FILA) y su malla tal como se ve, en el mundo. Solo la tela que cuelga; owner: hueso que mas pesa en cada vertice.
+    static object SkirtMesh(OCIChar c)
+    {
+        Work after = delegate
+        {
+            List<Transform> bones = new List<Transform>();
+            foreach (Transform t in c.charInfo.objBodyBone.GetComponentsInChildren<Transform>(true)) if (t.name.StartsWith("cf_j_sk_")) bones.Add(t);
+            List<object> bl = new List<object>(), verts = new List<object>(), owner = new List<object>();
+            foreach (Transform t in bones)
+            {
+                Obj o = new Obj();
+                o["name"] = t.name; o["local"] = Quat(t.localRotation);
+                bl.Add(o);
+            }
+            for (int n = 0; n < 2; n++)
+            {
+                GameObject g = c.charInfo.objClothes[n];
+                if (g == null) continue;
+                foreach (SkinnedMeshRenderer m in g.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+                {
+                    if (m.sharedMesh == null || !m.enabled) continue;
+                    int[] own = new int[m.bones.Length];
+                    bool any = false;
+                    for (int i = 0; i < own.Length; i++) { own[i] = m.bones[i] == null ? -1 : bones.IndexOf(m.bones[i]); any |= own[i] >= 0; }
+                    if (!any) continue;
+                    BoneWeight[] w = m.sharedMesh.boneWeights;
+                    Mesh mesh = new Mesh();
+                    m.BakeMesh(mesh);
+                    Matrix4x4 x = Matrix4x4.TRS(m.transform.position, m.transform.rotation, Vector3.one);
+                    Vector3[] v = mesh.vertices;
+                    for (int i = 0; i < v.Length && i < w.Length; i++) if (own[w[i].boneIndex0] >= 0) { verts.Add(x.MultiplyPoint3x4(v[i])); owner.Add(own[w[i].boneIndex0]); }
+                    DestroyImmediate(mesh);
+                }
+            }
+            Obj r = new Obj();
+            r["bones"] = bl; r["verts"] = verts; r["owner"] = owner;
+            return r;
+        };
+        return after;
+    }
+
     // Que parte de la ropa interior inferior se ve desde la camara: se pinta de negro y de blanco y se comparan los dos cuadros.
     static object Exposed(Args a)
     {
@@ -1970,7 +2012,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
             {
                 OCIChar c = kv.Value as OCIChar;
-                if (c == null || Dead(c) || !c.treeNodeObject.visible) continue;
+                if (c == null || Dead(c) || !c.treeNodeObject.visible || (a.ContainsKey("id") && Int(a, "id") != kv.Key)) continue;
                 GameObject[] worn = c.charInfo.objClothes;
                 if (worn[3] == null || (worn[0] == null && worn[1] == null)) continue; // sin ropa encima (banador) no es un descuido
                 List<Renderer> rends = new List<Renderer>();

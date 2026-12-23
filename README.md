@@ -212,7 +212,7 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `find_poses`, `blend_pose` | Buscar en el catálogo con miniaturas; combinar piernas, torso y brazos de varias poses |
 | `compare_reference` | Referencia y captura con la misma cuadrícula y ficha medida; con `marks`, nota de parecido y qué hueso mover |
 | `align_to_image` | Mover personajes hasta que su cara, pecho o cadera caiga en un punto del encuadre |
-| `drape_skirt` | Colocar la falda de alguien sentado sobre sus muslos |
+| `drape_skirt` | Colocar la falda de alguien sentado sobre sus muslos, midiendo que no la atraviesen ni se vea ropa interior |
 | `relax_pose` | Actitud, peso en una pierna y dedos en reposo |
 | `load_pose`, `get_rig`, `set_ik`, `set_fk` | Cargar una pose y ajustarla |
 | `place_relative`, `sit_on` | Colocar a un personaje respecto a otro o en un asiento |
@@ -313,8 +313,9 @@ Orden recomendado: `find_poses` → `load_pose` o `blend_pose` → `sit_on` → 
 `needs: pared` marca las que se caerían sin apoyo. Las actitudes y los dedos en reposo están en `poses.py`.
 
 `legs` (qué pierna cruza, hacia dónde van las rodillas) se calcula en `catalog_tag.py`; solo se etiquetan las poses sentadas claras, así que
-sin etiqueta no significa sin cruzar. `drape_skirt` usa ángulos ajustados a mano: calcularlos por choques con las piernas deformaba la malla.
-No sirve con faldas de mods que llevan huesos propios. La ropa interior visible se mide desde la cámara actual, pintándola de blanco y de negro.
+sin etiqueta no significa sin cruzar. `drape_skirt` prueba colocaciones con forma de falda y mide cada una
+en la malla: doblar cada tira por libre, empujar la tela o dejarla caer con gravedad la arrugaba o destapaba.
+Una falda ceñida o un pantalón van pegados al cuerpo y no se pueden colocar. Con las piernas cruzadas puede asomar un trozo de rodilla. La ropa interior visible se mide desde la cámara actual, pintándola de blanco y de negro.
 
 ## Piezas del mapa
 
