@@ -13,6 +13,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Annotated, Literal
@@ -62,7 +63,7 @@ mcp = MCPServer(
         "MAPA: set_map → find_map_parts (resumen) y find_map_parts(in_view=True) o pick_map_parts para saber qué pieza es cada cosa → "
         "edit_map_parts (mover, girar, escalar, ocultar) y copy_map_part. Son piezas del mapa, no ítems: no salen en list_scene.\n"
         "BUCLE: escena lista → add_idle por personaje → set_wind(animate=True) si hay aire → check_motion → export_video.\n"
-        "KKPE: set_wind y set_physics (pelo, colgantes, ropa suelta), fix_joints si la cadera o el tobillo se deforman, get_kkpe_rig → set_kkpe_rig o "
+        "KKPE: set_wind y set_physics (pelo, colgantes, ropa suelta), fix_clipping si el pelo atraviesa manos, cuerpo u otro personaje, fix_joints si la cadera o el tobillo se deforman, get_kkpe_rig → set_kkpe_rig o "
         "animate_kkpe_rig para cualquier hueso o blend shape, también de ítems.\n"
         "GESTO O DIÁLOGO: con el bucle ya exportado y sin quitar add_idle → animate_face → add_speech y add_gesture → check_motion y "
         "capture_motion → export_video(loop=False, after=bucle, before=bucle).\n"
@@ -940,6 +941,92 @@ def set_physics(
     return dump(once(work, seek=False))
 
 
+@mcp.tool()
+def fix_clipping(
+    ids: list[int] | None = None, parts: list[Kind] | None = None, touch: list[Literal["self", "others", "floor"]] = ["self", "others"],
+    thicken: bool = True, reset: bool = False,
+) -> str:
+    """Evita que el pelo, los colgantes y la ropa suelta atraviesen el cuerpo, con los colisionadores de KKPE. ids: null = todos los personajes.
+
+    touch: self = que choquen con sus propias manos, brazos y muslos (de fábrica no lo hacen); others = con los personajes que tengan al alcance; floor = con el suelo
+    bajo sus pies, para melenas o faldas que llegan abajo. thicken: separa del cuerpo los mechones que sigan hundidos, midiendo cada uno.
+    Úsalo con la postura y la ropa ya puestas, también antes de animar: después el pelo sigue chocando solo. Lo que empeora se deja como estaba.
+    sunk_cm: cuánto se hunden, sumando los puntos de todos los mechones, antes y después. left: los que siguen hundidos y por qué; retócalos con set_physics(strands, radius) o
+    set_kkpe_rig. Una falda colocada con FK no tiene física (still): usa drape_skirt. reset: quita todo lo que puso. Se guarda con la escena. Un solo undo.
+    """
+    ids = everyone(ids)
+    people = [o["id"] for o in call("dump")["objects"] if o["kind"] == "character"]
+
+    def thick(id, sizes): call("set_physics", continued=True, id=id, targets=physics_text({p: {"radius": r} for p, r in sizes.items()}))
+
+    def clean(id, found):
+        call("set_links", continued=True, id=id, off="*")
+        if old := {p: d["edited"] for p, d in found.items() if "radius" in d.get("edited", {})}:
+            call("set_physics", continued=True, id=id, reset=";".join(old))
+            if keep := physics_text({p: {k: v for k, v in e.items() if k != "radius"} for p, e in old.items()}): call("set_physics", continued=True, id=id, targets=keep)
+
+    def work():
+        live, still, cols = {}, {}, {i: call("colliders", id=i) for i in people}
+        for id in ids:
+            found = moving(id, parts)
+            if reset: clean(id, found)
+            live[id] = {p: d for p, d in found.items() if d["active"]}
+            still[id] = len(found) - len(live[id])
+        if reset: return {"reset": ids}
+        depth = lambda who=ids: {id: {p: physics.sunk(v) for p, v in call("strand_depth", id=id).items() if p in live[id]} for id in who if live[id]}
+        ids[:] = [id for id in ids if live[id]]
+        if not ids: raise ToolError("Ahí no hay pelo, ropa ni colgantes con la física encendida.")
+        for id in ids: call("set_links", continued=True, id=id, wake=True)  # Performancer puede tenerlos congelados a medio caer
+        time.sleep(1.2)
+        first = depth()
+        added = {id: {} for id in ids}
+        for id in ids:
+            for p, d in live[id].items():
+                if new := physics.reachable(d, cols[id], {i: c for i, c in cols.items() if i != id}, id, set(touch)): added[id][p] = new
+            if on := ";".join(f"{p}>{c}" for p, l in added[id].items() for c in l): call("set_links", continued=True, id=id, on=on)
+        time.sleep(1.2)
+        now = best = depth()
+        for id in ids:  # un colisionador puede empujar un mechón hacia dentro de otra parte
+            worse = [p for p in added[id] if now[id][p] > first[id][p] + .5]
+            if off := ";".join(f"{p}>{c}" for p in worse for c in added[id].pop(p)):
+                call("set_links", continued=True, id=id, off=off)
+                time.sleep(.8)
+                best |= depth([id])
+        sizes = {id: {p: d["radius"] for p, d in live[id].items()} for id in ids}
+        for _ in range(3 if thicken else 0):
+            tried = {id: {p: min(.06, sizes[id][p] + max(.004, min(.02, v / 100))) for p, v in best[id].items() if v > .3 and sizes[id][p] < .06} for id in ids}
+            tried = {id: t for id, t in tried.items() if t}
+            if not tried: break
+            for id, t in tried.items(): thick(id, t)
+            time.sleep(1)
+            now = depth(list(tried))
+            for id, t in tried.items():
+                back = {p: sizes[id][p] for p in t if now[id][p] > best[id][p] * .85}
+                if back: thick(id, back)
+                sizes[id] |= {p: r for p, r in t.items() if p not in back}
+            time.sleep(.6)
+            best |= depth(list(tried))
+        # Un mechón puede tardar en resbalar hacia donde no debe: lo que acabe peor que al principio vuelve a como estaba.
+        time.sleep(.8)
+        best, slow = depth(), False
+        for id in ids:
+            if worse := [p for p in live[id] if best[id][p] > first[id][p] + .5 and (p in added[id] or sizes[id][p] != live[id][p]["radius"])]:
+                slow = True
+                if off := ";".join(f"{p}>{c}" for p in worse for c in added[id].pop(p, [])): call("set_links", continued=True, id=id, off=off)
+                if back := {p: live[id][p]["radius"] for p in worse if sizes[id][p] != live[id][p]["radius"]}: thick(id, back); sizes[id] |= back
+                call("set_links", continued=True, id=id, rest=";".join(worse))
+        if slow:
+            time.sleep(1)
+            best = depth()
+        total = lambda t: round(sum(t.values()), 1)
+        return {"characters": {id: {
+            "sunk_cm": [total(first[id]), total(best[id])], "linked": len(added[id]),
+            "thicker": sum(sizes[id][p] != d["radius"] for p, d in live[id].items()), **({"still": still[id]} if still[id] else {}),
+            **({"left": {live[id][p]["bone"]: round(v, 1) for p, v in best[id].items() if v > .5}} if any(v > .5 for v in best[id].values()) else {}),
+        } for id in ids}}
+    return dump(once(work, seek=False))
+
+
 def everyone(ids: list[int] | None) -> list[int]:
     if ids is None: ids = [o["id"] for o in call("dump")["objects"] if o["kind"] == "character"]
     for id in ids: thing(id)
@@ -1722,6 +1809,8 @@ def save_scene(name: str, description: str = "", tags: list[str] = [], ids: list
                 notes.append(f"{entry['alias']} ({o['name']}): tarjeta no encontrada; indícala con cards y overwrite=True, o con cast al aplicar")
             keys = ("anime", "anime_time", "fk", "hip", "ankle", "upright", "eyes_look", "eyes_target", "face", "hands",
                     "raw_fk", "raw_ik", "active_ik", "size", "clothes", "shapes", "bone_edits", "physics", "joints")
+            if o.get("links"):
+                entry["links"] = {p: [f"{alias[int(i)]}|{c}" for i, c in (l.split("|") for l in links) if int(i) in alias] for p, links in o["links"].items()}
         elif o["kind"] == "item":
             keys = ("item", "colors", "shapes", "bone_edits", "physics")
         else:
@@ -1818,6 +1907,9 @@ def apply_scene(
             for o in ready:
                 pending.remove(o)
                 ids[o["alias"]] = add_saved(o, ids, cast, origin, yaw, to)
+        for o in objects:  # los choques entre personajes, con todos ya puestos
+            on = [f"{p}>{ids[who]}|{c}" for p, l in o.get("links", {}).items() for who, c in (x.split("|") for x in l) if who in ids]
+            if on: call("set_links", continued=True, id=ids[o["alias"]], on=";".join(on), skip=True)
         links = [c for c in scene["contacts"] if c["char"] in ids and (c["target"] is None or c["target"] in ids)]
         for c in links:
             call("add_contact", continued=True, id=ids[c["char"]], target_id=ids.get(c["target"]), limb=c["limb"],

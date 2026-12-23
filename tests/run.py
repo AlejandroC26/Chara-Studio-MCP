@@ -571,6 +571,47 @@ def test_kkpe_guardado(a, b):
     for k in ("physics", "joints"): same(dump(a)[k], now[k], 1e-4)
 
 
+def link_count(id): return sum(len(l) for l in dump(id).get("links", {}).values())
+
+
+def test_colisiones(a, b):
+    s.set_transform(b, position=[.3, 0, 0]); time.sleep(1.5)
+    s.set_wind(.5, "right", [a]); time.sleep(1.5)
+    start = dump(a)["physics"]
+    r = J(s.fix_clipping([a]))["characters"][str(a)]
+    assert r["linked"] and r["sunk_cm"][1] <= r["sunk_cm"][0] + .3, r
+    links = dump(a)["links"]
+    who = {l.split("|")[0] for x in links.values() for l in x}
+    assert who == {str(a), str(b)}, who
+    n = link_count(a)
+    s.fix_clipping([a], thicken=False); assert link_count(a) == n; s.undo()  # repetirlo no duplica
+    s.undo(); assert link_count(a) == 0; same(dump(a)["physics"], start)
+    s.fix_clipping([a], thicken=False); s.fix_clipping([a], reset=True); assert link_count(a) == 0
+
+
+def test_colision_efecto(a, b):
+    # Un cambio de radio o de colisionadores se nota aunque el pelo estuviera quieto (Performancer lo congela)
+    time.sleep(2.5); rest_ = tips(a)
+    s.set_physics([a], radius=.08, parts=["hair"]); time.sleep(1)
+    now = tips(a); assert max(math.dist(now[p], rest_[p]) for p in rest_) > .01
+
+
+def test_colisiones_guardado(a, b):
+    s.set_transform(b, position=[.3, 0, 0]); time.sleep(1)
+    s.fix_clipping([a], thicken=False); want = dump(a)["links"]
+    assert want
+    s.save_scene("choques", cards={a: A, b: B})
+    s.undo(); assert link_count(a) == 0
+    s.apply_scene("choques", cast={"char1": a, "char2": b})
+    order = lambda links: {p: sorted(l) for p, l in links.items()}
+    same(order(dump(a)["links"]), order(want))
+    f = Path(J(s.save_studio_scene())["file"])  # y en la escena propia de CharaStudio
+    try:
+        s.open_studio_scene(f.name, backup=False); time.sleep(2)
+        same(order(dump(a)["links"]), order(want))
+    finally: f.unlink()
+
+
 def test_kkpe_item(a, b):
     """Mover, animar, deshacer y guardar piezas de un ítem."""
     found, id = None, None

@@ -199,7 +199,7 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | «CharaStudio no está abierto o el plugin no cargó» | CharaStudio abierto, el `.cs` en `<Koikatsu>/scripts/` y `KOIKATSU_DIR` correcto |
 | «Falta ffmpeg en el PATH» | Instalar ffmpeg y reiniciar el agente |
 | Se corta al exportar vídeo | Subir el límite de tiempo por herramienta del agente, o probar a 960x540 |
-| Avisa de demasiadas herramientas | Son 76: desactiva otros servidores MCP |
+| Avisa de demasiadas herramientas | Son 77: desactiva otros servidores MCP |
 
 ## Herramientas
 
@@ -225,6 +225,7 @@ Conecta un solo agente a la vez: si dos trabajan al mismo tiempo, ambos modifica
 | `animate_kkpe_rig` | Animar esos huesos y blend shapes: una tapa que se abre, una cola, una mueca concreta |
 | `set_wind` | Viento constante o con ráfagas en bucle sobre el pelo, los colgantes y la ropa suelta |
 | `list_physics`, `set_physics` | Cómo se mueven: ligeros, suaves, mojados, rígidos o congelados, y ajuste fino por mechón |
+| `fix_clipping` | Que el pelo, los colgantes y la ropa suelta no atraviesen manos, brazos, cuerpo ni a otros personajes |
 | `fix_joints` | Corrección de caderas y tobillos de KKPE |
 | `set_hand` | Pose de los dedos: puño, señalar, agarrar... |
 | `attach`, `detach` | Sujetar un objeto a la mano, la espalda, otro ítem... |
@@ -359,12 +360,21 @@ El aviso de cara tapada no ve el pelo, y el de fondo vacío es una estimación: 
 `add_idle` y cruzan la escena de un personaje a otro. `set_physics(feel="floaty")` cambia el carácter del movimiento; los valores están en `physics.py`.
 
 - Las faldas que coloca `drape_skirt` o el FK tienen la física apagada y no se mueven: salen como `still`.
-- La física no vuelve al milímetro: un mechón puede quedar unos centímetros distinto después de un `undo`.
 - La física del propio cuerpo no se toca ni se lista.
 - KKPE deja apagado su editor en los ítems hasta que se usa; el MCP lo enciende al cambiar uno.
 - `fix_joints` se nota sobre todo en posturas extremas; en una sentada normal apenas cambia nada.
-- Pendiente, por prioridad: colisionadores (que pelo y falda atraviesen menos el cuerpo) y pesos de IK (soltar y agarrar con suavidad).
+- Pendiente: pesos de IK (soltar y agarrar con suavidad).
   Las transformaciones de ropa tampoco están. Mientras tanto, se usan desde la ventana de KKPE.
+
+**Atravesar el cuerpo.** De fábrica, el pelo no choca con las propias manos y brazos, ni con otros personajes. `fix_clipping()` conecta esos
+colisionadores con los mechones que los tienen al alcance y engrosa los que sigan hundidos. Mide antes y después (`sunk_cm`) y deja como estaba lo
+que empeora. Las conexiones se guardan con la escena, también en la de CharaStudio.
+
+- Úsalo con la postura puesta: solo conecta lo que está al alcance en ese momento. Si cambias mucho la postura o mueves a alguien, repítelo.
+- `touch=["self", "others", "floor"]` añade el suelo, para melenas que llegan abajo. No hay choque con muebles ni con el mapa.
+- Solo chocan las articulaciones de cada mechón: una mano fina puede pasar entre dos. Y se mide en ellas, no en toda la malla del pelo: mira la captura.
+- Las faldas colocadas con FK no tienen física: para ellas está `drape_skirt`.
+- El plugin Performancer congela el pelo quieto; el MCP lo despierta al cambiar su física.
 
 ### Expresiones detalladas (KKPE)
 

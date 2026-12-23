@@ -141,7 +141,8 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     void Update()
     {
-        if (Time.frameCount % 30 == 0 && Singleton<Studio.Studio>.IsInstance()) { Tl.HookBodies(); Copies.Refresh(); }
+        if (Time.frameCount % 30 == 0 && Singleton<Studio.Studio>.IsInstance()) { Tl.HookBodies(); Copies.Refresh(); Pe.Relink(); }
+        Pe.SettleAll();
         Job job = null;
         lock (jobs) if (jobs.Count > 0) job = jobs.Dequeue();
         if (job == null || job.Cancelled) return;
@@ -236,7 +237,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
 
     static readonly string[] Mutating = { "add_character", "add_item", "transform", "remove", "load_pose", "set_ik",
         "set_fk", "posture", "plant", "reach", "look_at", "place_relative", "sit_on", "refresh_contacts",
-        "face", "mix_face", "thaw_face", "set_shapes", "set_bones", "set_physics", "set_joints", "hand", "attach", "detach", "drop", "effects", "set_clothes", "add_light", "set_light", "set_map", "apply_scene", "tl_load", "tl_clear", "animate_ready", "map_edit", "map_copy" };
+        "face", "mix_face", "thaw_face", "set_shapes", "set_bones", "set_physics", "set_links", "set_joints", "hand", "attach", "detach", "drop", "effects", "set_clothes", "add_light", "set_light", "set_map", "apply_scene", "tl_load", "tl_clear", "animate_ready", "map_edit", "map_copy" };
 
     object Run(string cmd, Args a)
     {
@@ -296,6 +297,10 @@ public class CharaStudioMcpBridge : MonoBehaviour
             case "face": return SetFace(a);
             case "shapes": return Pe.Shapes(GetObj(a));
             case "physics": return Pe.Physics(a);
+            case "colliders": return Pe.Colliders(a);
+            case "strand_depth": return Pe.StrandDepth(a);
+            case "set_links": return Pe.SetLinks(a);
+            case "links": return Pe.Links(GetObj(a));
             case "set_physics": return Pe.SetPhysics(a);
             case "set_joints": return Pe.SetJoints(a);
             case "mix_face": return Pe.Mix(a);
@@ -4463,8 +4468,10 @@ public class CharaStudioMcpBridge : MonoBehaviour
         {
             if (Controller(c) == null) return delegate { };
             Obj shapes = ShapeEdits(c), physics = PhysicsEdits(c), joints = Joints(c);
-            string physicsBefore = Json(physics), jointsBefore = Json(joints);
+            Obj links = Links(c);
+            string physicsBefore = Json(physics), jointsBefore = Json(joints), linksBefore = Json(links);
             bool awake = ((Behaviour)Controller(c)).enabled;
+            Settle(c, true); // si aun quedaba un undo a medias, lo guardado tiene que ser lo definitivo
             Action settle = awake ? SaveParticles(c) : delegate { };
             string before = Json(shapes), bonesBefore = Json(Edits(c));
             List<KeyValuePair<GameObject, object[]>> bones = new List<KeyValuePair<GameObject, object[]>>();
@@ -4478,6 +4485,13 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 Component k = Controller(c);
                 if (k == null) return;
                 if (Json(Joints(c)) != jointsBefore) foreach (KeyValuePair<string, object> kv in joints) Joint(k, kv.Key).SetValue(k, kv.Value, null);
+                bool linked = Json(Links(c)) != linksBefore;
+                if (linked)
+                {
+                    Unlink(c);
+                    SetLinks(c, Flat(links), true, true);
+                    settle();
+                }
                 if (Json(PhysicsEdits(c)) != physicsBefore)
                 {
                     ResetPhysics(k, null);
@@ -4510,6 +4524,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 undo();
                 Component k = Controller(c);
                 if (k != null && ((Behaviour)k).enabled != awake) ((Behaviour)k).enabled = awake;
+                late[c] = new KeyValuePair<int, Action>(Time.frameCount + 7, settle);
             };
         }
     
@@ -4553,8 +4568,22 @@ public class CharaStudioMcpBridge : MonoBehaviour
             return l;
         }
 
+        // El plugin Performancer congela los mechones quietos y no se entera de que cambian el radio, la rigidez o los colisionadores.
+        static void Rouse(DynamicBone d)
+        {
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (!a.GetName().Name.StartsWith("Performancer")) continue;
+                Type hooks = a.GetType("Performancer.HookPatch+Hooks");
+                FieldInfo f = hooks == null ? null : hooks.GetField("dicDynBonesToUpdate", All);
+                IDictionary frames = f == null ? null : f.GetValue(null) as IDictionary;
+                if (frames != null) frames[d] = 90;
+            }
+        }
+
         static void SetPhysic(Component k, DynamicBone d, string name, object v)
         {
+            Rouse(d);
             object ed = Get(k, "_dynamicBonesEditor");
             foreach (string[] p in Props)
                 if (p[0] == name)
@@ -4577,6 +4606,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             foreach (KeyValuePair<string, DynamicBone> kv in Dyns(k))
                 if ((only == null || only.Contains(kv.Key)) && (bool)Call(ed, "IsDynamicBoneDirty", kv.Value))
                 {
+                    Rouse(kv.Value);
                     Action stay = Grab(kv.Value, false);
                     Call(ed, "SetDynamicBoneNotDirty", kv.Value);
                     Call(ed, "UpdateDynamicBone", kv.Value);
@@ -4614,6 +4644,23 @@ public class CharaStudioMcpBridge : MonoBehaviour
                         if (tuning || Array.IndexOf(Tuning, fields[i].Name) < 0) fields[i].SetValue(now[k], was[k][i]);
                 for (int i = 0; i < whole.Length; i++) own[i].SetValue(d, whole[i]);
             };
+        }
+
+        // Al deshacer, el cuerpo tarda unos cuadros en recolocarse y ese tiron sacude el pelo: se deja como estaba cuando ya esta quieto.
+        static readonly Dictionary<ObjectCtrlInfo, KeyValuePair<int, Action>> late = new Dictionary<ObjectCtrlInfo, KeyValuePair<int, Action>>();
+
+        static void Settle(ObjectCtrlInfo c, bool now)
+        {
+            KeyValuePair<int, Action> e;
+            if (!late.TryGetValue(c, out e) || !now && Time.frameCount < e.Key) return;
+            late.Remove(c);
+            if (!Dead(c)) e.Value();
+        }
+
+        public static void SettleAll()
+        {
+            if (late.Count == 0) return;
+            foreach (ObjectCtrlInfo c in new List<ObjectCtrlInfo>(late.Keys)) Settle(c, false);
         }
 
         static Action SaveParticles(ObjectCtrlInfo c)
@@ -4660,6 +4707,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
                 d["length"] = length;
                 d["kind"] = KindOf(k, b);
                 d["tip"] = t.position;
+                d["root"] = b.m_Root.position;
                 d["colliders"] = b.m_Colliders == null ? 0 : b.m_Colliders.Count;
                 if (edits.ContainsKey(kv.Key)) d["edited"] = edits[kv.Key];
                 res[kv.Key] = d;
@@ -4688,6 +4736,293 @@ public class CharaStudioMcpBridge : MonoBehaviour
                     SetPhysic(k, all[v[0]], v[1], x);
                 }
             Work after = delegate { return PhysicsEdits(c); };
+            return after;
+        }
+
+        // ------------------------------------------------ colisionadores
+
+        static Dictionary<string, DynamicBoneCollider> Cols(Component k)
+        {
+            Dictionary<string, DynamicBoneCollider> l = new Dictionary<string, DynamicBoneCollider>();
+            foreach (DynamicBoneCollider d in k.GetComponentsInChildren<DynamicBoneCollider>(true)) l[PathFrom(k.transform, d.transform)] = d;
+            return l;
+        }
+
+        public static object Colliders(Args a)
+        {
+            Component k = Need(GetObj(a));
+            Obj res = new Obj();
+            Dictionary<string, DynamicBone> dyns = Dyns(k);
+            foreach (KeyValuePair<string, DynamicBoneCollider> kv in Cols(k))
+            {
+                DynamicBoneCollider b = kv.Value;
+                Obj d = new Obj();
+                d["name"] = b.name;
+                d["bone"] = b.transform.parent.name;
+                d["center"] = b.m_Center;
+                d["world"] = b.transform.TransformPoint(b.m_Center);
+                d["axis"] = b.transform.TransformDirection(b.m_Direction == DynamicBoneCollider.Direction.X ? Vector3.right : b.m_Direction == DynamicBoneCollider.Direction.Y ? Vector3.up : Vector3.forward);
+                d["scale"] = Mathf.Abs(b.transform.lossyScale.z);
+                d["radius"] = b.m_Radius;
+                d["height"] = b.m_Height;
+                d["direction"] = b.m_Direction.ToString();
+                d["inside"] = b.m_Bound == DynamicBoneCollider.Bound.Inside;
+                d["active"] = b.isActiveAndEnabled;
+                int hair = 0, other = 0;
+                foreach (KeyValuePair<string, DynamicBone> s in dyns)
+                    if (s.Value.m_Colliders != null && s.Value.m_Colliders.Contains(b)) { if (KindOf(k, s.Value) == "hair") hair++; else other++; }
+                d["hair"] = hair;
+                d["other"] = other;
+                res[kv.Key] = d;
+            }
+            return res;
+        }
+
+        // KKPE guarda en cada colisionador con que mechones choca, tambien los de otros personajes.
+        // mechon -> ["id|colisionador", ...], solo los que no vienen de fabrica.
+        public static Obj Links(ObjectCtrlInfo c)
+        {
+            Obj res = new Obj();
+            Component k = Controller(c);
+            if (k == null) return res;
+            Dictionary<string, DynamicBone> dyns = Dyns(k);
+            foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+            {
+                Component owner = kv.Value is OCIChar || kv.Value == c ? Controller(kv.Value) : null;
+                if (owner == null) continue;
+                foreach (DictionaryEntry e in (IDictionary)Get(Get(owner, "_collidersEditor"), "_dirtyColliders"))
+                {
+                    DynamicBoneCollider b = e.Key as DynamicBoneCollider;
+                    IDictionary by = b == null ? null : (IDictionary)Get(e.Value, "allDynamicBones");
+                    if (by == null || !by.Contains(k)) continue;
+                    IDictionary mine = (IDictionary)by[k];
+                    foreach (KeyValuePair<string, DynamicBone> d in dyns)
+                    {
+                        if (!mine.Contains(d.Value) || !d.Value.m_Colliders.Contains(b)) continue;
+                        if (!res.ContainsKey(d.Key)) res[d.Key] = new List<object>();
+                        ((List<object>)res[d.Key]).Add(kv.Key + "|" + PathFrom(owner.transform, b.transform));
+                    }
+                }
+            }
+            return res;
+        }
+
+        static void Link(Component k, DynamicBone d, Component owner, DynamicBoneCollider b, bool on)
+        {
+            object ed = Get(owner, "_collidersEditor");
+            Rouse(d);
+            if (on)
+            {
+                if (d.m_Colliders == null) d.m_Colliders = new List<DynamicBoneCollider>();
+                if (!d.m_Colliders.Contains(b)) Call(ed, "SetIgnoreDynamicBone", b, k, d, false);
+                return;
+            }
+            IDictionary dirty = (IDictionary)Get(ed, "_dirtyColliders");
+            if (!dirty.Contains(b)) return;
+            IDictionary by = (IDictionary)Get(dirty[b], "allDynamicBones");
+            if (!by.Contains(k) || !((IDictionary)by[k]).Contains(d)) return;
+            ((IDictionary)by[k]).Remove(d);
+            d.m_Colliders.Remove(b);
+            if (((IDictionary)by[k]).Count > 0) return;
+            by.Remove(k);
+            bool edited = false;
+            foreach (string n in new string[] { "originalCenter", "originalDirection", "originalBound", "originalRadius", "originalHeight" }) edited |= Value(dirty[b], n) != null;
+            if (by.Count == 0 && !edited) dirty.Remove(b);
+        }
+
+        // list: mechon>id|colisionador
+        static void SetLinks(ObjectCtrlInfo c, IEnumerable<string> list, bool on, bool skip)
+        {
+            Component k = Controller(c);
+            Dictionary<string, DynamicBone> dyns = Dyns(k);
+            Dictionary<string, Component> owners = new Dictionary<string, Component>();
+            Dictionary<string, Dictionary<string, DynamicBoneCollider>> cols = new Dictionary<string, Dictionary<string, DynamicBoneCollider>>();
+            foreach (string s in list)
+            {
+                int cut = s.IndexOf('>'), bar = s.IndexOf('|', cut + 1);
+                if (cut < 0 || bar < 0) throw new ArgumentException("choque mal escrito: " + s);
+                string strand = s.Substring(0, cut), id = s.Substring(cut + 1, bar - cut - 1), path = s.Substring(bar + 1);
+                if (!cols.ContainsKey(id))
+                {
+                    ObjectCtrlInfo o;
+                    owners[id] = St.dicObjectCtrl.TryGetValue(int.Parse(id), out o) ? Controller(o) : null;
+                    cols[id] = owners[id] == null ? new Dictionary<string, DynamicBoneCollider>() : Cols(owners[id]);
+                }
+                if (dyns.ContainsKey(strand) && cols[id].ContainsKey(path)) Link(k, dyns[strand], owners[id], cols[id][path], on);
+                else if (!skip) throw new ArgumentException("no existe " + s);
+            }
+        }
+
+        static List<string> Flat(Obj links)
+        {
+            List<string> l = new List<string>();
+            foreach (KeyValuePair<string, object> kv in links) foreach (object x in (List<object>)kv.Value) l.Add(kv.Key + ">" + x);
+            return l;
+        }
+
+        // on, off: mechon>id|colisionador;...  off = "*": todo lo anadido.
+        public static object SetLinks(Args a)
+        {
+            ObjectCtrlInfo c = GetObj(a);
+            Wake(c);
+            if (a.ContainsKey("off"))
+            {
+                if (a["off"] == "*") Unlink(c);
+                else SetLinks(c, a["off"].Split(';'), false, true);
+            }
+            if (a.ContainsKey("on")) SetLinks(c, a["on"].Split(';'), true, Flag(a, "skip"));
+            if (Flag(a, "wake")) foreach (KeyValuePair<string, DynamicBone> kv in Dyns(Controller(c))) Rouse(kv.Value);
+            if (a.ContainsKey("rest")) // sueltan lo que los tenga enganchados y vuelven a caer desde su forma
+                foreach (string s in a["rest"].Split(';'))
+                {
+                    DynamicBone d;
+                    if (!Dyns(Controller(c)).TryGetValue(s, out d) || !d.enabled) continue;
+                    d.enabled = false;
+                    d.enabled = true;
+                    Rouse(d);
+                }
+            Work after = delegate { return Links(c); };
+            return after;
+        }
+
+        static Dictionary<int, int> ages; // controladores ya vistos y cuantas veces
+
+        // KKPE guarda estos choques en cada personaje, pero al abrir la escena busca los mechones antes de que existan y los pierde: se reponen aqui.
+        public static void Relink()
+        {
+            bool first = ages == null; // lo que ya estaba al cargar el plugin no se toca
+            if (first) ages = new Dictionary<int, int>();
+            Dictionary<string, OCIChar> fresh = new Dictionary<string, OCIChar>();
+            bool due = false;
+            foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+            {
+                OCIChar c = kv.Value as OCIChar;
+                Component k = c == null || Dead(c) ? null : Controller(c);
+                if (k == null) continue;
+                int age, id = k.GetInstanceID();
+                ages.TryGetValue(id, out age);
+                if (first) age = 99;
+                else if (age < 99) age++;
+                ages[id] = age;
+                int old = (int)Get(k, "_oldInstanceId");
+                if (age > 8 || old == 0) continue;
+                fresh[old.ToString(CultureInfo.InvariantCulture)] = c;
+                due |= age == 2 || age == 4 || age == 8;
+            }
+            if (!due) return;
+            Dictionary<string, Dictionary<string, DynamicBone>> strands = new Dictionary<string, Dictionary<string, DynamicBone>>();
+            foreach (KeyValuePair<string, OCIChar> kv in fresh)
+            {
+                string xml = CardXml(kv.Value);
+                if (xml == null) continue;
+                XmlDocument doc = new XmlDocument();
+                doc.LoadXml(xml);
+                Component owner = Controller(kv.Value);
+                foreach (XmlNode n in doc.SelectNodes("//collider/dynamicBoneData[@enabled='true']"))
+                {
+                    string user = n.Attributes["poseControllerId"].Value;
+                    if (!fresh.ContainsKey(user)) continue;
+                    Component k = Controller(fresh[user]);
+                    Transform at = owner.transform.Find(n.ParentNode.Attributes["name"].Value);
+                    DynamicBoneCollider b = at == null ? null : at.GetComponent<DynamicBoneCollider>();
+                    if (!strands.ContainsKey(user)) strands[user] = Dyns(k);
+                    DynamicBone d;
+                    if (b != null && strands[user].TryGetValue(n.Attributes["root"].Value, out d)) Link(k, d, owner, b, true);
+                }
+            }
+        }
+
+        static string CardXml(OCIChar c)
+        {
+            foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type store = a.GetType("ExtensibleSaveFormat.ExtendedSave");
+                if (store == null) continue;
+                foreach (MethodInfo m in store.GetMethods(BindingFlags.Static | BindingFlags.Public))
+                {
+                    ParameterInfo[] p = m.GetParameters();
+                    if (m.Name != "GetExtendedDataById" || p.Length != 2 || !p[0].ParameterType.IsInstanceOfType(c.charInfo.chaFile)) continue;
+                    object data = m.Invoke(null, new object[] { c.charInfo.chaFile, "kkpe" });
+                    IDictionary values = data == null ? null : (IDictionary)Get(data, "data");
+                    return values != null && values.Contains("characterInfo") ? (string)values["characterInfo"] : null;
+                }
+            }
+            return null;
+        }
+
+        static void Unlink(ObjectCtrlInfo c)
+        {
+            SetLinks(c, Flat(Links(c)), false, true);
+        }
+
+        // Cuanto queda cada punto de cada mechon por debajo de la piel o de la ropa (metros; negativo: fuera), segun el vertice mas cercano y su normal.
+        public static object StrandDepth(Args a)
+        {
+            OCIChar c = GetChar(a);
+            Component k = Need(c);
+            Work after = delegate
+            {
+                List<Vector3>[] vs = { new List<Vector3>(), new List<Vector3>() }, ns = { new List<Vector3>(), new List<Vector3>() };
+                Bounds zone = new Bounds();
+                bool any = false;
+                foreach (KeyValuePair<string, DynamicBone> kv in Dyns(k))
+                    for (Transform t = kv.Value.m_Root; t != null; t = t.childCount > 0 ? t.GetChild(0) : null)
+                        if (any) zone.Encapsulate(t.position); else { zone = new Bounds(t.position, Vector3.zero); any = true; }
+                zone.Expand(0.1f);
+                List<SkinnedMeshRenderer> all = new List<SkinnedMeshRenderer>(); // tambien los demas personajes que alcance
+                foreach (KeyValuePair<int, ObjectCtrlInfo> kv in St.dicObjectCtrl)
+                    if (kv.Value is OCIChar && !Dead(kv.Value)) all.AddRange(((OCIChar)kv.Value).charInfo.gameObject.GetComponentsInChildren<SkinnedMeshRenderer>(false));
+                foreach (SkinnedMeshRenderer sk in all)
+                {
+                    if (!any || !sk.enabled || sk.sharedMesh == null || InHair(sk.transform)) continue;
+                    bool skin = BodySkin(sk);
+                    string n = sk.name.ToLowerInvariant();
+                    if (!skin && (n.StartsWith("cf_o_") || n.StartsWith("o_tang") || n.StartsWith("cf_ohi"))) continue;
+                    BoneWeight[] w = sk.sharedMesh.boneWeights;
+                    Transform[] bones = sk.bones;
+                    Mesh mesh = new Mesh();
+                    sk.BakeMesh(mesh);
+                    Matrix4x4 m = Matrix4x4.TRS(sk.transform.position, sk.transform.rotation, Vector3.one);
+                    Vector3[] v = mesh.vertices, nn = mesh.normals;
+                    DestroyImmediate(mesh);
+                    for (int i = 0; i < v.Length && i < nn.Length; i++)
+                    {
+                        if (!skin && i < w.Length && bones[w[i].boneIndex0] != null && bones[w[i].boneIndex0].name.Contains("_sk_")) continue;
+                        Vector3 at = m.MultiplyPoint3x4(v[i]);
+                        if (!zone.Contains(at)) continue;
+                        vs[skin ? 0 : 1].Add(at);
+                        ns[skin ? 0 : 1].Add(m.MultiplyVector(nn[i]));
+                    }
+                }
+                Obj res = new Obj();
+                foreach (KeyValuePair<string, DynamicBone> kv in Dyns(k))
+                {
+                    List<object> pts = new List<object>();
+                    for (Transform t = kv.Value.m_Root; t != null; t = t.childCount > 0 ? t.GetChild(0) : null)
+                    {
+                        Vector3 p = t.position;
+                        object[] row = new object[] { p, null, null };
+                        for (int layer = 0; layer < 2; layer++)
+                        {
+                            float best = 0.08f * 0.08f;
+                            int at = -1;
+                            List<Vector3> v = vs[layer];
+                            for (int i = 0; i < v.Count; i++)
+                            {
+                                float x = v[i].x - p.x, y = v[i].y - p.y, z = v[i].z - p.z, q = x * x + y * y + z * z;
+                                if (q < best) { best = q; at = i; }
+                            }
+                            if (at < 0) continue;
+                            float under = Vector3.Dot(ns[layer][at], v[at] - p);
+                            // de verdad debajo: la superficie mas cercana queda casi en la direccion de su normal
+                            row[layer + 1] = under > 0f && under < 0.7f * Mathf.Sqrt(best) ? 0f : under;
+                        }
+                        pts.Add(row);
+                    }
+                    res[kv.Key] = pts;
+                }
+                return res;
+            };
             return after;
         }
 
@@ -4724,6 +5059,7 @@ public class CharaStudioMcpBridge : MonoBehaviour
             d["shapes"] = ShapeEdits(c);
             d["bone_edits"] = Edits(c);
             d["physics"] = PhysicsEdits(c);
+            d["links"] = Links(c);
             if (c is OCIChar) d["joints"] = Joints(c);
         }
     }
